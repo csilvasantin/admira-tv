@@ -42,18 +42,27 @@ let playing = false;
 let twinSelection = null;
 let plan = null;
 let physical = null;
+let physicalSeen = 0;
 const isMirror = () => !NATIVE && twinSelection === null;
 async function readPhysical() {
   try {
-    const response = await fetch(NOW_API + '?screen=' + encodeURIComponent(SCREEN), {cache:'no-store', signal:AbortSignal.timeout(5000)});
-    if (response.ok) physical = await response.json();
+    const options = {cache:'no-store', signal:AbortSignal.timeout(6000)};
+    const [now, fleet] = await Promise.all([
+      fetch(NOW_API + '?screen=' + encodeURIComponent(SCREEN), options).then(r => r.ok ? r.json() : null),
+      fetch('https://api.admira.store/signage/screens', options).then(r => r.ok ? r.json() : null).catch(() => null)
+    ]);
+    if (now) {
+      physical = now;
+      const age = fleet?.screens?.find(entry => entry.screen === SCREEN)?.age_seconds;
+      physicalSeen = Number.isFinite(Number(age)) && age != null ? Date.now() - Number(age) * 1000 : Number(now.lastSeen);
+    }
   } catch { /* Let the last report expire if the network goes away. */ }
   finally { setTimeout(readPhysical, 5000); }
 }
 function followPhysical() {
   const item = physical?.item;
   if (!item?.id || physical.standby || physical.producer !== 'galleon-usb-' + SCREEN ||
-      !physical.lastSeen || Date.now() - physical.lastSeen > 180000) return clear('offline');
+      !physicalSeen || Date.now() - physicalSeen > 180000) return clear('offline');
   const id = String(item.id);
   const index = playlist.slots.findIndex(slot => [slot.landscape, slot.portrait].some(t => String(t?.stockId || t?.id || '') === id));
   const slot = playlist.slots[index];
