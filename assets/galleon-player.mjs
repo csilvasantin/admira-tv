@@ -141,8 +141,13 @@ window.addEventListener('message', event => {
     } else if ((action === 'mute' || action === 'pause') && twinSelection === null) {
       if (pendingSelection) {
         if (pendingSelection.action === action) {
-          pendingSelection.reverseAfterAck = !pendingSelection.reverseAfterAck;
-          controlNotice(pendingSelection.reverseAfterAck ? 'Segunda pulsación recibida · esperando al Corsair' : 'Esperando confirmación del teclado');
+          if (!pendingSelection.nonce) {
+            pendingSelection.reverseAfterAck = !pendingSelection.reverseAfterAck;
+          } else {
+            const active = !pendingSelection.active;
+            pendingSelection = null;
+            void requestPhysicalCommand({action, active});
+          }
         }
         return;
       }
@@ -249,6 +254,11 @@ async function requestPhysicalCommand(pending) {
     const result = await response.json();
     if (pendingSelection !== pending) return;
     pending.nonce = result.nonce;
+    if (pending.action && pending.reverseAfterAck) {
+      pendingSelection = null;
+      void requestPhysicalCommand({action:pending.action, active:!pending.active});
+      return;
+    }
     controlNotice('Esperando confirmación del teclado');
     setTimeout(() => {
       if (pendingSelection === pending) {
