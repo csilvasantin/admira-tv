@@ -43,7 +43,10 @@ let twinSelection = null;
 let plan = null;
 let physical = null;
 let physicalSeen = 0;
-const isMirror = () => !NATIVE && twinSelection === null;
+let virtualSlot = null;
+let virtualMuted = null;
+let virtualPaused = false;
+const isMirror = () => !NATIVE && twinSelection === null && virtualSlot === null;
 async function readPhysical() {
   try {
     const options = {cache:'no-store', signal:AbortSignal.timeout(6000)};
@@ -122,6 +125,35 @@ window.addEventListener('message', event => {
   if (event.source !== window.parent || !twinOrigins.has(event.origin)) return;
   if (event.data?.type === 'admira:galleon:subscribe') twinOrigin = event.origin;
   if (event.origin !== twinOrigin) return;
+  if (!NATIVE && event.data?.type === 'admira:galleon:control') {
+    const { action, key, id } = event.data;
+    if (action === 'follow') {
+      if (tracks.landscape?.video) tracks.landscape.media.loop = true;
+      virtualSlot = null; virtualMuted = null; virtualPaused = false; twinSelection = null;
+      program();
+    } else if (action === 'mute') {
+      virtualMuted = !countersMuted();
+      applyAudio();
+      refreshNavigator();
+    } else if (!priorityState.emergency && !priorityTurn && action === 'pause' && onAir.id) {
+      if (!virtualSlot) {
+        virtualPaused = Boolean(physical?.item?.playback?.paused ?? physical?.health?.paused);
+        virtualSlot = { ...onAir };
+      }
+      virtualPaused = !virtualPaused;
+      const media = tracks.landscape?.video && tracks.landscape.media;
+      if (media && virtualPaused) media.pause();
+      else if (media) void media.play().catch(() => {});
+    } else if (!priorityState.emergency && !priorityTurn && action === 'key' && Number.isInteger(key) && key >= 0 && key < 12) {
+      const index = keypad.map[key];
+      const slot = playlist.slots[index];
+      const track = trackOf(slot?.landscape);
+      if (!track || track.id !== id) return;
+      const offset = index - (onAir.slotIndex ?? onAir.index);
+      selectVirtualSlot(index, onAir.index + offset);
+    }
+    return;
+  }
   if (event.data?.type === 'admira:galleon:live') {
     // El gemelo vuelve a la señal real: la misma que el teclado físico.
     if (twinSelection === null) return;
@@ -134,6 +166,8 @@ window.addEventListener('message', event => {
   const horizontal = stockTrack(event.data.landscape);
   const vertical = stockTrack(event.data.portrait);
   if (!horizontal || !vertical || !Number.isSafeInteger(event.data.sequence) || event.data.sequence === twinSelection) return;
+  virtualSlot = null;
+  virtualPaused = false;
   twinSelection = event.data.sequence;
   setTrack('landscape', horizontal);
   const track = tracks.landscape;
@@ -145,6 +179,23 @@ window.addEventListener('message', event => {
   onAir = { source: 'twin', id: String(horizontal.id || ''), title: contentName(horizontal, event.data.title), tags: capsuleTags(horizontal), index: 0, total: 1, paired: true };
   refreshNavigator();
 });
+
+function selectVirtualSlot(index, position) {
+  const slot = playlist.slots[index];
+  const track = trackOf(slot?.landscape);
+  if (!track) return;
+  virtualSlot = { source:'playlist', slotIndex:index, index:position, total:onAir.total,
+    id:track.id, title:contentName(slot.landscape, slot.title), tags:capsuleTags(slot.landscape), paired:slot.paired };
+  onAir = virtualSlot;
+  virtualPaused = false;
+  setTrack('landscape', track);
+  if (tracks.landscape?.video) {
+    tracks.landscape.media.loop = false;
+    tracks.landscape.media.currentTime = 0;
+    void tracks.landscape.media.play().catch(() => {});
+  }
+  refreshNavigator();
+}
 
 function readiness() {
   return { landscape: Boolean(paintable(tracks.landscape)), portrait: keypad.painted };
@@ -159,7 +210,9 @@ async function publishFrame() {
     const ready = readiness();
     landscape = await createImageBitmap(lcd);
     portrait = await createImageBitmap(mosaic);
-    window.parent.postMessage({ type: 'admira:galleon:frame', landscape, portrait, playing: framePlaying, ready, onAir }, twinOrigin, [landscape, portrait]);
+    window.parent.postMessage({ type: 'admira:galleon:frame', landscape, portrait, playing: framePlaying, ready, onAir, panel: { local: Boolean(virtualSlot || virtualMuted !== null), muted:countersMuted(),
+      paused:virtualSlot ? virtualPaused : Boolean(physical?.item?.playback?.paused ?? physical?.health?.paused),
+      keys:keypad.map.map(index => trackOf(playlist.slots[index]?.landscape)?.id ?? null) } }, twinOrigin, [landscape, portrait]);
   } catch {
     landscape?.close();
     portrait?.close();
@@ -197,6 +250,17 @@ function setTrack(orientation, item) {
   const track = makeTrack(item);
   tracks[orientation] = track;
   if (orientation === 'landscape' && track?.video) track.media.onended = () => {
+    if (virtualSlot && tracks.landscape === track && !virtualPaused && virtualSlot.source === 'playlist') {
+      const next = playlist.slots[virtualSlot.slotIndex + 1];
+      if (next && virtualSlot.index + 1 < virtualSlot.total) {
+        const index = virtualSlot.slotIndex + 1;
+        selectVirtualSlot(index, virtualSlot.index + 1);
+      } else {
+        virtualSlot = null;
+        program();
+      }
+      return;
+    }
     if (tracks.landscape === track && twinSelection !== null) {
       window.parent.postMessage({ type: 'admira:galleon:ended', sequence: twinSelection }, twinOrigin);
     }
@@ -238,6 +302,7 @@ function clear(source) {
 
 /** Decide qué va en la LCD ahora mismo: playout si manda, si no la playlist propia por reloj de servidor (más el salto). */
 function program() {
+  if (virtualSlot && !priorityState.emergency && !priorityTurn) return;
   if (isMirror()) return followPhysical();
   if(priorityTurn && tracks.landscape?.video && tracks.landscape.url===priorityTurn.asset){
     const duration=tracks.landscape.media.duration;
@@ -415,12 +480,12 @@ function previewOf(item) {
 }
 
 /** Qué turno enseña cada tecla ahora; si cambia (otra pieza en antena u otra playlist) repinta las 12 teclas. */
-function countersMuted() { return isMirror() ? (physical?.item?.playback?.muted ?? physical?.device?.audio?.muted) === true : NATIVE && window.admiraGalleonOutput?.muted === true; }
+function countersMuted() { return virtualMuted ?? ((isMirror() || virtualSlot) ? (physical?.item?.playback?.muted ?? physical?.device?.audio?.muted) === true : NATIVE && window.admiraGalleonOutput?.muted === true); }
 function refreshNavigator() {
   const total = onAir.source === 'playlist' ? playlist.slots.length : 0;
-  const current = isMirror() ? onAir.slotIndex ?? onAir.index : onAir.index;
+  const current = (isMirror() || virtualSlot) ? onAir.slotIndex ?? onAir.index : onAir.index;
   const map = navigatorWindow(total, current);
-  if (isMirror()) for (let key = 0; key < map.length; key++) {
+  if (isMirror() || virtualSlot) for (let key = 0; key < map.length; key++) {
     const pos = onAir.index + map[key] - current;
     if (map[key] != null && (pos < 0 || pos >= onAir.total)) map[key] = null;
   }
@@ -435,7 +500,7 @@ async function paintNavigator(key) {
     if (index === null) return null;
     const slot = playlist.slots[index];
     const offset = index - (onAir.slotIndex ?? onAir.index);
-    return { slot, title: slot?.title || '', active: offset === 0, offset, next: offset > 0, position: onAir.index + offset + 1, total: isMirror() ? onAir.total : playlist.slots.length, image: null };
+    return { slot, title: slot?.title || '', active: offset === 0, offset, next: offset > 0, position: onAir.index + offset + 1, total: (isMirror() || virtualSlot) ? onAir.total : playlist.slots.length, image: null };
   });
   const repaint = () => {
     if (keypad.key !== key) return; // ya hay otra ventana en marcha
@@ -508,7 +573,7 @@ function transport(action) {
  * Fuera del adaptador la página va muda. */
 function applyAudio() {
   if (pausedAt !== null && tracks.landscape?.video && !tracks.landscape.media.paused) tracks.landscape.media.pause();
-  const output = NATIVE && window.admiraGalleonOutput && typeof window.admiraGalleonOutput === 'object' ? window.admiraGalleonOutput : null;
+  const output = !NATIVE && virtualMuted !== null ? {connected:true, muted:virtualMuted, volume:1} : NATIVE && window.admiraGalleonOutput && typeof window.admiraGalleonOutput === 'object' ? window.admiraGalleonOutput : null;
   const volume = output && Number.isFinite(Number(output.volume)) ? Math.min(1, Math.max(0, Number(output.volume))) : 0;
   audio = { muted: !output?.connected || output.muted === true || volume === 0, volume };
   for (const [orientation, track] of Object.entries(tracks)) {
@@ -570,14 +635,14 @@ setInterval(() => {
   refreshNavigator();
   const landscape = paintable(tracks.landscape);
   paintLcd(lcd, landscape);
-  if(!priorityState.emergency)paintPlaylistCounter(lcd, isMirror() && countersMuted() && onAir.source === 'playlist' ? {text:(onAir.index + 1) + '/' + onAir.total, color:'#ff6565'} : playlistCounter(onAir, playlist.slots, { muted: countersMuted() }));
-  const timedSlot = isMirror() ? (playlist.slots[onAir.slotIndex] && {index:onAir.index, slot:playlist.slots[onAir.slotIndex], offsetMs:(tracks.landscape?.media.currentTime || 0) * 1000}) : slotAt(playlist.slots, (pausedAt ?? serverNow()) + jump.ms);
+  if(!priorityState.emergency)paintPlaylistCounter(lcd, (isMirror() || virtualSlot) && countersMuted() && onAir.source === 'playlist' ? {text:(onAir.index + 1) + '/' + onAir.total, color:'#ff6565'} : playlistCounter(onAir, playlist.slots, { muted: countersMuted() }));
+  const timedSlot = (isMirror() || virtualSlot) ? (playlist.slots[onAir.slotIndex] && {index:onAir.index, slot:playlist.slots[onAir.slotIndex], offsetMs:(tracks.landscape?.media.currentTime || 0) * 1000}) : slotAt(playlist.slots, (pausedAt ?? serverNow()) + jump.ms);
   if(!priorityState.emergency)paintPlaylistTiming(lcd, playlistTiming(onAir, timedSlot, { muted: countersMuted() }));
   const muted = countersMuted();
   const key = onAir.id || onAir.title;
   paintMuteInfo(lcd, muteInfo(key, muted && !priorityState.emergency, onAir.title,
     stockTags.get(onAir.id) || onAir.tags, performance.now()));
-  if (!muted && (pausedAt !== null || (isMirror() && (physical?.item?.playback?.paused ?? physical?.health?.paused))) && onAir.title) {
+  if (!muted && (virtualPaused || pausedAt !== null || (isMirror() && (physical?.item?.playback?.paused ?? physical?.health?.paused))) && onAir.title) {
     const ctx = lcd.getContext('2d');
     ctx.save();
     ctx.font = 'bold 32px system-ui, sans-serif';
