@@ -69,9 +69,10 @@ function holder() {
 
 let device = null, serial = '', browser = null, page = null, closing = false, lastFrame = -1, lastKeys = -1, sent = 0, lastSaved = 0, yielding = '';
 let told = null, toldAt = 0, hookWaitSince = Date.now();
+let wheelPageReady = false;
 let knownPieces = null; // ids de la playlist que ya conocemos (para celebrar las nuevas)
 const status = extra => fs.writeFileSync(path.join(RUNTIME, 'status.json'), JSON.stringify({ pid: process.pid, screen: SCREEN, url: PAGE_URL,
-  serial, connected: Boolean(device), yielding, frames: sent, fps: FPS, version: VERSION, chrome: CHROME, audio, paused, lametric: lametric ? { host: lametric.host, shown: lametricShown } : null,
+  serial, connected: Boolean(device), yielding, wheelPageReady, frames: sent, fps: FPS, version: VERSION, chrome: CHROME, audio, paused, lametric: lametric ? { host: lametric.host, shown: lametricShown } : null,
   pieces: knownPieces || [], at: Date.now(), ...extra })); // pieces: ids de la playlist (la tinta china repinta solo con piezas nuevas)
 
 // ── Volumen: las dos ruedas del teclado. Se recuerda entre arranques en volume.json. ──
@@ -262,7 +263,10 @@ async function openBrowser() {
   page = await browser.newPage();
   await page.setViewport({ width: 740, height: 1100 });
   page.on('pageerror', error => log('page-error ' + error.message));
+  await page.setCacheEnabled(false);
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForFunction(() => typeof window.admiraGalleonFrames === 'function', {timeout:30000});
+  await page.setCacheEnabled(true);
   log('page-open ' + PAGE_URL);
 }
 
@@ -303,6 +307,7 @@ async function pushFrame() {
   if (!frames || frames.error) return false;
   const target = device;
   if (!target || closing) return false;
+  wheelPageReady = Object.hasOwn(frames, 'wheelRequest');
   if (frames.wheelRequest && frames.wheelRequest.nonce !== wheelAck) await enqueueWheel(() => applyRemoteWheel(frames.wheelRequest, target));
   // Las teclas sólo cuando la página dice que han cambiado (otra pieza en antena): 12 volcados, no 120 por segundo.
   const keysJpeg = frames.keys !== undefined ? dataUrlToBuffer(frames.keys) : null;
