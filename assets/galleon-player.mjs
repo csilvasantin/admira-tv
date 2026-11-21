@@ -193,6 +193,22 @@ function controlNotice(message) {
   notice = message;
   noticeUntil = Date.now() + 7000;
 }
+function previewKeys() {
+  const reported = reportedKeys();
+  if (reported.length) return reported;
+  // Older USB players report the current Stock ID, its one-based position and the physical total.
+  const item = physical?.item;
+  const position = item?.playlist?.index;
+  const total = item?.playlist?.total;
+  if (onAir.source !== 'playlist' || item?.id !== onAir.id || !Number.isInteger(position) ||
+      !Number.isInteger(total) || position < 1 || position > total || onAir.slotIndex < 0) return [];
+  return navigatorWindow(total, position - 1).map(index => {
+    if (index === null) return null;
+    const slot = playlist.slots[onAir.slotIndex + index - (position - 1)];
+    const track = trackOf(slot?.landscape);
+    return track ? {id:track.id, position:index + 1, title:slot.title || track.title} : null;
+  });
+}
 function reportedKeys() {
   const map = physical?.item?.playlist?.keys;
   return Array.isArray(map) && map.length === 12 ? map : [];
@@ -280,7 +296,7 @@ async function publishFrame() {
     portrait = await createImageBitmap(mosaic);
     window.parent.postMessage({ type: 'admira:galleon:frame', landscape, portrait, playing: framePlaying, ready, onAir, panel: { local: Boolean(virtualSlot || virtualMuted !== null), muted:countersMuted(),
       paused:virtualSlot ? virtualPaused : Boolean(physical?.item?.playback?.paused ?? physical?.health?.paused),
-      notice:Date.now() < noticeUntil ? notice : (isMirror() && onAir.id && !reportedKeys().length ? "Esperando las 12 teclas del reproductor USB actualizado" : null),
+      notice:Date.now() < noticeUntil ? notice : (isMirror() && onAir.id && !reportedKeys().length ? "Previos de la playlist · actualiza el reproductor USB para controlarlos" : null),
       keys:isMirror() ? (onAir.source === 'offline' ? [] : reportedKeys()).map(entry => entry?.id ?? null) : keypad.map.map(index => trackOf(playlist.slots[index]?.landscape)?.id ?? null) } }, twinOrigin, [landscape, portrait]);
   } catch {
     landscape?.close();
@@ -558,15 +574,16 @@ function refreshNavigator() {
     const pos = onAir.index + map[key] - current;
     if (map[key] != null && (pos < 0 || pos >= onAir.total)) map[key] = null;
   }
-  const key = (isMirror() ? JSON.stringify(reportedKeys()) : '') + playlist.rev + ':' + onAir.source + ':' + onAir.index + ':' + map.join(',') + ':mute:' + countersMuted();
+  const key = (isMirror() ? JSON.stringify(previewKeys().map(entry => entry && [entry.id, entry.position, entry.title, stockMedia.get(entry.id)?.url])) : '') + playlist.rev + ':' + onAir.source + ':' + onAir.index + ':' + map.join(',') + ':mute:' + countersMuted();
   if (key === keypad.key) return;
   keypad = { key, map, rev: keypad.rev + 1, painted: false };
   void paintNavigator(key);
 }
 
 async function paintNavigator(key) {
+  const previewPage = isMirror() ? previewKeys() : [];
   const entries = isMirror() ? Array.from({length:12}, (_, keyIndex) => {
-    const entry = onAir.source === 'offline' ? null : reportedKeys()[keyIndex];
+    const entry = onAir.source === 'offline' ? null : previewPage[keyIndex];
     if (!entry) return null;
     const track = stockMedia.get(entry.id) || trackOf(playlist.slots.find(slot => trackOf(slot.landscape)?.id === entry.id)?.landscape);
     const offset = entry.position - 1 - onAir.index;
@@ -588,6 +605,7 @@ async function paintNavigator(key) {
   await Promise.all(entries.map(async entry => {
     if (!entry) return;
     entry.image = await previewOf(entry.slot?.landscape);
+    if (entry.image) repaint();
   }));
   repaint();
 }
