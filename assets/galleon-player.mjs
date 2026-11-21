@@ -42,6 +42,7 @@ let playing = false;
 let twinSelection = null;
 let plan = null;
 let physical = null;
+const requestedWheels = new Map();
 let physicalSeen = 0;
 let virtualSlot = null;
 let virtualMuted = null;
@@ -56,6 +57,9 @@ async function readPhysical() {
     ]);
     if (now) {
       physical = now;
+      for (const [wheel, request] of requestedWheels) {
+        if (now.item?.playlist?.selection === request.nonce || now.item?.playback?.at > request.acceptedAt + 5000) requestedWheels.delete(wheel);
+      }
       if (pendingSelection?.nonce && now.item?.playlist?.selection === pendingSelection.nonce && (pendingSelection.action ? (pendingSelection.action === 'mute' ? now.item.playback?.wheelMuted : now.item.playback?.paused) === pendingSelection.active : now.item.id === pendingSelection.id)) {
         const {action, active, reverseAfterAck} = pendingSelection;
         pendingSelection = null;
@@ -152,7 +156,7 @@ window.addEventListener('message', event => {
         return;
       }
       const playback = physical?.item?.playback;
-      const current = action === 'mute' ? playback?.wheelMuted ?? physical?.device?.audio?.muted : playback?.paused;
+      const current = requestedWheels.get(action)?.active ?? (action === 'mute' ? playback?.wheelMuted ?? physical?.device?.audio?.muted : playback?.paused);
       if (!isMirror() || onAir.source === 'offline' || typeof current !== 'boolean' ||
           playback?.wheelControl !== true) {
         controlNotice('Ruedas físicas no disponibles · comprueba el adaptador USB');
@@ -254,6 +258,7 @@ async function requestPhysicalCommand(pending) {
     const result = await response.json();
     if (pendingSelection !== pending) return;
     pending.nonce = result.nonce;
+    if (pending.action) requestedWheels.set(pending.action,{nonce:result.nonce,active:pending.active,acceptedAt:Date.now()});
     if (pending.action && pending.reverseAfterAck) {
       pendingSelection = null;
       void requestPhysicalCommand({action:pending.action, active:!pending.active});
@@ -338,10 +343,10 @@ async function publishFrame() {
     const ready = readiness();
     landscape = await createImageBitmap(lcd);
     portrait = await createImageBitmap(mosaic);
-    window.parent.postMessage({ type: 'admira:galleon:frame', landscape, portrait, playing: framePlaying, ready, onAir, panel: { local: Boolean(virtualSlot || virtualMuted !== null), muted:pendingSelection?.action === 'mute' ? pendingSelection.active : countersMuted(),
+    window.parent.postMessage({ type: 'admira:galleon:frame', landscape, portrait, playing: framePlaying, ready, onAir, panel: { local: Boolean(virtualSlot || virtualMuted !== null), muted:pendingSelection?.action === 'mute' ? pendingSelection.active : requestedWheels.get('mute')?.active ?? countersMuted(),
       paused:pendingSelection?.action === 'pause' ? pendingSelection.active : virtualSlot ? virtualPaused : Boolean(physical?.item?.playback?.paused ?? physical?.health?.paused),
       pendingId:pendingSelection?.id ?? null,
-      notice:Date.now() < noticeUntil ? notice : (isMirror() && onAir.id && !reportedKeys().length ? "Previos de la playlist · actualiza el reproductor USB para controlarlos" : null),
+      notice:Date.now() < noticeUntil ? notice : requestedWheels.size ? 'Orden enviada · esperando el estado físico actualizado' : (isMirror() && onAir.id && !reportedKeys().length ? "Previos de la playlist · actualiza el reproductor USB para controlarlos" : null),
       keys:isMirror() ? (onAir.source === 'offline' ? [] : reportedKeys()).map(entry => entry?.id ?? null) : keypad.map.map(index => trackOf(playlist.slots[index]?.landscape)?.id ?? null) } }, twinOrigin, [landscape, portrait]);
   } catch {
     landscape?.close();
