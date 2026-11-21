@@ -56,6 +56,10 @@ async function readPhysical() {
     ]);
     if (now) {
       physical = now;
+      if (pendingSelection?.nonce && now.item?.playlist?.selection === pendingSelection.nonce && now.item.id === pendingSelection.id) {
+        pendingSelection = null;
+        controlNotice('Reproduciendo en el Corsair físico');
+      }
       const age = fleet?.screens?.find(entry => entry.screen === SCREEN)?.age_seconds;
       physicalSeen = Number.isFinite(Number(age)) && age != null ? Date.now() - Number(age) * 1000 : Number(now.lastSeen);
     }
@@ -145,12 +149,14 @@ window.addEventListener('message', event => {
       if (media && virtualPaused) media.pause();
       else if (media) void media.play().catch(() => {});
     } else if (!priorityState.emergency && !priorityTurn && action === 'key' && Number.isInteger(key) && key >= 0 && key < 12) {
-      const index = keypad.map[key];
-      const slot = playlist.slots[index];
-      const track = trackOf(slot?.landscape);
-      if (!track || track.id !== id) return;
-      const offset = index - (onAir.slotIndex ?? onAir.index);
-      selectVirtualSlot(index, onAir.index + offset);
+      const entry = reportedKeys()[key];
+      if (!entry || entry.id !== id || onAir.source === 'offline') return;
+      virtualSlot = null;
+      virtualMuted = null;
+      virtualPaused = false;
+      twinSelection = null;
+      program();
+      void requestPhysicalPiece(key, entry.id);
     }
     return;
   }
@@ -179,6 +185,68 @@ window.addEventListener('message', event => {
   onAir = { source: 'twin', id: String(horizontal.id || ''), title: contentName(horizontal, event.data.title), tags: capsuleTags(horizontal), index: 0, total: 1, paired: true };
   refreshNavigator();
 });
+
+const selectionEndpoint = '/api/galleon-selection';
+let notice = '';
+let noticeUntil = 0;
+function controlNotice(message) {
+  notice = message;
+  noticeUntil = Date.now() + 7000;
+}
+function reportedKeys() {
+  const map = physical?.item?.playlist?.keys;
+  return Array.isArray(map) && map.length === 12 ? map : [];
+}
+let pendingSelection = null;
+async function requestPhysicalPiece(key, id) {
+  const pending = {key, id};
+  pendingSelection = pending;
+  controlNotice('Enviando selección al Corsair…');
+  try {
+    const response = await fetch(selectionEndpoint, {method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify({key,id}), signal:AbortSignal.timeout(6000)});
+    if (pendingSelection !== pending) return;
+    if (!response.ok) {
+      pendingSelection = null;
+      controlNotice([401,403].includes(response.status) ? 'Inicia sesión en Admira TV con permiso de reproductor' : 'El mando rechazó la selección');
+      return;
+    }
+    const result = await response.json();
+    if (pendingSelection !== pending) return;
+    pending.nonce = result.nonce;
+    controlNotice('Esperando confirmación del teclado');
+    setTimeout(() => {
+      if (pendingSelection === pending) {
+        pendingSelection = null;
+        controlNotice('El teclado no ha confirmado el cambio. Comprueba los previos antes de repetir.');
+      }
+    }, 35000);
+  } catch {
+    if (pendingSelection === pending) { pendingSelection = null; controlNotice('Sin respuesta del mando'); }
+  }
+}
+
+let lastSelection = sessionStorage.getItem('galleon:lastSelection') || '';
+const playerStartedAt = Date.now();
+async function receivePhysicalCommands(beat) {
+  try {
+    if (!window.admiraGalleonOutput?.connected || !keypad.painted || SCREEN !== 'corsair-galleon-100') return;
+    const response = await fetch(selectionEndpoint, {cache:'no-store', signal:AbortSignal.timeout(5000)});
+    if (!response.ok) return;
+    const {command} = await response.json();
+    if (!command || command.nonce === lastSelection || command.expires <= Date.now() ||
+        command.expires - 30000 < playerStartedAt || priorityState.emergency || priorityTurn ||
+        plan?.item || plan?.variants || plan?.power === 'off') return;
+    const index = keypad.map[command.key];
+    if (!Number.isInteger(index) || trackOf(playlist.slots[index]?.landscape)?.id !== command.id) return;
+    if (jumpToSlot(index)) {
+      lastSelection = command.nonce;
+      sessionStorage.setItem('galleon:lastSelection',lastSelection);
+      beat();
+    }
+  } catch { /* Un fallo de red no interrumpe la emisión. */ }
+  finally { setTimeout(() => receivePhysicalCommands(beat), 2000); }
+}
 
 function selectVirtualSlot(index, position) {
   const slot = playlist.slots[index];
@@ -212,7 +280,8 @@ async function publishFrame() {
     portrait = await createImageBitmap(mosaic);
     window.parent.postMessage({ type: 'admira:galleon:frame', landscape, portrait, playing: framePlaying, ready, onAir, panel: { local: Boolean(virtualSlot || virtualMuted !== null), muted:countersMuted(),
       paused:virtualSlot ? virtualPaused : Boolean(physical?.item?.playback?.paused ?? physical?.health?.paused),
-      keys:keypad.map.map(index => trackOf(playlist.slots[index]?.landscape)?.id ?? null) } }, twinOrigin, [landscape, portrait]);
+      notice:Date.now() < noticeUntil ? notice : (isMirror() && onAir.id && !reportedKeys().length ? "Esperando las 12 teclas del reproductor USB actualizado" : null),
+      keys:isMirror() ? (onAir.source === 'offline' ? [] : reportedKeys()).map(entry => entry?.id ?? null) : keypad.map.map(index => trackOf(playlist.slots[index]?.landscape)?.id ?? null) } }, twinOrigin, [landscape, portrait]);
   } catch {
     landscape?.close();
     portrait?.close();
@@ -489,14 +558,21 @@ function refreshNavigator() {
     const pos = onAir.index + map[key] - current;
     if (map[key] != null && (pos < 0 || pos >= onAir.total)) map[key] = null;
   }
-  const key = playlist.rev + ':' + onAir.source + ':' + onAir.index + ':' + map.join(',') + ':mute:' + countersMuted();
+  const key = (isMirror() ? JSON.stringify(reportedKeys()) : '') + playlist.rev + ':' + onAir.source + ':' + onAir.index + ':' + map.join(',') + ':mute:' + countersMuted();
   if (key === keypad.key) return;
   keypad = { key, map, rev: keypad.rev + 1, painted: false };
   void paintNavigator(key);
 }
 
 async function paintNavigator(key) {
-  const entries = keypad.map.map(index => {
+  const entries = isMirror() ? Array.from({length:12}, (_, keyIndex) => {
+    const entry = onAir.source === 'offline' ? null : reportedKeys()[keyIndex];
+    if (!entry) return null;
+    const track = stockMedia.get(entry.id) || trackOf(playlist.slots.find(slot => trackOf(slot.landscape)?.id === entry.id)?.landscape);
+    const offset = entry.position - 1 - onAir.index;
+    return {slot:{landscape:track}, title:entry.title, active:offset === 0, offset, next:offset > 0,
+      position:entry.position, total:onAir.total, image:null};
+  }) : keypad.map.map(index => {
     if (index === null) return null;
     const slot = playlist.slots[index];
     const offset = index - (onAir.slotIndex ?? onAir.index);
@@ -611,7 +687,13 @@ if (NATIVE) {
     const ready = readiness();
     const item = onAir.id || onAir.title ? { id: onAir.id, title: onAir.title, type: tracks.landscape?.video ? 'video' : 'image',
       playback: {seconds:tracks.landscape?.media.currentTime || 0, at:Date.now(), paused:pausedAt !== null, muted:audio.muted},
-      playlist: { name: playlist.name, index: onAir.index + 1, total: onAir.total, source: onAir.source, paired: onAir.paired } } : null;
+      playlist: { selection:lastSelection, keys:Array.from({length:12}, (_, key) => {
+        const index = keypad.map[key];
+        const slot = playlist.slots[index];
+        const track = trackOf(slot?.landscape);
+        return track ? {id:track.id, 
+          position:index + 1, title:String(slot.title || track.title || '').slice(0,100)} : null;
+      }), name: playlist.name, index: onAir.index + 1, total: onAir.total, source: onAir.source, paired: onAir.paired } } : null;
     fetch(NOW_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       screen: SCREEN, producer, item, standby: !(playing && output.connected), role: 'galleon', version,
       device: {
@@ -626,6 +708,7 @@ if (NATIVE) {
       loc: 'corsair', locName: 'Corsair Galleon 100 SD', machine: 'MacStudio',
     }) }).catch(() => {});
   };
+  void receivePhysicalCommands(beat);
   setTimeout(beat, 2000);
   setInterval(beat, BEAT_MS);
 }
@@ -679,3 +762,4 @@ if (!NATIVE) void readPhysical();
 void refreshPlayout();
 void refreshPlaylist();
 void refreshStock();
+

@@ -308,6 +308,7 @@ window.addEventListener('message', event => {
       for (const action of ['mute','pause']) document.querySelector('[data-control="'+action+'"]')?.setAttribute('aria-pressed', String(action === 'mute' ? panel.muted : panel.paused));
     }
     const air = event.data.onAir && typeof event.data.onAir === 'object' ? event.data.onAir : null;
+    if (panel?.notice) { status.textContent = panel.notice; return; }
     if (air?.source === 'offline') { status.textContent = 'Esperando al teclado físico'; return; }
     const piece = air?.title ? ' · ' + String(air.title).slice(0, 80) + (air.total > 1 ? ' (' + (air.index + 1) + '/' + air.total + ')' : '') : '';
     const source = panel?.local ? (panel.paused ? 'Gemelo virtual en pausa' : 'Control del gemelo virtual') : air?.source === 'twin' ? 'Playlist de prueba' : air?.source === 'playout' ? 'Playout de la flota' : 'Reproducción según el teclado físico';
