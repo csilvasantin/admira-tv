@@ -60,7 +60,7 @@ async function readPhysical() {
       for (const [wheel, request] of requestedWheels) {
         if (now.item?.playlist?.selection === request.nonce || now.item?.playback?.at > request.acceptedAt + 5000) requestedWheels.delete(wheel);
       }
-      if (pendingSelection?.nonce && now.item?.playlist?.selection === pendingSelection.nonce && (pendingSelection.action ? (pendingSelection.action === 'mute' ? now.item.playback?.wheelMuted : now.item.playback?.paused) === pendingSelection.active : now.item.id === pendingSelection.id)) {
+      if (pendingSelection?.nonce && now.item?.playlist?.selection === pendingSelection.nonce && (pendingSelection.action ? (pendingSelection.action === 'mute' ? now.item.playback?.wheelMuted : now.item.playback?.paused) === pendingSelection.active : pendingSelection.direction || now.item.id === pendingSelection.id)) {
         const {action, active, reverseAfterAck} = pendingSelection;
         pendingSelection = null;
         controlNotice(action === 'mute' ? (active ? 'Corsair silenciado' : 'Sonido del Corsair activado') :
@@ -84,10 +84,11 @@ function followPhysical() {
     (plan?.item?.id === id ? plan.item : null) || stockMedia.get(id);
   setTrack('landscape', track);
   const clock = item.playback;
-  const paused = clock?.paused ?? physical.health?.paused;
+  const requestedPause = pendingSelection?.action === 'pause' ? pendingSelection.active : requestedWheels.get('pause')?.active;
+  const paused = requestedPause ?? clock?.paused ?? physical.health?.paused;
   const media = tracks.landscape?.video && tracks.landscape.media;
   if (media) {
-    if (Number.isFinite(clock?.seconds) && Number.isFinite(clock?.at) && Number.isFinite(media.duration)) {
+    if (requestedPause === undefined && Number.isFinite(clock?.seconds) && Number.isFinite(clock?.at) && Number.isFinite(media.duration)) {
       const seconds = clock.seconds + (paused ? 0 : Math.max(0, Date.now() - clock.at) / 1000);
       const target = Math.min(seconds, media.duration);
       if (Math.abs(media.currentTime - target) > 1) media.currentTime = target;
@@ -142,6 +143,11 @@ window.addEventListener('message', event => {
       if (tracks.landscape?.video) tracks.landscape.media.loop = true;
       virtualSlot = null; virtualMuted = null; virtualPaused = false; twinSelection = null;
       program();
+    } else if (['first','last','prev','next'].includes(action) && isMirror() && onAir.source === 'playlist') {
+      const target = navigationIndex(action, onAir.index, onAir.total);
+      const key = reportedKeys().findIndex(entry => entry?.position === target + 1);
+      const id = reportedKeys()[key]?.id;
+      void requestPhysicalCommand(id ? {direction:action,key,id} : {direction:action});
     } else if ((action === 'mute' || action === 'pause') && twinSelection === null) {
       if (pendingSelection) {
         if (pendingSelection.action === action) {
@@ -243,7 +249,7 @@ function reportedKeys() {
 }
 let pendingSelection = null;
 async function requestPhysicalCommand(pending) {
-  if (pendingSelection && (pendingSelection.action || pendingSelection.id === pending.id)) return;
+  if (pendingSelection && !pending.direction && (pendingSelection.action || pendingSelection.id === pending.id)) return;
   pendingSelection = pending;
   controlNotice(pending.action ? 'Enviando orden a la rueda física…' : 'Enviando selección al Corsair…');
   try {
@@ -302,8 +308,8 @@ async function receivePhysicalCommands(beat) {
     if (priorityState.emergency || priorityTurn ||
         plan?.item || plan?.variants || plan?.power === 'off') return;
     if (!keypad.painted) return;
-    const index = keypad.map[command.key];
-    if (!Number.isInteger(index) || trackOf(playlist.slots[index]?.landscape)?.id !== command.id) return;
+    const index = command.direction ? navigationIndex(command.direction, onAir.index, playlist.slots.length) : keypad.map[command.key];
+    if (!Number.isInteger(index) || (!command.direction && trackOf(playlist.slots[index]?.landscape)?.id !== command.id)) return;
     if (jumpToSlot(index)) {
       lastSelection = command.nonce;
       sessionStorage.setItem('galleon:lastSelection',lastSelection);
@@ -344,7 +350,7 @@ async function publishFrame() {
     landscape = await createImageBitmap(lcd);
     portrait = await createImageBitmap(mosaic);
     window.parent.postMessage({ type: 'admira:galleon:frame', landscape, portrait, playing: framePlaying, ready, onAir, panel: { local: Boolean(virtualSlot || virtualMuted !== null), muted:pendingSelection?.action === 'mute' ? pendingSelection.active : requestedWheels.get('mute')?.active ?? countersMuted(),
-      paused:pendingSelection?.action === 'pause' ? pendingSelection.active : virtualSlot ? virtualPaused : Boolean(physical?.item?.playback?.paused ?? physical?.health?.paused),
+      paused:pendingSelection?.action === 'pause' ? pendingSelection.active : requestedWheels.get('pause')?.active ?? (virtualSlot ? virtualPaused : Boolean(physical?.item?.playback?.paused ?? physical?.health?.paused)),
       pendingId:pendingSelection?.id ?? null,
       notice:Date.now() < noticeUntil ? notice : requestedWheels.size ? 'Orden enviada · esperando el estado físico actualizado' : (isMirror() && onAir.id && !reportedKeys().length ? "Previos de la playlist · actualiza el reproductor USB para controlarlos" : null),
       keys:isMirror() ? (onAir.source === 'offline' ? [] : reportedKeys()).map(entry => entry?.id ?? null) : keypad.map.map(index => trackOf(playlist.slots[index]?.landscape)?.id ?? null) } }, twinOrigin, [landscape, portrait]);
@@ -703,12 +709,21 @@ function removePaused() {
     return { removed: true, ids, paused: false };
   } catch (error) { return { removed: false, paused: true, error: String(error.message || error) }; }
 }
+function navigationIndex(action, index, total) {
+  if (!total) return -1;
+  if (action === 'first') return 0;
+  if (action === 'last') return total - 1;
+  if (action === 'next') return (index + 1) % total;
+  if (action === 'prev') return (index + total - 1) % total;
+  return -1;
+}
 function transport(action) {
   if (action === 'toggle') { if (pausedAt === null) pause(); else resume(); }
-  else if (action === 'next' || action === 'prev') {
-    if (onAir.source !== 'playlist' || !playlist.slots.length) return { paused: pausedAt !== null, index: onAir.index, moved: false };
+  else if (['first','last','next','prev'].includes(action)) {
+    if (priorityState.emergency || priorityTurn || plan?.power === 'off' || onAir.source !== 'playlist' || !playlist.slots.length) return { paused: pausedAt !== null, index: onAir.index, moved: false };
     const total = playlist.slots.length;
-    jumpToSlot((((onAir.index + (action === 'next' ? 1 : -1)) % total) + total) % total);
+    const moved = jumpToSlot(navigationIndex(action, onAir.index, total));
+    return {paused:pausedAt !== null, index:onAir.index, moved};
   }
   return { paused: pausedAt !== null, index: onAir.index, moved: action !== 'toggle' };
 }

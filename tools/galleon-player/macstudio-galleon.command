@@ -33,7 +33,7 @@ navegador() {
   echo "✓ $(chrome_bin)"
 }
 
-copia() { mkdir -p "$RUNTIME"; cp "$HERE/galleon-usb.cjs" "$HERE/galleon-frames.cjs" "$HERE/package.json" "$RUNTIME/"; }
+copia() { mkdir -p "$RUNTIME"; xcrun clang -framework IOKit -framework CoreFoundation "$HERE/galleon-arrows.c" -o "$RUNTIME/galleon-arrows"; cp "$HERE/galleon-usb.cjs" "$HERE/galleon-frames.cjs" "$HERE/package.json" "$RUNTIME/"; }
 
 plist() {
   local chrome; chrome="$(chrome_bin)"
