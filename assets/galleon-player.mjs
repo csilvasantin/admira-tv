@@ -1,4 +1,6 @@
 import './content-title.js';
+import { createMuteInfo, paintMuteInfo, capsuleTags } from './galleon-mute-info.mjs';
+const muteInfo = createMuteInfo();
 import './import-priorities.js';
 // Player del Corsair Galleon 100 SD (encargo #7569). Pinta la LCD superior (16:9) con la señal de la flota y las 12
 // teclas como NAVEGADOR de la playlist (Carlos, 16-nov-2026): previo, título y posición de las 6 piezas anteriores
@@ -48,6 +50,7 @@ let sources = { draft: null, auto: [], tagged: [] }; // lista manual del mando, 
 let onAir = { source: 'none', id: '', title: '', index: -1, total: 0, paired: false };
 let jump = { ms: 0, rev: null }; // salto por tecla o rueda: desplaza el reloj; se olvida al cambiar la playlist
 let stockTitles = new Map();
+let stockTags = new Map();
 function contentName(item, fallback) {
   const id = String(item?.stockId || item?.id || '');
   return stockTitles.get(id) || globalThis.AdmiraContentTitle(item || {}) || fallback || '';
@@ -93,7 +96,7 @@ window.addEventListener('message', event => {
     track.media.currentTime = 0;
     void track.media.play().catch(() => {});
   }
-  onAir = { source: 'twin', id: String(horizontal.id || ''), title: contentName(horizontal, event.data.title), index: 0, total: 1, paired: true };
+  onAir = { source: 'twin', id: String(horizontal.id || ''), title: contentName(horizontal, event.data.title), tags: capsuleTags(horizontal), index: 0, total: 1, paired: true };
   refreshNavigator();
 });
 
@@ -198,7 +201,7 @@ function program() {
     const track=trackOf(immediate);
     setTrack('landscape',track);
     if(tracks.landscape?.video && tracks.landscape.media.paused)void tracks.landscape.media.play().catch(()=>{});
-    onAir={source:'playlist',id:immediate.stockId,title:contentName(immediate),index:0,total:priorityState.emergency?1:playlist.slots.length,paired:false};
+    onAir={source:'playlist',id:immediate.stockId,title:contentName(immediate),tags:capsuleTags(immediate),index:0,total:priorityState.emergency?1:playlist.slots.length,paired:false};
     refreshNavigator();return;
   }
   priorityTurn=null;
@@ -208,7 +211,7 @@ function program() {
     setTrack('landscape', plan.variants?.landscape || plan.item);
     const elapsed = serverNow() - Number(plan.updatedAt);
     if (plan.updatedAt && Number.isFinite(elapsed)) syncTrack(tracks.landscape, Math.max(0, elapsed));
-    onAir = { source: 'playout', id: String(plan.item?.id || ''), title: contentName(plan.variants?.landscape || plan.item, plan.item?.title), index: 0, total: 1, paired: Boolean(plan.variants?.landscape && plan.variants?.portrait) };
+    onAir = { source: 'playout', id: String(plan.item?.id || ''), title: contentName(plan.variants?.landscape || plan.item, plan.item?.title), tags: capsuleTags(plan.variants?.landscape || plan.item), index: 0, total: 1, paired: Boolean(plan.variants?.landscape && plan.variants?.portrait) };
     refreshNavigator();
     return;
   }
@@ -219,7 +222,7 @@ function program() {
   setTrack('landscape', landscape);
   syncTrack(tracks.landscape, at.offsetMs);
   learnDuration(at.slot, tracks.landscape, at);
-  onAir = { source: 'playlist', id: String(landscape?.id || ''), title: contentName(at.slot.landscape || at.slot.portrait, at.slot.title), index: at.index, total: at.total, paired: at.slot.paired };
+  onAir = { source: 'playlist', id: String(landscape?.id || ''), title: contentName(at.slot.landscape || at.slot.portrait, at.slot.title), tags: capsuleTags(at.slot.landscape || at.slot.portrait), index: at.index, total: at.total, paired: at.slot.paired };
   refreshNavigator();
 }
 
@@ -270,6 +273,7 @@ async function refreshStock() {
       const data = await response.json();
       const rows = Array.isArray(data) ? data : data?.items || data?.assets || [];
       stockTitles = new Map(rows.filter(row => row?.id).map(row => [String(row.id), globalThis.AdmiraContentTitle(row)]));
+      stockTags = new Map(rows.filter(row => row?.id).map(row => [String(row.id), capsuleTags(row)]));
       if (stockTitles.get(onAir.id)) onAir.title = stockTitles.get(onAir.id);
       const tagged = taggedForScreen(rows, SCREEN);
       if (tagged.map(item => item.stockId).join(',') !== sources.tagged.map(item => item.stockId).join(',')) {
@@ -514,7 +518,11 @@ setInterval(() => {
   if(!priorityState.emergency)paintPlaylistCounter(lcd, playlistCounter(onAir, playlist.slots, { muted: countersMuted() }));
   const timedSlot = slotAt(playlist.slots, (pausedAt ?? serverNow()) + jump.ms);
   if(!priorityState.emergency)paintPlaylistTiming(lcd, playlistTiming(onAir, timedSlot, { muted: countersMuted() }));
-  if (pausedAt !== null && onAir.title) {
+  const muted = countersMuted();
+  const key = onAir.id || onAir.title;
+  paintMuteInfo(lcd, muteInfo(key, muted && !priorityState.emergency, onAir.title,
+    stockTags.get(onAir.id) || onAir.tags, performance.now()));
+  if (!muted && pausedAt !== null && onAir.title) {
     const ctx = lcd.getContext('2d');
     ctx.save();
     ctx.font = 'bold 32px system-ui, sans-serif';
