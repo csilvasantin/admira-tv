@@ -38,7 +38,7 @@ function chromeForTesting() {
 }
 const CHROME = process.env.ADMIRA_GALLEON_CHROME || chromeForTesting() || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const FPS = Math.min(15, Math.max(2, Number(process.env.ADMIRA_GALLEON_FPS) || 10));
-const VERSION = 'usb-8 · 17-nov-2026';
+const VERSION = 'usb-9';
 const ARCADE_FILE = path.join(RUNTIME, 'arcade.wav');
 const LAMETRIC_FILE = path.join(RUNTIME, 'lametric.json');
 const VOLUME_FILE = path.join(RUNTIME, 'volume.json');
@@ -183,7 +183,7 @@ async function transportAction(action) {
 }
 // Serialize wheel commands so pause -> mute observes the acknowledged page state.
 let wheelQueue = Promise.resolve();
-const enqueueWheel = action => { wheelQueue = wheelQueue.then(action).catch(error => log('rueda-error ' + error.message)); };
+const enqueueWheel = action => wheelQueue = wheelQueue.then(action).catch(error => log('rueda-error ' + error.message));
 const transportControl = createTransportControl(action => enqueueWheel(() => transportAction(action)));
 async function leftPress(control) {
   const result = await page.evaluate(() => {
@@ -268,11 +268,11 @@ async function openBrowser() {
 
 /** Dice a la página si el teclado recibe la señal (así su latido en la flota cuenta la verdad) y el volumen de las ruedas. */
 async function tell(connected) {
-  const key = [connected, audio.volume, audio.muted].join('|');
+  const key = [connected, audio.volume, audio.muted, wheelAck].join('|');
   if (told === key && Date.now() - toldAt < 1000) return;
   told = key;
   toldAt = Date.now();
-  try { await page.evaluate(state => { window.admiraGalleonOutput = state; }, { connected, serial, version: VERSION, at: Date.now(), volume: audio.volume, muted: audio.muted }); } catch {}
+  try { await page.evaluate(state => { window.admiraGalleonOutput = state; }, { connected, serial, wheelAck, wheelControl:true, version: VERSION, at: Date.now(), volume: audio.volume, muted: audio.muted }); } catch {}
 }
 
 /** Toque en una tecla: la página salta a la pieza que esa tecla enseña (si está en su playlist). */
@@ -283,11 +283,27 @@ async function jumpTo(index) {
   } catch (error) { log('salto-error ' + error.message); }
 }
 
+let wheelAck = '';
+async function applyRemoteWheel(command, target) {
+  if (device !== target || !command || command.nonce === wheelAck || command.expires <= Date.now() ||
+      typeof command.active !== 'boolean' || typeof command.nonce !== 'string') return;
+  if (command.action === 'mute') {
+    if (audio.muted !== command.active) volumeControl('down', {type:'encoder', index:0});
+  } else if (command.action === 'pause') {
+    const state = await page.evaluate(() => window.admiraGalleonTransport('state'));
+    paused = state.paused;
+    if (paused !== command.active) await transportAction('toggle');
+    if (paused !== command.active) return;
+  } else return;
+  wheelAck = command.nonce;
+  await tell(true);
+}
 async function pushFrame() {
   const frames = await page.evaluate(since => typeof window.admiraGalleonFrames === 'function' ? window.admiraGalleonFrames(since) : null, lastKeys);
   if (!frames || frames.error) return false;
   const target = device;
   if (!target || closing) return false;
+  if (frames.wheelRequest && frames.wheelRequest.nonce !== wheelAck) await enqueueWheel(() => applyRemoteWheel(frames.wheelRequest, target));
   // Las teclas sólo cuando la página dice que han cambiado (otra pieza en antena): 12 volcados, no 120 por segundo.
   const keysJpeg = frames.keys !== undefined ? dataUrlToBuffer(frames.keys) : null;
   if (keysJpeg) {

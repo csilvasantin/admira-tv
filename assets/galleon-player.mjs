@@ -56,9 +56,11 @@ async function readPhysical() {
     ]);
     if (now) {
       physical = now;
-      if (pendingSelection?.nonce && now.item?.playlist?.selection === pendingSelection.nonce && now.item.id === pendingSelection.id) {
+      if (pendingSelection?.nonce && now.item?.playlist?.selection === pendingSelection.nonce && (pendingSelection.action ? (pendingSelection.action === 'mute' ? now.item.playback?.wheelMuted : now.item.playback?.paused) === pendingSelection.active : now.item.id === pendingSelection.id)) {
+        const {action, active} = pendingSelection;
         pendingSelection = null;
-        controlNotice('Reproduciendo en el Corsair físico');
+        controlNotice(action === 'mute' ? (active ? 'Corsair silenciado' : 'Sonido del Corsair activado') :
+          action === 'pause' ? (active ? 'Corsair en pausa' : 'Reproducción reanudada') : 'Reproduciendo en el Corsair físico');
       }
       const age = fleet?.screens?.find(entry => entry.screen === SCREEN)?.age_seconds;
       physicalSeen = Number.isFinite(Number(age)) && age != null ? Date.now() - Number(age) * 1000 : Number(now.lastSeen);
@@ -135,6 +137,16 @@ window.addEventListener('message', event => {
       if (tracks.landscape?.video) tracks.landscape.media.loop = true;
       virtualSlot = null; virtualMuted = null; virtualPaused = false; twinSelection = null;
       program();
+    } else if ((action === 'mute' || action === 'pause') && twinSelection === null) {
+      if (pendingSelection) return;
+      const playback = physical?.item?.playback;
+      const current = action === 'mute' ? playback?.wheelMuted ?? physical?.device?.audio?.muted : playback?.paused;
+      if (!isMirror() || onAir.source === 'offline' || typeof current !== 'boolean' ||
+          playback?.wheelControl !== true) {
+        controlNotice('Ruedas físicas no disponibles · comprueba el adaptador USB');
+        return;
+      }
+      void requestPhysicalCommand({action, active:!current});
     } else if (action === 'mute') {
       virtualMuted = !countersMuted();
       applyAudio();
@@ -156,7 +168,7 @@ window.addEventListener('message', event => {
       virtualPaused = false;
       twinSelection = null;
       program();
-      void requestPhysicalPiece(key, entry.id);
+      void requestPhysicalCommand({key, id:entry.id});
     }
     return;
   }
@@ -214,14 +226,13 @@ function reportedKeys() {
   return Array.isArray(map) && map.length === 12 ? map : [];
 }
 let pendingSelection = null;
-async function requestPhysicalPiece(key, id) {
-  if (pendingSelection?.id === id) return;
-  const pending = {key, id};
+async function requestPhysicalCommand(pending) {
+  if (pendingSelection && (pendingSelection.action || pendingSelection.id === pending.id)) return;
   pendingSelection = pending;
-  controlNotice('Enviando selección al Corsair…');
+  controlNotice(pending.action ? 'Enviando orden a la rueda física…' : 'Enviando selección al Corsair…');
   try {
     const response = await fetch(selectionEndpoint, {method:'POST', credentials:'same-origin',
-      headers:{'Content-Type':'application/json'}, body:JSON.stringify({key,id}), signal:AbortSignal.timeout(6000)});
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify(pending), signal:AbortSignal.timeout(6000)});
     if (pendingSelection !== pending) return;
     if (!response.ok) {
       pendingSelection = null;
@@ -243,17 +254,32 @@ async function requestPhysicalPiece(key, id) {
   }
 }
 
+let wheelRequest = null;
 let lastSelection = sessionStorage.getItem('galleon:lastSelection') || '';
 const playerStartedAt = Date.now();
 async function receivePhysicalCommands(beat) {
   try {
-    if (!window.admiraGalleonOutput?.connected || !keypad.painted || SCREEN !== 'corsair-galleon-100') return;
+    if (!window.admiraGalleonOutput?.connected || SCREEN !== 'corsair-galleon-100') return;
     const response = await fetch(selectionEndpoint, {cache:'no-store', signal:AbortSignal.timeout(5000)});
     if (!response.ok) return;
     const {command} = await response.json();
     if (!command || command.nonce === lastSelection || command.expires <= Date.now() ||
-        command.expires - 30000 < playerStartedAt || priorityState.emergency || priorityTurn ||
+        command.expires - 30000 < playerStartedAt) return;
+    if (command.action === 'mute' || command.action === 'pause') {
+      if (typeof command.active !== 'boolean' || (command.action === 'pause' && (priorityState.emergency || priorityTurn))) return;
+      if (window.admiraGalleonOutput.wheelAck === command.nonce) {
+        wheelRequest = null;
+        lastSelection = command.nonce;
+        sessionStorage.setItem('galleon:lastSelection', lastSelection);
+        applyAudio();
+        beat();
+      } else wheelRequest = command;
+      return;
+    }
+    wheelRequest = null;
+    if (priorityState.emergency || priorityTurn ||
         plan?.item || plan?.variants || plan?.power === 'off') return;
+    if (!keypad.painted) return;
     const index = keypad.map[command.key];
     if (!Number.isInteger(index) || trackOf(playlist.slots[index]?.landscape)?.id !== command.id) return;
     if (jumpToSlot(index)) {
@@ -567,7 +593,7 @@ function previewOf(item) {
 }
 
 /** Qué turno enseña cada tecla ahora; si cambia (otra pieza en antena u otra playlist) repinta las 12 teclas. */
-function countersMuted() { return virtualMuted ?? ((isMirror() || virtualSlot) ? (physical?.item?.playback?.muted ?? physical?.device?.audio?.muted) === true : NATIVE && window.admiraGalleonOutput?.muted === true); }
+function countersMuted() { return virtualMuted ?? ((isMirror() || virtualSlot) ? (physical?.item?.playback?.wheelMuted ?? physical?.item?.playback?.muted ?? physical?.device?.audio?.muted) === true : NATIVE && window.admiraGalleonOutput?.muted === true); }
 function refreshNavigator() {
   const total = onAir.source === 'playlist' ? playlist.slots.length : 0;
   const current = (isMirror() || virtualSlot) ? onAir.slotIndex ?? onAir.index : onAir.index;
@@ -685,7 +711,7 @@ if (NATIVE) {
   // La LCD va en cada llamada; las teclas sólo cuando han cambiado desde `sinceKeys` (el adaptador recuerda keysRev).
   window.admiraGalleonFrames = sinceKeys => {
     try {
-      const frames = { frame: frameCount, playing, paused: pausedAt !== null, ready: readiness(), onAir, pieces: playlist.ids, keysRev: keypad.rev, landscape: lcd.toDataURL('image/jpeg', 0.85) };
+      const frames = { wheelRequest, frame: frameCount, playing, paused: pausedAt !== null, ready: readiness(), onAir, pieces: playlist.ids, keysRev: keypad.rev, landscape: lcd.toDataURL('image/jpeg', 0.85) };
       if (keypad.painted && keypad.rev !== sinceKeys) frames.keys = mosaic.toDataURL('image/jpeg', 0.85);
       return frames;
     } catch (error) {
@@ -706,7 +732,7 @@ if (NATIVE) {
     const output = window.admiraGalleonOutput && typeof window.admiraGalleonOutput === 'object' ? window.admiraGalleonOutput : { connected: false };
     const ready = readiness();
     const item = onAir.id || onAir.title ? { id: onAir.id, title: onAir.title, type: tracks.landscape?.video ? 'video' : 'image',
-      playback: {seconds:tracks.landscape?.media.currentTime || 0, at:Date.now(), paused:pausedAt !== null, muted:audio.muted},
+      playback: {wheelControl:output.wheelControl === true, wheelMuted:output.muted === true, seconds:tracks.landscape?.media.currentTime || 0, at:Date.now(), paused:pausedAt !== null, muted:audio.muted},
       playlist: { selection:lastSelection, keys:Array.from({length:12}, (_, key) => {
         const index = keypad.map[key];
         const slot = playlist.slots[index];
@@ -782,4 +808,3 @@ if (!NATIVE) void readPhysical();
 void refreshPlayout();
 void refreshPlaylist();
 void refreshStock();
-
