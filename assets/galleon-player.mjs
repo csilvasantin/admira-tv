@@ -1,3 +1,6 @@
+import './content-title.js';
+import { createMuteInfo, paintMuteInfo, capsuleTags } from './galleon-mute-info.mjs';
+const muteInfo = createMuteInfo();
 import './import-priorities.js';
 // Player del Corsair Galleon 100 SD (encargo #7569). Pinta la LCD superior (16:9) con la señal de la flota y las 12
 // teclas como NAVEGADOR de la playlist (Carlos, 16-nov-2026): previo, título y posición de las 6 piezas anteriores
@@ -14,6 +17,7 @@ import './import-priorities.js';
 // izquierda; en el gemelo va mudo.
 import { paintPlaylistCounter, playlistCounter, paintPlaylistTiming, playlistTiming } from './galleon-counter.mjs';
 import { createExclusions } from './galleon-exclusions.mjs';
+import { wrapTitle } from './galleon-layout.mjs';
 import { paintLcd, paintKeys } from './galleon-layout.mjs';
 import { jumpOffsetMs, navigatorWindow, pairPlaylist, rebaseMs, slotAt, taggedForScreen, trackOf } from './galleon-schedule.mjs';
 
@@ -45,6 +49,12 @@ try {lastPriority=localStorage.getItem('adtv_priority_played:'+SCREEN)||'';} cat
 let sources = { draft: null, auto: [], tagged: [] }; // lista manual del mando, dirigidas por la API y etiquetadas en el Stock
 let onAir = { source: 'none', id: '', title: '', index: -1, total: 0, paired: false };
 let jump = { ms: 0, rev: null }; // salto por tecla o rueda: desplaza el reloj; se olvida al cambiar la playlist
+let stockTitles = new Map();
+let stockTags = new Map();
+function contentName(item, fallback) {
+  const id = String(item?.stockId || item?.id || '');
+  return stockTitles.get(id) || globalThis.AdmiraContentTitle(item || {}) || fallback || '';
+}
 let pausedAt = null; // reloj del servidor en el que se pausó (rueda derecha); en pausa el programa no toca nada
 let keypad = { key: '', map: [], rev: 0, painted: false }; // navegador de teclas: qué turno enseña cada una; rev sube al repintar
 let frameCount = 0;
@@ -86,7 +96,7 @@ window.addEventListener('message', event => {
     track.media.currentTime = 0;
     void track.media.play().catch(() => {});
   }
-  onAir = { source: 'twin', id: String(horizontal.id || ''), title: String(event.data.title || ''), index: 0, total: 1, paired: true };
+  onAir = { source: 'twin', id: String(horizontal.id || ''), title: contentName(horizontal, event.data.title), tags: capsuleTags(horizontal), index: 0, total: 1, paired: true };
   refreshNavigator();
 });
 
@@ -191,7 +201,7 @@ function program() {
     const track=trackOf(immediate);
     setTrack('landscape',track);
     if(tracks.landscape?.video && tracks.landscape.media.paused)void tracks.landscape.media.play().catch(()=>{});
-    onAir={source:'playlist',id:immediate.stockId,title:immediate.title,index:0,total:priorityState.emergency?1:playlist.slots.length,paired:false};
+    onAir={source:'playlist',id:immediate.stockId,title:contentName(immediate),tags:capsuleTags(immediate),index:0,total:priorityState.emergency?1:playlist.slots.length,paired:false};
     refreshNavigator();return;
   }
   priorityTurn=null;
@@ -201,7 +211,7 @@ function program() {
     setTrack('landscape', plan.variants?.landscape || plan.item);
     const elapsed = serverNow() - Number(plan.updatedAt);
     if (plan.updatedAt && Number.isFinite(elapsed)) syncTrack(tracks.landscape, Math.max(0, elapsed));
-    onAir = { source: 'playout', id: String(plan.item?.id || ''), title: String(plan.item?.title || ''), index: 0, total: 1, paired: Boolean(plan.variants?.landscape && plan.variants?.portrait) };
+    onAir = { source: 'playout', id: String(plan.item?.id || ''), title: contentName(plan.variants?.landscape || plan.item, plan.item?.title), tags: capsuleTags(plan.variants?.landscape || plan.item), index: 0, total: 1, paired: Boolean(plan.variants?.landscape && plan.variants?.portrait) };
     refreshNavigator();
     return;
   }
@@ -212,7 +222,7 @@ function program() {
   setTrack('landscape', landscape);
   syncTrack(tracks.landscape, at.offsetMs);
   learnDuration(at.slot, tracks.landscape, at);
-  onAir = { source: 'playlist', id: String(landscape?.id || ''), title: at.slot.title, index: at.index, total: at.total, paired: at.slot.paired };
+  onAir = { source: 'playlist', id: String(landscape?.id || ''), title: contentName(at.slot.landscape || at.slot.portrait, at.slot.title), tags: capsuleTags(at.slot.landscape || at.slot.portrait), index: at.index, total: at.total, paired: at.slot.paired };
   refreshNavigator();
 }
 
@@ -261,7 +271,11 @@ async function refreshStock() {
     const response = await fetch(STOCK_INDEX, { cache: 'no-cache', signal: AbortSignal.timeout(20000) });
     if (response.ok) {
       const data = await response.json();
-      const tagged = taggedForScreen(Array.isArray(data) ? data : data?.items || data?.assets || [], SCREEN);
+      const rows = Array.isArray(data) ? data : data?.items || data?.assets || [];
+      stockTitles = new Map(rows.filter(row => row?.id).map(row => [String(row.id), globalThis.AdmiraContentTitle(row)]));
+      stockTags = new Map(rows.filter(row => row?.id).map(row => [String(row.id), capsuleTags(row)]));
+      if (stockTitles.get(onAir.id)) onAir.title = stockTitles.get(onAir.id);
+      const tagged = taggedForScreen(rows, SCREEN);
       if (tagged.map(item => item.stockId).join(',') !== sources.tagged.map(item => item.stockId).join(',')) {
         sources = { ...sources, tagged };
         composePlaylist();
@@ -504,6 +518,26 @@ setInterval(() => {
   if(!priorityState.emergency)paintPlaylistCounter(lcd, playlistCounter(onAir, playlist.slots, { muted: countersMuted() }));
   const timedSlot = slotAt(playlist.slots, (pausedAt ?? serverNow()) + jump.ms);
   if(!priorityState.emergency)paintPlaylistTiming(lcd, playlistTiming(onAir, timedSlot, { muted: countersMuted() }));
+  const muted = countersMuted();
+  const key = onAir.id || onAir.title;
+  paintMuteInfo(lcd, muteInfo(key, muted && !priorityState.emergency, onAir.title,
+    stockTags.get(onAir.id) || onAir.tags, performance.now()));
+  if (!muted && pausedAt !== null && onAir.title) {
+    const ctx = lcd.getContext('2d');
+    ctx.save();
+    ctx.font = 'bold 32px system-ui, sans-serif';
+    const width = lcd.width - 32;
+    const lines = wrapTitle(ctx, onAir.title, width, 3);
+    const height = lines.length * 40 + 20;
+    const top = (lcd.height - height) / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.85)';
+    ctx.fillRect(0, top, lcd.width, height);
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((line, i) => ctx.fillText(line, lcd.width / 2, top + 30 + i * 40, width));
+    ctx.restore();
+  }
   playing = Boolean(landscape);
   frameCount++;
 }, 100);
