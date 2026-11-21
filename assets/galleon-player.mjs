@@ -338,8 +338,8 @@ async function publishFrame() {
     const ready = readiness();
     landscape = await createImageBitmap(lcd);
     portrait = await createImageBitmap(mosaic);
-    window.parent.postMessage({ type: 'admira:galleon:frame', landscape, portrait, playing: framePlaying, ready, onAir, panel: { local: Boolean(virtualSlot || virtualMuted !== null), muted:countersMuted(),
-      paused:virtualSlot ? virtualPaused : Boolean(physical?.item?.playback?.paused ?? physical?.health?.paused),
+    window.parent.postMessage({ type: 'admira:galleon:frame', landscape, portrait, playing: framePlaying, ready, onAir, panel: { local: Boolean(virtualSlot || virtualMuted !== null), muted:pendingSelection?.action === 'mute' ? pendingSelection.active : countersMuted(),
+      paused:pendingSelection?.action === 'pause' ? pendingSelection.active : virtualSlot ? virtualPaused : Boolean(physical?.item?.playback?.paused ?? physical?.health?.paused),
       pendingId:pendingSelection?.id ?? null,
       notice:Date.now() < noticeUntil ? notice : (isMirror() && onAir.id && !reportedKeys().length ? "Previos de la playlist · actualiza el reproductor USB para controlarlos" : null),
       keys:isMirror() ? (onAir.source === 'offline' ? [] : reportedKeys()).map(entry => entry?.id ?? null) : keypad.map.map(index => trackOf(playlist.slots[index]?.landscape)?.id ?? null) } }, twinOrigin, [landscape, portrait]);
