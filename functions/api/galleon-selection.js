@@ -27,9 +27,11 @@ export async function onRequestPost({request, env}) {
   if (!email) return reply({error:"login"}, 401);
   if (!(await accessFor(env,email,"digitalsignage-player",false)).allowed) return reply({error:"access"}, 403);
   const body = await request.json().catch(() => null);
-  if (!Number.isInteger(body?.key) || body.key < 0 || body.key >= 12 ||
-      typeof body.id !== "string" || !/^[a-zA-Z0-9._-]{1,120}$/.test(body.id)) return reply({error:"invalid_selection"}, 400);
-  const command = {nonce:crypto.randomUUID(), key:body.key, id:body.id, expires:Date.now()+lifetime};
+  const wheel = body?.action === 'mute' || body?.action === 'pause';
+  if (wheel && typeof body.active !== 'boolean') return reply({error:"invalid_state"}, 400);
+  if (!wheel && (!Number.isInteger(body?.key) || body.key < 0 || body.key >= 12 ||
+      typeof body.id !== "string" || !/^[a-zA-Z0-9._-]{1,120}$/.test(body.id))) return reply({error:"invalid_selection"}, 400);
+  const command = {nonce:crypto.randomUUID(), ...(wheel ? {action:body.action, active:body.active} : {key:body.key, id:body.id}), expires:Date.now()+lifetime};
   const payload = JSON.stringify(command);
   if (env.PROGRAMACION_DB) {
     await env.PROGRAMACION_DB.batch([
