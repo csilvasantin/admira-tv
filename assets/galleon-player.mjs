@@ -35,12 +35,48 @@ const lcd = document.querySelector('#galleon-lcd');
 const mosaic = document.createElement('canvas');
 const keys = Array.from(document.querySelectorAll('#galleon-keys canvas'));
 const tracks = { landscape: null };
-const twinOrigins = new Set(['https://admira.store', 'https://www.admira.store', 'https://ainimation.studio', 'https://www.ainimation.studio']);
+const twinOrigins = new Set(['https://admira.tv', 'https://www.admira.tv', 'https://admira.store', 'https://www.admira.store', 'https://ainimation.studio', 'https://www.ainimation.studio']);
 let twinOrigin = '';
 let exporting = false;
 let playing = false;
 let twinSelection = null;
 let plan = null;
+let physical = null;
+const isMirror = () => !NATIVE && twinSelection === null;
+async function readPhysical() {
+  try {
+    const response = await fetch(NOW_API + '?screen=' + encodeURIComponent(SCREEN), {cache:'no-store', signal:AbortSignal.timeout(5000)});
+    if (response.ok) physical = await response.json();
+  } catch { /* Let the last report expire if the network goes away. */ }
+  finally { setTimeout(readPhysical, 5000); }
+}
+function followPhysical() {
+  const item = physical?.item;
+  if (!item?.id || physical.standby || physical.producer !== 'galleon-usb-' + SCREEN ||
+      !physical.lastSeen || Date.now() - physical.lastSeen > 180000) return clear('offline');
+  const id = String(item.id);
+  const index = playlist.slots.findIndex(slot => [slot.landscape, slot.portrait].some(t => String(t?.stockId || t?.id || '') === id));
+  const slot = playlist.slots[index];
+  const track = [slot?.landscape, slot?.portrait].map(trackOf).find(t => t?.id === id) ||
+    (plan?.item?.id === id ? plan.item : null) || stockMedia.get(id);
+  setTrack('landscape', track);
+  const clock = item.playback;
+  const paused = clock?.paused ?? physical.health?.paused;
+  const media = tracks.landscape?.video && tracks.landscape.media;
+  if (media) {
+    if (Number.isFinite(clock?.seconds) && Number.isFinite(clock?.at) && Number.isFinite(media.duration)) {
+      const seconds = clock.seconds + (paused ? 0 : Math.max(0, Date.now() - clock.at) / 1000);
+      const target = Math.min(seconds, media.duration);
+      if (Math.abs(media.currentTime - target) > 1) media.currentTime = target;
+    }
+    if (paused) media.pause();
+    else if (media.paused) void media.play().catch(() => {});
+  }
+  onAir = {id, source:slot ? 'playlist' : 'playout', title:String(item.title || ''), index,
+    total:item.playlist?.total || playlist.slots.length, paired:!!slot?.paired};
+  refreshNavigator();
+}
+const stockMedia = new Map();
 let clockOffset = 0; // serverNow − Date.now(), medido en cada sondeo del playout
 let playlist = { rev: null, name: '', slots: [], ids: [] };
 let priorityState={emergency:null,front:[],tail:[]}, priorityTurn=null;
@@ -192,6 +228,7 @@ function clear(source) {
 
 /** Decide qué va en la LCD ahora mismo: playout si manda, si no la playlist propia por reloj de servidor (más el salto). */
 function program() {
+  if (isMirror()) return followPhysical();
   if(priorityTurn && tracks.landscape?.video && tracks.landscape.url===priorityTurn.asset){
     const duration=tracks.landscape.media.duration;
     if(Number.isFinite(duration)&&duration>0)priorityTurn.until=priorityTurn.started+duration*1000;
@@ -272,6 +309,8 @@ async function refreshStock() {
     if (response.ok) {
       const data = await response.json();
       const rows = Array.isArray(data) ? data : data?.items || data?.assets || [];
+      stockMedia.clear();
+      for (const row of rows) if (row?.id && row.url) stockMedia.set(String(row.id), {id:String(row.id), type:row.type, url:row.url});
       stockTitles = new Map(rows.filter(row => row?.id).map(row => [String(row.id), globalThis.AdmiraContentTitle(row)]));
       stockTags = new Map(rows.filter(row => row?.id).map(row => [String(row.id), capsuleTags(row)]));
       if (stockTitles.get(onAir.id)) onAir.title = stockTitles.get(onAir.id);
@@ -366,7 +405,7 @@ function previewOf(item) {
 }
 
 /** Qué turno enseña cada tecla ahora; si cambia (otra pieza en antena u otra playlist) repinta las 12 teclas. */
-function countersMuted() { return NATIVE && window.admiraGalleonOutput?.muted === true; }
+function countersMuted() { return isMirror() ? (physical?.item?.playback?.muted ?? physical?.device?.audio?.muted) === true : NATIVE && window.admiraGalleonOutput?.muted === true; }
 function refreshNavigator() {
   const total = onAir.source === 'playlist' ? playlist.slots.length : 0;
   const map = navigatorWindow(total, onAir.index);
@@ -491,6 +530,7 @@ if (NATIVE) {
     const output = window.admiraGalleonOutput && typeof window.admiraGalleonOutput === 'object' ? window.admiraGalleonOutput : { connected: false };
     const ready = readiness();
     const item = onAir.id || onAir.title ? { id: onAir.id, title: onAir.title, type: tracks.landscape?.video ? 'video' : 'image',
+      playback: {seconds:tracks.landscape?.media.currentTime || 0, at:Date.now(), paused:pausedAt !== null, muted:audio.muted},
       playlist: { name: playlist.name, index: onAir.index + 1, total: onAir.total, source: onAir.source, paired: onAir.paired } } : null;
     fetch(NOW_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       screen: SCREEN, producer, item, standby: !(playing && output.connected), role: 'galleon', version,
@@ -516,13 +556,13 @@ setInterval(() => {
   const landscape = paintable(tracks.landscape);
   paintLcd(lcd, landscape);
   if(!priorityState.emergency)paintPlaylistCounter(lcd, playlistCounter(onAir, playlist.slots, { muted: countersMuted() }));
-  const timedSlot = slotAt(playlist.slots, (pausedAt ?? serverNow()) + jump.ms);
+  const timedSlot = isMirror() ? (playlist.slots[onAir.index] && {index:onAir.index, slot:playlist.slots[onAir.index], offsetMs:(tracks.landscape?.media.currentTime || 0) * 1000}) : slotAt(playlist.slots, (pausedAt ?? serverNow()) + jump.ms);
   if(!priorityState.emergency)paintPlaylistTiming(lcd, playlistTiming(onAir, timedSlot, { muted: countersMuted() }));
   const muted = countersMuted();
   const key = onAir.id || onAir.title;
   paintMuteInfo(lcd, muteInfo(key, muted && !priorityState.emergency, onAir.title,
     stockTags.get(onAir.id) || onAir.tags, performance.now()));
-  if (!muted && pausedAt !== null && onAir.title) {
+  if (!muted && (pausedAt !== null || (isMirror() && (physical?.item?.playback?.paused ?? physical?.health?.paused))) && onAir.title) {
     const ctx = lcd.getContext('2d');
     ctx.save();
     ctx.font = 'bold 32px system-ui, sans-serif';
@@ -555,6 +595,7 @@ AdmiraImportPriority.watch({screen:SCREEN,origin:API,onChange(state){
   }
   composePlaylist();program();
 }});
+if (!NATIVE) void readPhysical();
 void refreshPlayout();
 void refreshPlaylist();
 void refreshStock();
