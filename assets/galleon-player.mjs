@@ -57,10 +57,11 @@ async function readPhysical() {
     if (now) {
       physical = now;
       if (pendingSelection?.nonce && now.item?.playlist?.selection === pendingSelection.nonce && (pendingSelection.action ? (pendingSelection.action === 'mute' ? now.item.playback?.wheelMuted : now.item.playback?.paused) === pendingSelection.active : now.item.id === pendingSelection.id)) {
-        const {action, active} = pendingSelection;
+        const {action, active, reverseAfterAck} = pendingSelection;
         pendingSelection = null;
         controlNotice(action === 'mute' ? (active ? 'Corsair silenciado' : 'Sonido del Corsair activado') :
           action === 'pause' ? (active ? 'Corsair en pausa' : 'Reproducción reanudada') : 'Reproduciendo en el Corsair físico');
+        if (action && reverseAfterAck) void requestPhysicalCommand({action, active:!active});
       }
       const age = fleet?.screens?.find(entry => entry.screen === SCREEN)?.age_seconds;
       physicalSeen = Number.isFinite(Number(age)) && age != null ? Date.now() - Number(age) * 1000 : Number(now.lastSeen);
@@ -138,7 +139,13 @@ window.addEventListener('message', event => {
       virtualSlot = null; virtualMuted = null; virtualPaused = false; twinSelection = null;
       program();
     } else if ((action === 'mute' || action === 'pause') && twinSelection === null) {
-      if (pendingSelection) return;
+      if (pendingSelection) {
+        if (pendingSelection.action === action) {
+          pendingSelection.reverseAfterAck = !pendingSelection.reverseAfterAck;
+          controlNotice(pendingSelection.reverseAfterAck ? 'Segunda pulsación recibida · esperando al Corsair' : 'Esperando confirmación del teclado');
+        }
+        return;
+      }
       const playback = physical?.item?.playback;
       const current = action === 'mute' ? playback?.wheelMuted ?? physical?.device?.audio?.muted : playback?.paused;
       if (!isMirror() || onAir.source === 'offline' || typeof current !== 'boolean' ||
