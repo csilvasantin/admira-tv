@@ -38,7 +38,7 @@ function chromeForTesting() {
 }
 const CHROME = process.env.ADMIRA_GALLEON_CHROME || chromeForTesting() || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const FPS = Math.min(15, Math.max(2, Number(process.env.ADMIRA_GALLEON_FPS) || 10));
-const VERSION = 'usb-9';
+const VERSION = 'usb-10';
 const ARCADE_FILE = path.join(RUNTIME, 'arcade.wav');
 const LAMETRIC_FILE = path.join(RUNTIME, 'lametric.json');
 const VOLUME_FILE = path.join(RUNTIME, 'volume.json');
@@ -69,10 +69,22 @@ function holder() {
 
 let device = null, serial = '', browser = null, page = null, closing = false, lastFrame = -1, lastKeys = -1, sent = 0, lastSaved = 0, yielding = '';
 let told = null, toldAt = 0, hookWaitSince = Date.now();
+let arrowHelper = null, arrowsReady = false;
+function startArrows() {
+  arrowHelper = require('node:child_process').spawn(path.join(RUNTIME, 'galleon-arrows'), [], {stdio:['ignore','pipe','pipe']});
+  arrowHelper.on('error', error => log('flechas: ' + error.message));
+  arrowHelper.stderr.on('data', line => log('flechas: ' + String(line).trim()));
+  arrowHelper.on('close', () => { arrowsReady = false; });
+  require('node:readline').createInterface({input:arrowHelper.stdout}).on('line', action => {
+    if (action === 'ready') { arrowsReady = true; return; }
+    if (device && !closing && ['first','last','prev','next'].includes(action))
+      enqueueWheel(() => device && !closing && transportAction(action));
+  });
+}
 let wheelPageReady = false;
 let knownPieces = null; // ids de la playlist que ya conocemos (para celebrar las nuevas)
 const status = extra => fs.writeFileSync(path.join(RUNTIME, 'status.json'), JSON.stringify({ pid: process.pid, screen: SCREEN, url: PAGE_URL,
-  serial, connected: Boolean(device), yielding, wheelPageReady, frames: sent, fps: FPS, version: VERSION, chrome: CHROME, audio, paused, lametric: lametric ? { host: lametric.host, shown: lametricShown } : null,
+  serial, connected: Boolean(device), yielding, wheelPageReady, arrowsReady, frames: sent, fps: FPS, version: VERSION, chrome: CHROME, audio, paused, lametric: lametric ? { host: lametric.host, shown: lametricShown } : null,
   pieces: knownPieces || [], at: Date.now(), ...extra })); // pieces: ids de la playlist (la tinta china repinta solo con piezas nuevas)
 
 // ── Volumen: las dos ruedas del teclado. Se recuerda entre arranques en volume.json. ──
@@ -307,6 +319,7 @@ async function pushFrame() {
   if (!frames || frames.error) return false;
   const target = device;
   if (!target || closing) return false;
+  if (typeof frames.paused === 'boolean' && frames.paused !== paused) { paused = frames.paused; await showTransport(target); }
   wheelPageReady = Object.hasOwn(frames, 'wheelRequest');
   if (frames.wheelRequest && frames.wheelRequest.nonce !== wheelAck) await enqueueWheel(() => applyRemoteWheel(frames.wheelRequest, target));
   // Las teclas sólo cuando la página dice que han cambiado (otra pieza en antena): 12 volcados, no 120 por segundo.
@@ -348,6 +361,7 @@ async function pushFrame() {
 async function shutdown(reason) {
   if (closing) return;
   closing = true;
+  arrowHelper?.kill();
   log('parada ' + reason);
   await releaseDevice('parada');
   try { await lametricBusy; } catch {}
@@ -363,6 +377,7 @@ process.on('unhandledRejection', error => { log('rejection ' + String(error?.mes
   log('arranque ' + VERSION + ' fps=' + FPS + ' pantalla=' + SCREEN + ' chrome=' + CHROME + ' volumen=' + Math.round(audio.volume * 100) + '%' + (audio.muted ? ' · silencio' : ''));
   status();
   await openBrowser();
+  startArrows();
   while (!closing) {
     const who = holder();
     if (who) {
