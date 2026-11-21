@@ -47,6 +47,9 @@
       <section class="galleon-scene" aria-label="Galleon 100 SD">
         <canvas id="keyboard" aria-label="Gemelo 3D del teclado Corsair Galleon 100 SD"></canvas>
         <div class="galleon-controls">
+          <button type="button" data-control="mute" aria-pressed="false">Mute</button>
+          <button type="button" data-control="pause" aria-pressed="false">Pausa</button>
+          <button type="button" data-control="follow">Seguir al teclado físico</button>
           <label>Señal <select id="playlist"></select></label>
           <button type="button" id="previous" aria-label="Pieza anterior">◀</button>
           <button type="button" id="next" aria-label="Pieza siguiente">▶</button>
@@ -74,6 +77,6 @@
     </div>
   </main>
   <iframe id="feed" allow="autoplay" data-src="https://admira.tv/galleon.html" tabindex="-1" title="Señal del player Galleon"></iframe>
-  <script type="module" src="./twin.mjs?v=692590f"></script>
+  <script type="module" src="./twin.mjs?v=virtual-controls"></script>
 </body>
 </html>
