@@ -2,7 +2,7 @@
 # Uso:  Blender -b -P tools/playertaza-console/blender/build_taza.py -- tools/playertaza-console/cloudflare/web/taza.glb [salida.blend]
 # Genera la malla desde cero (sin ventana) y exporta glTF binario para la web.
 # Nodos con nombre que usa taza-twin.mjs: Taza, Asa, Cafe, Pantalla, Base,
-# Punto_Tactil, Punto_Wifi, Punto_Base.
+# Punto_Tactil, Punto_Power, Punto_Base.
 import bpy, bmesh, math, sys
 from mathutils import Vector, Matrix
 
@@ -169,8 +169,7 @@ def disc(name, center, normal, radius, parent):
     return o
 
 
-# 1 · pantalla táctil: la superficie táctil es la propia cara LED (toque / deslizar);
-#     el testigo queda justo debajo para no tapar píxeles.
+# 1 · barra táctil oculta (toque / deslizar / pulsación larga), bajo la pantalla.
 slope = math.atan2(R_TOP - R_BASE, H)
 def on_wall(s_arc, z, lift=0.0005):
     r = radius_at(z) + lift
@@ -179,9 +178,10 @@ def on_wall(s_arc, z, lift=0.0005):
     return (r * math.sin(a), -r * math.cos(a), z), n
 c, n = on_wall(0.0, SCREEN_Z0 - 0.0065)
 disc("Punto_Tactil", c, n, 0.0040, taza)
-# 2 · icono Wi-Fi: pulsación larga de 1–2 s para emparejar (esquina superior derecha de la cara LED)
-c, n = on_wall(SCREEN_W / 2 + 0.0065, SCREEN_Z0 + SCREEN_H - 0.0045)
-disc("Punto_Wifi", c, n, 0.0040, taza)
+# 2 · botón inferior de encendido: está en la parte de abajo de la taza; el testigo se
+#     dibuja en el borde del pie para que se vea sin volcarla.
+c, n = on_wall(0.0, 0.0075)
+disc("Punto_Power", c, n, 0.0034, taza)
 # 3 · base de carga USB-C (posar / levantar)
 disc("Punto_Base", (0, -0.0432, -0.0038), (0, -1, 0.35), 0.0036, base)
 

@@ -13,7 +13,7 @@ if (ui) {
   const expert = ui.panels.expert, form = expert.querySelector('form'), input = form.querySelector('input'), log = expert.querySelector('.ain-quad-log');
   form.id = 'command-form'; input.id = 'command'; log.id = 'terminal';
   delete input.dataset.shellPlaceholderEs; delete input.dataset.shellPlaceholderEn;
-  input.placeholder = 'help · status · señal · siguiente · toque · deslizar · wifi · base · vista frente|izquierda|derecha|arriba · /demo 1|2|stop';
+  input.placeholder = 'help · status · señal · siguiente · toque · deslizar · mantener · boton · encender · base · vista frente|izquierda|derecha|arriba · /demo 1|2|stop';
   log.textContent = '';
 
   // La barra Expert no tapa la taza: el contenido reserva su altura (que el site recuerda).
@@ -43,9 +43,10 @@ if (ui) {
       'señal': () => { twin.select(-1); return 'Señal real del player.'; }, senal: () => { twin.select(-1); return 'Señal real del player.'; },
       siguiente: () => { twin.next(); return 'Pieza: ' + twin.signal(); }, anterior: () => { twin.previous(); return 'Pieza: ' + twin.signal(); },
       toque: () => twin.interact('touch'), deslizar: () => twin.interact('swipe', arg === 'derecha' ? -1 : 1),
-      wifi: () => twin.interact('wifi'), base: () => twin.interact('dock'),
+      mantener: () => twin.interact('hold'), boton: () => twin.interact('power'), 'botón': () => twin.interact('power'),
+      encender: () => twin.interact('power', 'hold'), apagar: () => twin.interact('power', 'hold'), base: () => twin.interact('dock'),
       vista: () => twin.view(arg) ? 'Vista ' + arg + '.' : 'Usa: vista frente|izquierda|derecha|arriba|detras',
-      gemelo: () => 'señal · siguiente · anterior · toque · deslizar [derecha] · wifi · base · vista <lado>',
+      gemelo: () => 'señal · siguiente · anterior · toque · deslizar [derecha] · mantener · boton · encender|apagar · base · vista <lado>',
     })[cmd];
     if (!answer) return player.call(form, event);
     event.preventDefault(); input.value = '';

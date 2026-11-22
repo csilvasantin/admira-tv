@@ -101,13 +101,13 @@ const world = new THREE.Group(); world.scale.setScalar(20); scene.add(world);
 const parts = {}, points = {}, hits = [];
 let mug = null, lift = 0, liftTarget = 0;
 
-new GLTFLoader().load(new URL('taza.glb?v=7658-1', API).href, gltf => {
+new GLTFLoader().load(new URL('taza.glb?v=7658-2', API).href, gltf => {
   world.add(gltf.scene);
   gltf.scene.traverse(node => { parts[node.name] = node; });
   mug = parts.Taza;
   parts.Pantalla.material = new THREE.MeshStandardMaterial({ map: texture, emissiveMap: texture, emissive: '#ffffff', emissiveIntensity: 1.5, roughness: .4 });
   parts.Pantalla.userData.point = 'touch'; hits.push(parts.Pantalla);   // la superficie táctil es la propia cara LED
-  for (const [id, name] of [['touch', 'Punto_Tactil'], ['wifi', 'Punto_Wifi'], ['dock', 'Punto_Base']]) {
+  for (const [id, name] of [['touch', 'Punto_Tactil'], ['power', 'Punto_Power'], ['dock', 'Punto_Base']]) {
     const node = parts[name];
     node.material = new THREE.MeshStandardMaterial({ color: '#00ff41', emissive: '#00ff41', emissiveIntensity: .55, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false });
     node.renderOrder = 2;
@@ -159,7 +159,7 @@ const entries = [
 const picker = $('playlist');
 picker.replaceChildren(new Option('Señal real del player (lo mismo que la taza)', LIVE), ...entries.map((e, i) => new Option('Prueba · ' + e.title, String(i))));
 let current = -1, clip = null, clipFrame = 0, clipAt = 0, liveStamp = null, liveText = '', liveReceived = 0, request = 0;
-const state = { face: 'signal', faceUntil: 0, holdFrom: 0, docked: true, battery: 82, physical: null };
+const state = { power: true, screen: true, fn: 0, entered: false, overlay: null, overlayUntil: 0, boot: 0, docked: true, battery: 82, reels: [0, 1, 2], spin: 0, physical: null };
 
 async function load(url, token) {
   const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
@@ -252,75 +252,105 @@ function renderChat(messages) {
   list.replaceChildren(...messages.slice(-40).reverse().map(m => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = m.author || '—'; const t = document.createElement('time'); t.textContent = when(m.ts); li.append(b, t, document.createTextNode(m.text || '')); return li; }));
 }
 
-// ── Los 3 puntos de interacción, simulados en el gemelo (no escriben en la taza física)
-// 1 · pantalla táctil (toque: cambia de app; deslizar: cambia de pieza)
-// 2 · icono Wi-Fi (pulsación larga de 1–2 s: emparejamiento)
-// 3 · base de carga USB-C (posar / levantar)
-const FACE_NAME = { signal: 'contenido', clock: 'reloj', hold: 'pulsación larga…', pair: 'emparejando Wi-Fi', battery: 'batería', charge: 'carga' };
+// ── Los 3 puntos de interacción de la PixelMug P1, según su documentación oficial
+// (pixelmug.com: FAQ «How to operate the Pixelmug through the touch area» y ficha del producto).
+// 1 · barra táctil oculta — toque o deslizar: cambia de función · pulsación larga: entra o sale de la función
+// 2 · botón inferior — pulsación corta: apaga o enciende la pantalla · mantener 3 s: apaga o enciende la taza
+// 3 · base de carga — posar o levantar la taza (batería de 600 mAh, unas 2 h sin base)
+// Todo es simulación en el gemelo: nada de esto escribe en la taza física.
+const FUNCTIONS = [
+  { id: 'content', name: 'contenido' }, { id: 'clock', name: 'reloj' }, { id: 'weather', name: 'tiempo' },
+  { id: 'temp', name: 'temperatura' }, { id: 'game', name: 'minijuego' }, { id: 'wifi', name: 'Wi-Fi' },
+];
 const flashes = {};
-const HOLD_MS = 1500;
+const fn = () => FUNCTIONS[state.fn];
 function interact(point, arg) {
   const now = performance.now();
   let message;
-  if (point === 'touch') {
-    state.face = state.face === 'signal' ? 'clock' : 'signal'; state.faceUntil = 0;
-    message = 'Toque en la pantalla → cambia de app: ' + FACE_NAME[state.face];
-  } else if (point === 'swipe') {
+  if (point === 'touch' || point === 'swipe' || point === 'hold') {
+    if (!state.power) message = 'La taza está apagada: mantén 3 s el botón inferior para encenderla';
+    else if (!state.screen) { state.screen = true; message = 'Toque → la pantalla se enciende'; }
+    else if (point === 'hold') {
+      state.entered = !state.entered;
+      message = 'Pulsación larga en la barra táctil → ' + (state.entered ? 'entra en ' : 'sale de ') + fn().name + (state.entered && fn().id === 'wifi' ? ' (modo emparejamiento, Wi-Fi de 2,4 GHz)' : '');
+    } else if (state.entered) {
+      const dir = point === 'swipe' && Number(arg) < 0 ? -1 : 1;
+      if (fn().id === 'content') { (dir < 0 ? $('previous') : $('next')).click(); message = 'Dentro de contenido · ' + (point === 'swipe' ? 'deslizar' : 'toque') + ' → pieza ' + (current < 0 ? 'señal real' : entries[current].title); }
+      else if (fn().id === 'game') { state.spin = now; message = 'Dentro del minijuego · toque → gira la tragaperras'; }
+      else message = 'Dentro de ' + fn().name + ' · mantén pulsado para salir';
+    } else {
+      const dir = point === 'swipe' && Number(arg) < 0 ? -1 : 1;
+      state.fn = (state.fn + dir + FUNCTIONS.length) % FUNCTIONS.length;
+      message = (point === 'swipe' ? 'Deslizar' : 'Toque') + ' en la barra táctil → función: ' + fn().name;
+    }
     point = 'touch';
-    state.face = 'signal'; state.faceUntil = 0;
-    (Number(arg) < 0 ? $('previous') : $('next')).click();
-    message = 'Deslizar ' + (Number(arg) < 0 ? 'a la derecha → pieza anterior' : 'a la izquierda → pieza siguiente') + ': ' + (current < 0 ? 'señal real' : entries[current].title);
-  } else if (point === 'wifi') {
-    state.face = 'hold'; state.holdFrom = now; state.faceUntil = 0;
-    message = 'Pulsación larga de 1,5 s en el icono Wi-Fi → modo emparejamiento';
+  } else if (point === 'power') {
+    if (arg === 'hold') {
+      state.power = !state.power; state.screen = state.power; state.entered = false;
+      if (state.power) state.boot = now;
+      message = 'Botón inferior mantenido 3 s → la taza se ' + (state.power ? 'enciende' : 'apaga');
+    } else if (!state.power) message = 'La taza está apagada: mantén 3 s el botón inferior para encenderla';
+    else { state.screen = !state.screen; message = 'Pulsación corta del botón inferior → pantalla ' + (state.screen ? 'encendida' : 'apagada (la taza sigue conectada)'); }
   } else if (point === 'dock') {
     state.docked = !state.docked; liftTarget = state.docked ? 0 : 1;
-    state.face = state.docked ? 'charge' : 'battery'; state.faceUntil = now + 5000;
-    message = state.docked ? 'Taza posada en la base USB-C → animación de carga' : 'Taza levantada de la base → nivel de batería';
+    state.overlay = state.docked ? 'charge' : 'battery'; state.overlayUntil = now + 4500;
+    message = state.docked ? 'Taza posada en la base de carga → cargando' : 'Taza levantada de la base → batería (600 mAh, unas 2 h)';
   } else return;
   flashes[point] = now;
   reflect();
   $('sim').textContent = 'Simulado en el gemelo · ' + message;
-  window.dispatchEvent(new CustomEvent('taza:interaction', { detail: { point, face: state.face, docked: state.docked } }));
+  window.dispatchEvent(new CustomEvent('taza:interaction', { detail: { point, function: fn().id, entered: state.entered, power: state.power, screen: state.screen, docked: state.docked } }));
   return message;
 }
 function reflect() {
-  $('touch-state').textContent = state.face === 'clock' ? 'reloj' : 'contenido';
-  $('wifi-state').textContent = state.face === 'hold' ? 'manteniendo…' : state.face === 'pair' ? 'emparejando' : 'en reposo';
-  $('dock-state').textContent = state.docked ? 'en la base' : 'levantada';
+  $('touch-state').textContent = fn().name + (state.entered ? ' · dentro' : '');
+  $('power-state').textContent = !state.power ? 'taza apagada' : state.screen ? 'encendida' : 'pantalla apagada';
+  $('dock-state').textContent = state.docked ? 'en la base · cargando' : 'levantada · batería ' + state.battery + ' %';
 }
 for (const button of document.querySelectorAll('[data-point]')) button.onclick = () => interact(button.dataset.point, button.dataset.arg);
+reflect();
 
 const WIFI = ['..#####..', '.#.....#.', '#..###..#', '..#...#..', '....#....'];
 function wifi(x, y, color, arcs = 3) { WIFI.forEach((row, j) => { if ((j < 2 && arcs < 3) || (j < 4 && j > 1 && arcs < 2)) return; [...row].forEach((c, i) => { if (c === '#') dot(x + i, y + j, color); }); }); }
+const SUN = ['..#.#..', '.......', '#.###.#', '..###..', '#.###.#', '.......', '..#.#..'];
+const SLOT = ['7', 'A', 'B', 'X'], SLOT_COLOR = { 7: [255, 77, 141], A: [61, 255, 212], B: [255, 209, 102], X: [120, 160, 255] };
+const center = (str, y, color, scale = 1) => text(str, Math.floor((W - width(str, scale)) / 2), y, color, scale);
 function drawFace(now) {
-  if (state.face === 'hold' && now - state.holdFrom >= HOLD_MS) { state.face = 'pair'; state.faceUntil = now + 8000; flashes.wifi = now; reflect(); $('sim').textContent = 'Simulado en el gemelo · Emparejamiento Wi-Fi activo 8 s (solo 2,4 GHz en la taza real)'; }
-  if (state.faceUntil && now > state.faceUntil) { state.face = 'signal'; state.faceUntil = 0; reflect(); }
   clear();
-  if (state.face === 'signal') {
-    if (!clip) { text('SIN', 2, 2, [70, 90, 80]); text('SENAL', 2, 9, [70, 90, 80]); return; }
-    const frame = clip.frames[clipFrame];
-    logical.set(frame.rgba);
-    if (now - clipAt >= frame.delay) { clipFrame = (clipFrame + 1) % clip.frames.length; clipAt = now; }
-  } else if (state.face === 'clock') {
-    const d = new Date(), t = String(d.getHours()).padStart(2, '0') + (d.getSeconds() % 2 ? ' ' : ':') + String(d.getMinutes()).padStart(2, '0');
-    text(t, Math.floor((W - width(t, 2)) / 2) + 1, 3, [0, 255, 65], 2);
-  } else if (state.face === 'hold') {
-    const done = Math.min(1, (now - state.holdFrom) / HOLD_MS);
-    wifi(11, 2, [61, 255, 212]);
-    for (let x = 4; x < 28; x++) dot(x, 12, x - 4 < done * 24 ? [61, 255, 212] : [20, 40, 48]);
-  } else if (state.face === 'pair') {
-    wifi(1, 5, [61, 255, 212], 1 + Math.floor(now / 350) % 3);
-    text('WIFI', 13, 3, [220, 255, 230]);
-    text('2.4G'.replace('.', ':'), 13, 10, [255, 77, 141]);
-  } else if (state.face === 'battery' || state.face === 'charge') {
-    const fill = state.face === 'charge' ? 1 + Math.floor(now / 220) % 8 : Math.round(state.battery / 100 * 8), color = [0, 255, 65];
+  if (!state.power || !state.screen) return;
+  if (state.boot && now - state.boot < 1800) { center('PIXEL', 2, [61, 255, 212]); center('MUG', 9, [255, 77, 141]); return; }
+  if (state.overlay && now < state.overlayUntil) {
+    const fill = state.overlay === 'charge' ? 1 + Math.floor(now / 220) % 8 : Math.round(state.battery / 100 * 8), color = [0, 255, 65];
     for (let x = 1; x < 12; x++) { dot(x, 4, color); dot(x, 11, color); }
     for (let y = 4; y < 12; y++) { dot(1, y, color); dot(11, y, color); }
     dot(12, 7, color); dot(12, 8, color);
     for (let i = 0; i < fill; i++) for (let y = 6; y < 10; y++) dot(3 + i, y, color);
-    if (state.face === 'charge') text('USB', 15, 6, [220, 255, 230]); else text(state.battery + '%', 15, 6, [220, 255, 230]);
+    text(state.overlay === 'charge' ? 'USB' : state.battery + '%', 15, 6, [220, 255, 230]);
+    return;
   }
+  const id = fn().id;
+  if (id === 'content') {
+    if (!clip) { text('SIN', 2, 2, [70, 90, 80]); text('SENAL', 2, 9, [70, 90, 80]); }
+    else { const frame = clip.frames[clipFrame]; logical.set(frame.rgba); if (now - clipAt >= frame.delay) { clipFrame = (clipFrame + 1) % clip.frames.length; clipAt = now; } }
+  } else if (id === 'clock') {
+    const d = new Date(), t = String(d.getHours()).padStart(2, '0') + (d.getSeconds() % 2 ? ' ' : ':') + String(d.getMinutes()).padStart(2, '0');
+    text(t, Math.floor((W - width(t, 2)) / 2) + 1, 3, [0, 255, 65], 2);
+  } else if (id === 'weather') {
+    SUN.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') dot(2 + i, 4 + j, [255, 209, 102]); }));
+    text('21°C', 13, 3, [220, 255, 230]); text('SOL', 13, 10, [255, 209, 102]);
+  } else if (id === 'temp') {
+    text('58°C', Math.floor((W - width('58°C', 2)) / 2), 3, [255, 120, 40], 2);
+  } else if (id === 'game') {
+    const spinning = state.entered && now - state.spin < 1400;
+    if (spinning) state.reels = state.reels.map((r, i) => now - state.spin < 600 + i * 400 ? Math.floor(now / (70 + i * 13)) % SLOT.length : r);
+    for (let i = 0; i < 3; i++) { const s = SLOT[state.reels[i]]; for (let x = 0; x < 9; x++) { dot(2 + i * 10 + x, 1, [40, 60, 70]); dot(2 + i * 10 + x, 14, [40, 60, 70]); } text(s, 3 + i * 10, 3, SLOT_COLOR[s], 2); }
+    if (!spinning && state.spin && state.reels.every(r => r === state.reels[0]) && Math.floor(now / 250) % 2) for (let x = 0; x < W; x++) { dot(x, 0, [255, 209, 102]); dot(x, 15, [255, 209, 102]); }
+  } else if (id === 'wifi') {
+    if (state.entered) { wifi(1, 5, [61, 255, 212], 1 + Math.floor(now / 350) % 3); text('PAIR', 13, 3, [220, 255, 230]); text('2:4G', 13, 10, [255, 77, 141]); }
+    else { wifi(1, 5, [61, 255, 212]); text('WIFI', 13, 6, [220, 255, 230]); }
+  }
+  // Fuera de la función, dos píxeles laterales marcan que se puede cambiar; dentro, una esquina encendida.
+  if (state.entered) { dot(31, 0, [0, 255, 65]); dot(30, 0, [0, 255, 65]); dot(31, 1, [0, 255, 65]); }
 }
 
 // ── Bucle
@@ -353,7 +383,7 @@ addEventListener('pagehide', () => { clearInterval(liveTimer); clearInterval(phy
 
 // API para la consola Expert y para las pruebas
 window.TazaTwin = {
-  interact, select, state,
+  interact, select, state, functions: FUNCTIONS, fn: () => fn().id,
   signal: () => current < 0 ? 'live' : entries[current].title,
   next: () => $('next').click(), previous: () => $('previous').click(),
   view(name) { const v = { frente: [0, 1.5, 6.6], izquierda: [-3.0, 2, 5.0], derecha: [3.0, 2, 5.0], arriba: [-1.2, 6.2, 2.6], detras: [1.5, 2, -6.4] }[name]; if (!v) return false; camera.position.set(...v); controls.update(); return true; },

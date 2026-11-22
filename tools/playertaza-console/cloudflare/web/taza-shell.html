@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PixelCup P1 · Gemelo digital de la taza · AInimation Studio</title>
-  <meta name="description" content="Gemelo digital 3D de la taza PixelCup P1: la señal 32×16 del player de Admira sobre la taza, sus tres puntos de interacción y el estado real del equipo físico.">
+  <meta name="description" content="Gemelo digital 3D de la taza PixelCup P1: la señal 32×16 del player de Admira sobre la taza, sus tres puntos de interacción (barra táctil, botón inferior y base de carga) y el estado real del equipo físico.">
   <link rel="canonical" href="https://www.ainimation.studio/taza/">
   <link rel="stylesheet" href="/assets/site-shell.css?v=692590f"><script src="/assets/site-language.js?v=692590f"></script>
-  <link rel="stylesheet" href="/taza/taza-twin.css?v=7658-1">
+  <link rel="stylesheet" href="/taza/taza-twin.css?v=7658-2">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -43,11 +43,11 @@
         </figure>
         <fieldset class="taza-points">
           <legend>3 puntos de interacción · simulación</legend>
-          <div class="point"><span class="n">1</span><div><b>Pantalla táctil</b><output id="touch-state">contenido</output></div>
-            <span class="acts"><button type="button" data-point="touch">Toque</button><button type="button" data-point="swipe" data-arg="-1" aria-label="Deslizar a la derecha: pieza anterior">⇠</button><button type="button" data-point="swipe" data-arg="1" aria-label="Deslizar a la izquierda: pieza siguiente">⇢</button></span></div>
-          <div class="point"><span class="n">2</span><div><b>Icono Wi-Fi</b><output id="wifi-state">en reposo</output></div>
-            <span class="acts"><button type="button" data-point="wifi">Pulsación larga</button></span></div>
-          <div class="point"><span class="n">3</span><div><b>Base de carga USB-C</b><output id="dock-state">en la base</output></div>
+          <div class="point"><span class="n">1</span><div><b>Barra táctil oculta</b><output id="touch-state">contenido</output></div>
+            <span class="acts"><button type="button" data-point="touch" title="Toque: cambia de función">Toque</button><button type="button" data-point="swipe" data-arg="-1" aria-label="Deslizar: función anterior">⇠</button><button type="button" data-point="swipe" data-arg="1" aria-label="Deslizar: función siguiente">⇢</button><button type="button" data-point="hold" title="Pulsación larga: entra o sale de la función">Mantener</button></span></div>
+          <div class="point"><span class="n">2</span><div><b>Botón inferior</b><output id="power-state">encendida</output></div>
+            <span class="acts"><button type="button" data-point="power" title="Pulsación corta: apaga o enciende la pantalla">Pulsar</button><button type="button" data-point="power" data-arg="hold" title="Mantener 3 s: apaga o enciende la taza">Mantener 3 s</button></span></div>
+          <div class="point"><span class="n">3</span><div><b>Base de carga</b><output id="dock-state">en la base</output></div>
             <span class="acts"><button type="button" data-point="dock">Levantar / posar</button></span></div>
           <p id="sim" role="status">Pulsa un punto aquí o directamente sobre la taza. No se envía nada a la taza física.</p>
         </fieldset>
@@ -95,8 +95,8 @@
   </template>
 
   <script type="module" src="/assets/site-shell.mjs?v=692590f"></script>
-  <script type="module" src="/taza/taza-twin.mjs?v=7658-1"></script>
-  <script type="module" src="/taza/taza-shell.mjs?v=7658-1"></script>
+  <script type="module" src="/taza/taza-twin.mjs?v=7658-2"></script>
+  <script type="module" src="/taza/taza-shell.mjs?v=7658-2"></script>
   <script type="module" src="/taza/queue-follow.js?v=phases-20261121"></script>
 </body>
 </html>
