@@ -39,7 +39,7 @@ del iPhone emparejado (cable al Mac o misma red), no por el USB-C del reloj.
 
 ## El mismo player en el iPhone (target **AdmiraPhonePlayer**, iOS 17+)
 Mismo código (`AdmiraWatchPlayer/`), bundle `com.admira.tv.phoneplayer`: para ver la playlist del reloj en el iPhone conectado
-por USB-C antes de ir al reloj (Carlos, 22-nov-2026). Navega deslizando (arriba/izquierda siguiente, abajo/derecha anterior) y
+por USB-C antes de ir al reloj (Carlos, 22-nov-2026). Navega deslizando (derecha siguiente, izquierda anterior) y
 pausa con un toque. **No late ni obedece al gemelo** (sólo el reloj es la pantalla `apple-watch-ultra` de la flota). Lo que es
 de WatchKit vive tras `#if os(watchOS)` (Device.swift, Navigation en ContentView). La primera vez, en el iPhone: Ajustes →
 General → VPN y gestión de dispositivos → el perfil de desarrollador → **Confiar**.
