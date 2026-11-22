@@ -35,21 +35,30 @@ struct ContentView: View {
     @ViewBuilder private var face: some View {
         if let track = player.onAir.track {
             if track.isVideo {
-                ZStack {
-                    // El póster del Stock sostiene la esfera mientras el vídeo carga o si el reloj no lo decodifica.
-                    poster(for: track)
-                    if video.error.isEmpty {
-                        #if os(watchOS)
-                        // En pausa el VideoPlayer de watchOS saca sus controles (OK, barra, tiempo): se retira y queda el póster
-                        // del Stock con el símbolo de pausa del player (watchOS no deja copiar el fotograma: ni
-                        // AVAssetImageGenerator ni AVPlayerItemVideoOutput existen ahí).
-                        if !player.paused {
-                            VideoPlayer(player: video.player).allowsHitTesting(false) // el toque es nuestro (pausa), no de los controles del sistema
+                GeometryReader { geo in
+                    // Pared extendida: la composición entera se pinta en un marco mayor que la vista, desplazado para que
+                    // esta pantalla enseñe su trozo (Wall.layerFrame); recortado a la vista. Sin pared, contain normal.
+                    let size = video.naturalSize
+                    let slice = size.width > 0 ? player.wallSlice(sourceW: size.width, sourceH: size.height) : nil
+                    let frame = Wall.layerFrame(slice, viewW: geo.size.width, viewH: geo.size.height)
+                    ZStack(alignment: .topLeading) {
+                        // El póster del Stock sostiene la esfera mientras el vídeo carga o si el aparato no lo decodifica.
+                        poster(for: track).frame(width: geo.size.width, height: geo.size.height)
+                        if video.error.isEmpty {
+                            #if os(watchOS)
+                            // En pausa el VideoPlayer de watchOS saca sus controles (OK, barra, tiempo): se retira y queda el póster
+                            // del Stock con el símbolo de pausa del player (watchOS no deja copiar el fotograma).
+                            if !player.paused {
+                                VideoPlayer(player: video.player).allowsHitTesting(false)
+                                    .frame(width: frame.width, height: frame.height).offset(x: frame.minX, y: frame.minY)
+                            }
+                            #else
+                            PlayerLayerView(player: video.player, fill: slice != nil).allowsHitTesting(false)
+                                .frame(width: frame.width, height: frame.height).offset(x: frame.minX, y: frame.minY)
+                            #endif
                         }
-                        #else
-                        PlayerLayerView(player: video.player).allowsHitTesting(false) // sin controles del sistema, como en una pantalla de señalización
-                        #endif
                     }
+                    .frame(width: geo.size.width, height: geo.size.height).clipped()
                 }
             } else {
                 AsyncImage(url: MediaCache.shared.localURL(track) ?? track.url) { image in image.resizable().scaledToFit() } placeholder: { poster(for: track) }
@@ -135,6 +144,7 @@ private struct Navigation: ViewModifier {
 /// Vídeo sin controles en el iPhone: una UIView cuya capa es un AVPlayerLayer.
 private struct PlayerLayerView: UIViewRepresentable {
     let player: AVPlayer
+    var fill = false   // pared extendida: el marco ya tiene la proporción de la composición → llenar exacto
     final class LayerView: UIView {
         override class var layerClass: AnyClass { AVPlayerLayer.self }
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
@@ -142,11 +152,14 @@ private struct PlayerLayerView: UIViewRepresentable {
     func makeUIView(context: Context) -> LayerView {
         let view = LayerView()
         view.backgroundColor = .black
-        view.playerLayer.videoGravity = .resizeAspect
+        view.playerLayer.videoGravity = fill ? .resize : .resizeAspect
         view.playerLayer.player = player
         return view
     }
-    func updateUIView(_ view: LayerView, context: Context) { if view.playerLayer.player !== player { view.playerLayer.player = player } }
+    func updateUIView(_ view: LayerView, context: Context) {
+        if view.playerLayer.player !== player { view.playerLayer.player = player }
+        view.playerLayer.videoGravity = fill ? .resize : .resizeAspect
+    }
 }
 #endif
 
@@ -157,6 +170,7 @@ private struct PlayerLayerView: UIViewRepresentable {
 final class VideoEngine: ObservableObject {
     let player = AVPlayer()
     @Published var error = ""
+    @Published var naturalSize = CGSize.zero   // tamaño de la composición (para el recorte de la pared)
     private var current: Track? = nil
     private var status: NSKeyValueObservation? = nil
     private var lastSeekAt = Date.distantPast
@@ -174,7 +188,7 @@ final class VideoEngine: ObservableObject {
         let position = Double(air.positionMs) / 1000
         wantedPosition = position; wantedPaused = paused
         if wanted != current {
-            current = wanted; error = ""
+            current = wanted; error = ""; naturalSize = .zero
             status?.invalidate(); status = nil
             player.replaceCurrentItem(with: nil)
             guard let track = wanted else { return }
@@ -190,6 +204,7 @@ final class VideoEngine: ObservableObject {
                         self.error = String(localized: "Vídeo no reproducible") + ": " + (item.error?.localizedDescription ?? "?")
                         NSLog("[AdmiraWatch] vídeo %@ falla: %@", track.id, String(describing: item.error))
                     case .readyToPlay:
+                        self.naturalSize = item.presentationSize
                         let seconds = item.duration.seconds
                         if seconds.isFinite, seconds > 0 { learn(seconds, track) }
                         // Al quedar listo se salta a la posición que toca AHORA (no a la de cuando se creó la pieza, ya
