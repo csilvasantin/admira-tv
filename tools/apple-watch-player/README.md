@@ -44,6 +44,11 @@ pausa con un toque. **No late ni obedece al gemelo** (sólo el reloj es la panta
 de WatchKit vive tras `#if os(watchOS)` (Device.swift, Navigation en ContentView). La primera vez, en el iPhone: Ajustes →
 General → VPN y gestión de dispositivos → el perfil de desarrollador → **Confiar**.
 
+## Etiquetas de destino (Carlos, 22-nov-2026)
+Una pieza del Stock etiquetada `#applewatch` (o `apple-watch-ultra`, `#reloj`) entra en la playlist del reloj; `#iphone`
+(o `iphone-pro-max`, `#maxpro18`) en la del iPhone; `#corsair` en la del Galleon. Misma tabla en `assets/galleon-schedule.mjs`
+(`SCREEN_ALIASES`) y en `Schedule.swift` (`screenAliases`); la leen el player web y la app nativa del índice del Stock.
+
 ## Modo cartelera: el player por encima de todo (Carlos, 22-nov-2026)
 - **iPhone**: la app desactiva el apagado automático de pantalla mientras está delante. Para que ningún aviso ni gesto la
   quite de en medio, como en una pantalla publicitaria: Ajustes → Accesibilidad → **Acceso guiado** (activar y poner código);

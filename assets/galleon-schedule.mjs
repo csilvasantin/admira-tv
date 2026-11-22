@@ -126,17 +126,33 @@ export function jumpOffsetMs(slots, index, nowMs) {
 const TAG_KEY = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^#/, '').replace(/^pantalla:/, '').trim();
 
 /**
+ * Etiquetas de destino de cada aparato con gemelo (Carlos, 22-nov-2026: «#iphone va al Pro Max y #applewatch al
+ * Apple Watch Ultra, como ya hacemos con el Corsair»): además del nombre de la pantalla valen estos alias, con o sin «#».
+ * La misma tabla vive en la app nativa (tools/apple-watch-player, Schedule.swift).
+ */
+export const SCREEN_ALIASES = Object.freeze({
+  'corsair-galleon-100': Object.freeze(['corsair', 'galleon']),
+  'apple-watch-ultra': Object.freeze(['applewatch', 'apple-watch', 'watch', 'reloj']),
+  'iphone-pro-max': Object.freeze(['iphone', 'iphonepromax', 'iphone-pro-max', 'maxpro18', 'promax18']),
+});
+/** Claves de etiqueta que dirigen una pieza a la pantalla: su nombre y sus alias. */
+export function screenTagKeys(screen) {
+  const key = TAG_KEY(screen);
+  return key ? [key, ...(SCREEN_ALIASES[key] || [])] : [];
+}
+
+/**
  * Piezas del índice del Stock etiquetadas con el nombre de la pantalla («corsair-galleon-100», también «#…» o
- * «pantalla:…»), como piezas de playlist (Carlos, 16-nov-2026). Se leen del índice directamente para que valga cualquier
+ * «pantalla:…») o con uno de sus alias (SCREEN_ALIASES: #corsair, #applewatch, #iphone), como piezas de playlist
+ * (Carlos, 16-nov-2026). Se leen del índice directamente para que valga cualquier
  * otra etiqueta libre de la pieza (el direccionamiento de la API descarta las que no conoce). Sin duración conocida
  * (`secondsGuessed`): el player toma la del vídeo. Fuera las ocultas y lo que no sea vídeo, imagen o animación.
  */
 const prioridadDe = piece => (Number.isInteger(piece?.prioridad) && piece.prioridad >= 0 && piece.prioridad <= 9 ? piece.prioridad : 2);
 
 export function taggedForScreen(stock, screen) {
-  const key = TAG_KEY(screen);
-  if (!key) return [];
-  const accepted = new Set(key === 'corsair-galleon-100' ? [key, 'corsair', 'galleon'] : [key]);
+  const accepted = new Set(screenTagKeys(screen));
+  if (!accepted.size) return [];
   return (Array.isArray(stock) ? stock : []).filter(piece => piece && typeof piece === 'object' && !piece.oculto
       && ['video', 'image', 'animation'].includes(String(piece.type || '').toLowerCase()) && /^https:\/\//.test(String(piece.url || ''))
       && (Array.isArray(piece.tags) ? piece.tags : []).some(tag => accepted.has(TAG_KEY(tag))))
