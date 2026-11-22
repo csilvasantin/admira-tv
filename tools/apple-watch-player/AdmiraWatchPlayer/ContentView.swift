@@ -48,9 +48,17 @@ struct ContentView: View {
                             #if os(watchOS)
                             // En pausa el VideoPlayer de watchOS saca sus controles (OK, barra, tiempo): se retira y queda el póster
                             // del Stock con el símbolo de pausa del player (watchOS no deja copiar el fotograma).
+                            // watchOS no pinta un VideoPlayer de miles de puntos: se deja del tamaño de la vista (el vídeo
+                            // cabe entero, contain) y se escala/desplaza la vista para que asome sólo el trozo de la pared.
                             if !player.paused {
+                                let fit = size.width > 0 ? min(geo.size.width / size.width, geo.size.height / size.height) : 1
+                                let drawnW = size.width * fit, drawnH = size.height * fit // tamaño del vídeo dentro de la vista (contain)
+                                let sx = slice == nil ? 1 : frame.width / drawnW, sy = slice == nil ? 1 : frame.height / drawnH
+                                let originX = (geo.size.width - drawnW) / 2, originY = (geo.size.height - drawnH) / 2
                                 VideoPlayer(player: video.player).allowsHitTesting(false)
-                                    .frame(width: frame.width, height: frame.height).offset(x: frame.minX, y: frame.minY)
+                                    .frame(width: geo.size.width, height: geo.size.height)
+                                    .scaleEffect(x: sx, y: sy, anchor: .topLeading)
+                                    .offset(x: slice == nil ? 0 : frame.minX - originX * sx, y: slice == nil ? 0 : frame.minY - originY * sy)
                             }
                             #else
                             PlayerLayerView(player: video.player, fill: slice != nil).allowsHitTesting(false)
