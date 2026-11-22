@@ -1,0 +1,237 @@
+import Foundation
+import WatchKit
+
+/// Lo que la esfera enseña ahora.
+struct OnAir: Equatable {
+    var source = "none"          // none | off | playout | playlist
+    var track: Track? = nil
+    var index = -1
+    var total = 0
+    var positionMs = 0           // posición dentro del turno (reloj del servidor)
+}
+
+/// Respuesta de /api/playout: sólo lo que el reloj necesita.
+struct PlayoutPlan: Decodable {
+    struct Variants: Decodable { let landscape: PlaylistItem?; let portrait: PlaylistItem? }
+    let ok: Bool?
+    let serverNow: Double?
+    let power: String?
+    let updatedAt: Double?
+    let item: PlaylistItem?
+    let variants: Variants?
+}
+
+struct PlaylistResponse: Decodable {
+    struct Draft: Decodable { let name: String?; let rev: Double?; let items: [PlaylistItem] }
+    let ok: Bool?
+    let draft: Draft?
+    let auto: [PlaylistItem]?
+}
+
+struct Command: Decodable, Equatable { let nonce: String; let action: String; let expires: Double }
+struct StateReply: Decodable { let ok: Bool?; let command: Command? }
+
+/// Reloj de servidor + playlist + playout, latido y órdenes del gemelo. Mismas constantes que assets/apple-watch-player.mjs.
+@MainActor
+final class PlayerClient: ObservableObject {
+    enum Conn { case loading, ok, offline }
+    static let screen = "apple-watch-ultra"
+    static let base = URL(string: "https://admira.tv/")!
+    static let stockIndex = URL(string: "https://stock.admira.store/stock/index.json")!
+    static let version = "watch-" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")
+
+    @Published private(set) var onAir = OnAir()
+    @Published private(set) var paused = false
+    @Published private(set) var conn: Conn = .loading
+    @Published private(set) var playlistName = ""
+    @Published var flash = ""
+
+    private var tasks: [Task<Void, Never>] = []
+    private var clockOffset = 0.0
+    private var plan: PlayoutPlan?
+    private var draft: PlaylistResponse.Draft?
+    private var auto: [PlaylistItem] = []
+    private var tagged: [PlaylistItem] = []
+    private var slots: [Slot] = []
+    private var rev = ""
+    private var jumpMs = 0
+    private var jumpRev = ""
+    private var pausedAt: Int? = nil
+    private var lastAck: String? = nil
+    private var lastOk = Date.distantPast
+    private let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = 8
+        c.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: c)
+    }()
+
+    var serverNowMs: Int { Int((Date().timeIntervalSince1970 + clockOffset) * 1000) }
+
+    func start() {
+        guard tasks.isEmpty else { return }
+        tasks = [
+            loop(seconds: 2.5) { await self.refreshPlayout() },
+            loop(seconds: 12) { await self.refreshPlaylist() },
+            loop(seconds: 60) { await self.refreshStock() },
+            loop(seconds: 0.5) { self.program() },
+            loop(seconds: 10) { await self.beat() },
+            loop(seconds: 2) { await self.receiveCommand() },
+        ]
+    }
+    func stop() { tasks.forEach { $0.cancel() }; tasks = [] }
+
+    private func loop(seconds: Double, _ body: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        Task { [weak self] in
+            while !Task.isCancelled, self != nil {
+                await body()
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            }
+        }
+    }
+
+    private func get<T: Decodable>(_ url: URL, _ type: T.Type) async -> T? {
+        guard let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+
+    // ── Señal de la flota ──
+    private func refreshPlayout() async {
+        let start = Date()
+        guard let next = await get(PlayerClient.base.appendingPathComponent("api/playout").appending(queryItems: [.init(name: "screen", value: PlayerClient.screen)]), PlayoutPlan.self), next.ok == true else {
+            if Date().timeIntervalSince(lastOk) > 10 { conn = .offline }
+            return
+        }
+        if let serverNow = next.serverNow { clockOffset = serverNow / 1000 + Date().timeIntervalSince(start) / 2 - Date().timeIntervalSince1970 }
+        plan = next
+        lastOk = Date(); conn = .ok
+        program()
+    }
+
+    private func refreshPlaylist() async {
+        guard let data = await get(PlayerClient.base.appendingPathComponent("api/playlist").appending(queryItems: [.init(name: "screen", value: PlayerClient.screen)]), PlaylistResponse.self),
+              data.ok == true, let draft = data.draft else { return }
+        self.draft = draft
+        auto = (data.auto ?? []).map { var item = $0; item.secondsGuessed = true; return item }
+        composePlaylist()
+    }
+
+    private func refreshStock() async {
+        guard let (data, response) = try? await session.data(from: PlayerClient.stockIndex), (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+        let pieces = (try? JSONDecoder().decode([StockPiece].self, from: data))
+            ?? (try? JSONDecoder().decode([String: [StockPiece]].self, from: data)).flatMap { $0["items"] ?? $0["assets"] } ?? []
+        let next = taggedForScreen(pieces, screen: PlayerClient.screen)
+        if next.map(\.identity) != tagged.map(\.identity) { tagged = next; composePlaylist() }
+    }
+
+    private func composePlaylist() {
+        guard let draft else { return }
+        var seen = Set(draft.items.map(\.identity))
+        var extra: [PlaylistItem] = []
+        for item in auto + tagged where !item.identity.isEmpty && !seen.contains(item.identity) { seen.insert(item.identity); extra.append(item) }
+        let nextRev = String(Int(draft.rev ?? 0)) + (extra.isEmpty ? "" : "+" + extra.map(\.identity).joined(separator: ","))
+        guard nextRev != rev else { return }
+        let before = onAir.source == "playlist" && pausedAt == nil ? slotAt(slots, nowMs: serverNowMs + jumpMs) : nil
+        let next = pairPlaylist(draft.items + extra)
+        let keep = before != nil && onAir.track != nil ? next.firstIndex { $0.face?.id == onAir.track?.id } : nil
+        slots = next; rev = nextRev; playlistName = draft.name ?? ""
+        jumpMs = keep.map { rebaseMs(next, index: $0, offsetMs: before!.offsetMs, nowMs: serverNowMs) } ?? 0
+        jumpRev = rev
+        program()
+    }
+
+    /// Qué va en la esfera ahora: playout si manda, si no la playlist propia por reloj de servidor (más el salto).
+    private func program() {
+        guard let plan, pausedAt == nil else { return }
+        if plan.power == "off" { onAir = OnAir(source: "off"); return }
+        if plan.variants != nil || plan.item != nil {
+            let track = trackOf(plan.variants?.portrait ?? plan.variants?.landscape ?? plan.item)
+            let elapsed = plan.updatedAt.map { serverNowMs - Int($0) } ?? 0
+            onAir = OnAir(source: "playout", track: track, index: 0, total: 1, positionMs: max(0, elapsed))
+            return
+        }
+        if jumpRev != rev { jumpMs = 0; jumpRev = rev }
+        guard let at = slotAt(slots, nowMs: serverNowMs + jumpMs) else { onAir = OnAir(source: "playlist"); return }
+        onAir = OnAir(source: "playlist", track: at.slot.face, index: at.index, total: at.total, positionMs: at.offsetMs)
+    }
+
+    /// El vídeo ha contado su duración real: el turno dirigido por etiqueta la aprende (learnDuration).
+    func learnDuration(seconds: Double, for track: Track) {
+        guard onAir.source == "playlist", onAir.index >= 0, onAir.index < slots.count, slots[onAir.index].guessed, slots[onAir.index].face?.id == track.id, seconds > 0 else { return }
+        slots[onAir.index].seconds = max(2, seconds.rounded(.up))
+        slots[onAir.index].guessed = false
+        jumpMs = rebaseMs(slots, index: onAir.index, offsetMs: onAir.positionMs, nowMs: serverNowMs); jumpRev = rev
+    }
+
+    // ── Transporte: corona y toque en el reloj, órdenes del gemelo ──
+    @discardableResult
+    func jump(to index: Int) -> Bool {
+        guard onAir.source == "playlist", index >= 0, index < slots.count else { return false }
+        if pausedAt != nil { resume() }
+        jumpMs = jumpOffsetMs(slots, index: index, nowMs: serverNowMs); jumpRev = rev
+        program()
+        return true
+    }
+    func pause() { guard pausedAt == nil else { return }; pausedAt = serverNowMs; paused = true }
+    func resume() {
+        guard let at = pausedAt else { return }
+        jumpMs -= serverNowMs - at; pausedAt = nil; paused = false
+        program()
+    }
+    @discardableResult
+    func transport(_ action: String, fromTwin: Bool = false) -> Bool {
+        var done = false
+        switch action {
+        case "toggle": if pausedAt == nil { pause() } else { resume() }; done = true
+        case "next", "prev":
+            guard onAir.source == "playlist", !slots.isEmpty else { break }
+            let total = slots.count
+            done = jump(to: (((onAir.index + (action == "next" ? 1 : -1)) % total) + total) % total)
+        default: break
+        }
+        if done {
+            WKInterfaceDevice.current().play(fromTwin ? .notification : .click)
+            flash = fromTwin ? String(localized: "Desde el gemelo") : ""
+            Task { await beat() } // el gemelo sigue al reloj por la telemetría: que la vea cuanto antes
+        }
+        return done
+    }
+
+    private func receiveCommand() async {
+        guard let reply = await get(PlayerClient.base.appendingPathComponent("api/apple-watch-state"), StateReply.self),
+              let command = reply.command, command.nonce != lastAck, command.expires > Date().timeIntervalSince1970 * 1000 else { return }
+        lastAck = command.nonce
+        transport(command.action, fromTwin: true)
+    }
+
+    /// Latido: /api/apple-watch-state lo reenvía a /signage/now (la flota) y guarda la telemetría para el gemelo.
+    private func beat() async {
+        let device = WKInterfaceDevice.current()
+        device.isBatteryMonitoringEnabled = true
+        var item: [String: Any]? = nil
+        if let track = onAir.track {
+            item = ["id": track.id, "title": track.title, "type": track.type,
+                    "playback": ["paused": pausedAt != nil, "at": Int(Date().timeIntervalSince1970 * 1000), "seconds": Double(onAir.positionMs) / 1000],
+                    "playlist": ["name": playlistName, "index": onAir.index + 1, "total": onAir.total, "source": onAir.source, "paired": false]]
+        }
+        let body: [String: Any] = [
+            "screen": PlayerClient.screen, "producer": "apple-watch-native", "role": "apple-watch", "version": PlayerClient.version,
+            "item": item as Any, "standby": onAir.track == nil, "ack": lastAck as Any,
+            "device": ["display": ["width": 410, "height": 502, "cssWidth": 410, "cssHeight": 502, "devicePixelRatio": 2, "orientation": "portrait"],
+                       "system": ["os": "watchOS " + device.systemVersion, "platform": device.model, "language": Locale.current.identifier, "timezone": TimeZone.current.identifier],
+                       "hardware": ["dedicated": true, "model": "Apple Watch Ultra", "name": device.name],
+                       "software": ["player": "Admira TV · Apple Watch", "playerVersion": PlayerClient.version, "engine": "SwiftUI"],
+                       "battery": ["level": max(0, Double(device.batteryLevel)), "state": device.batteryState.rawValue],
+                       "audio": ["muted": true, "volume": 0, "playing": false]],
+            "health": ["source": "live", "ready": onAir.track != nil, "output": "watch", "paused": pausedAt != nil, "jump": jumpMs != 0],
+            "loc": "apple-watch", "locName": "Apple Watch Ultra", "machine": "AppleWatch",
+        ]
+        var request = URLRequest(url: PlayerClient.base.appendingPathComponent("api/apple-watch-state"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        guard let (data, response) = try? await session.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200,
+              let reply = try? JSONDecoder().decode(StateReply.self, from: data) else { return }
+        if let command = reply.command, command.nonce != lastAck { lastAck = command.nonce; transport(command.action, fromTwin: true) }
+    }
+}
