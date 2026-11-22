@@ -19,7 +19,7 @@ function roundedPath(context, width, height, radius) {
 }
 
 /** Pinta la esfera: fondo negro, la pieza centrada sin deformar y, si procede, el contador y el símbolo de pausa. */
-export function paintWatch(canvas, source, { paused = false, counter = '', clock = '', screen = WATCH_SCREEN } = {}) {
+export function paintWatch(canvas, source, { paused = false, counter = '', clock = '', screen = WATCH_SCREEN, slice = null } = {}) {
   const { width, height, radius, island = false } = screen;
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
@@ -33,7 +33,10 @@ export function paintWatch(canvas, source, { paused = false, counter = '', clock
   context.fillRect(0, 0, width, height);
   const sourceWidth = source?.videoWidth || source?.naturalWidth || source?.width;
   const sourceHeight = source?.videoHeight || source?.naturalHeight || source?.height;
-  if (source && sourceWidth && sourceHeight) {
+  if (source && sourceWidth && sourceHeight && slice) {
+    // Pared extendida: este aparato pinta su trozo de la composición, a pantalla llena.
+    context.drawImage(source, slice.x * sourceWidth, slice.y * sourceHeight, slice.w * sourceWidth, slice.h * sourceHeight, 0, 0, width, height);
+  } else if (source && sourceWidth && sourceHeight) {
     const frame = containFrame(sourceWidth, sourceHeight, width, height);
     context.drawImage(source, frame.x, frame.y, frame.width, frame.height);
   }

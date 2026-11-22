@@ -10,7 +10,7 @@ const players = read('./players.html');
 
 test('el player emite en autónomo desde la playlist del reloj (vertical en la esfera) y cede al playout', () => {
   assert.match(player, /from '\.\/galleon-schedule\.mjs'/);
-  assert.match(player, /\/api\/playlist\?screen=' \+ SCREEN/);
+  assert.match(player, /\/api\/playlist\?screen=' \+ effectiveScreen\(\)/, 'en pared, la playlist compartida');
   assert.match(player, /slotAt\(playlist\.slots, serverNow\(\) \+ jump\.ms\)/);
   assert.match(player, /if \(plan\.variants \|\| plan\.item\)/);
   assert.match(player, /plan\.variants\?\.portrait \|\| plan\.variants\?\.landscape \|\| plan\.item/);
@@ -49,4 +49,12 @@ test('el mismo player sirve al iPhone Pro Max: la pantalla la dice el lienzo y e
 test('/players da de alta el Apple Watch Ultra aunque el reloj no esté emitiendo', () => {
   assert.match(players, /\{screen:'apple-watch-ultra',name:'Apple Watch Ultra'\}/);
   assert.match(players, /'apple-watch-ultra':'Apple Watch Ultra'/);
+});
+
+test('pared: el player consulta /api/wall, cambia de playlist al entrar en sync y recorta su trozo en extendido', () => {
+  assert.match(player, /const wall = \{ group: wallOf\(SCREEN\), mode: 'own' \}/);
+  assert.match(player, /fetch\(API \+ '\/api\/wall\?group=' \+ wall\.group/);
+  assert.match(player, /admira:watch:wall/, 'la escena manda el modo por postMessage y el player lo escribe en /api/wall');
+  assert.match(player, /sliceFor\(WALLS\[wall\.group\], SCREEN, sourceW, sourceH\)/);
+  assert.match(read('./assets/apple-watch-layout.mjs'), /slice\.x \* sourceWidth, slice\.y \* sourceHeight, slice\.w \* sourceWidth, slice\.h \* sourceHeight, 0, 0, width, height/);
 });
