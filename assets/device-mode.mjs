@@ -46,14 +46,25 @@ export function start({ screen, size, face, transport, snapshot, tracks }) {
   setInterval(receive, COMMAND_MS);
   void beat();
 
+  // ── Pantalla completa de Android (sin barra de estado ni barra de tareas), como los otros players ──
+  // Instalada como app, el manifiesto ya la abre a pantalla completa; abierta desde Chrome o un acceso directo, se pide
+  // al primer toque (el navegador exige un gesto), y ese primer toque no cuenta como pausa (Carlos, 22-nov-2026).
+  const fullscreenMode = () => matchMedia('(display-mode: fullscreen)').matches || Boolean(document.fullscreenElement);
+  async function enterFullscreen() {
+    if (fullscreenMode()) return false;
+    try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); return true; } catch { return false; }
+  }
+  void enterFullscreen();
+
   // ── Gestos: toque = pausa; deslizar a la derecha = siguiente, a la izquierda = anterior ──
   let press = null;
   const target = document.body;
   target.addEventListener('pointerdown', event => { if (event.isPrimary) press = { x: event.clientX, y: event.clientY, id: event.pointerId }; });
-  target.addEventListener('pointerup', event => {
+  target.addEventListener('pointerup', async event => {
     const down = press; press = null;
     if (!down || event.pointerId !== down.id) return;
     const dx = event.clientX - down.x, dy = event.clientY - down.y;
+    if (Math.hypot(dx, dy) < 12 && await enterFullscreen()) return; // el toque que pone la pantalla completa no pausa
     const action = Math.hypot(dx, dy) < 12 ? 'toggle' : swipeAction(dx, dy);
     if (action && transport(action)) { flash(action === 'toggle' ? 'Toque' : action === 'next' ? 'Siguiente' : 'Anterior'); void beat(); }
   });

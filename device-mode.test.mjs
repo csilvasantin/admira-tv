@@ -59,6 +59,7 @@ test('fold.html es el mismo player con la pantalla del Fold; con ?device=1 late,
   assert.doesNotMatch(mode, /device-hud|device-cache/, 'nada encima de la pieza');
   assert.match(mode, /navigator\.serviceWorker\.register\('\/fold-sw\.js', \{ scope: '\/fold' \}\)/);
   assert.match(mode, /navigator\.wakeLock\?\.request\('screen'\)/);
+  assert.match(mode, /requestFullscreen\(\{ navigationUI: 'hide' \}\)/, 'pantalla completa de Android sin barras, también desde Chrome o un acceso directo');
   const sw = read('./fold-sw.js');
   assert.match(sw, /'admira-fold-media'/);
   assert.match(sw, /status: 206/, 'rangos para que <video> busque dentro del fichero en disco');
