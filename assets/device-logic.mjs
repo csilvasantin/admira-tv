@@ -25,7 +25,7 @@ export function telemetry({ screen, device, snapshot, ack = null, battery = null
       hardware: { dedicated: true, model: device?.label?.replace(' físico', '') || screen, name: screen },
       software: { player: 'Admira TV · web app', playerVersion: 'web-device-1', engine: 'Chrome' },
       battery: battery ? { level: Math.min(1, Math.max(0, Number(battery.level) || 0)), state: battery.charging ? 2 : 1 } : null,
-      audio: { muted: true, volume: 0, playing: false },
+      audio: { muted: !snapshot?.sound, volume: snapshot?.sound ? 1 : 0, playing: Boolean(snapshot?.sound && snapshot?.playing) },
     },
     health: { source: 'live', ready: Boolean(item), output: 'screen', paused: Boolean(snapshot?.paused), jump: false, cache: cache || null },
     loc: screen, locName: device?.label?.replace(' físico', '') || screen, machine: 'Android',

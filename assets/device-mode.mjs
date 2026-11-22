@@ -12,7 +12,7 @@ import { swipeAction, telemetry } from './device-logic.mjs';
 const API = /^https:\/\/(www\.)?admira\.tv$/.test(location.origin) ? '' : 'https://admira.tv';
 const BEAT_MS = 10000, COMMAND_MS = 2000;
 
-export function start({ screen, size, face, transport, snapshot, tracks }) {
+export function start({ screen, size, face, transport, snapshot, tracks, setSound = () => {} }) {
   const device = DEVICES[screen];
   const stateApi = API + '/api/device-state?screen=' + screen;
   let lastAck = null;
@@ -64,6 +64,7 @@ export function start({ screen, size, face, transport, snapshot, tracks }) {
     const down = press; press = null;
     if (!down || event.pointerId !== down.id) return;
     const dx = event.clientX - down.x, dy = event.clientY - down.y;
+    setSound(true); // cualquier gesto desbloquea el sonido si el navegador lo tenía vetado al arrancar
     if (Math.hypot(dx, dy) < 12 && await enterFullscreen()) return; // el toque que pone la pantalla completa no pausa
     const action = Math.hypot(dx, dy) < 12 ? 'toggle' : swipeAction(dx, dy);
     if (action && transport(action)) { flash(action === 'toggle' ? 'Toque' : action === 'next' ? 'Siguiente' : 'Anterior'); void beat(); }

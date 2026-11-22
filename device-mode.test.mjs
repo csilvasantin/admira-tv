@@ -30,6 +30,8 @@ test('el latido del Fold vale como telemetría de samsung-fold (rol android) y l
   assert.equal(state.battery, 0.6);
   assert.equal(body.role, 'android');
   assert.equal(body.device.system.os, 'Android');
+  assert.deepEqual(body.device.audio, { muted: true, volume: 0, playing: false }, 'sin sonido declarado, mudo');
+  assert.deepEqual(telemetry({ screen: 'samsung-fold', device: DEVICES['samsung-fold'], snapshot: { onAir: { id: 'p' }, sound: true, playing: true } }).device.audio, { muted: false, volume: 1, playing: true });
   assert.deepEqual(body.health.cache, { local: 3, pending: 1, playingLocal: true });
   assert.equal(telemetryOf(body, now, 'apple-watch-ultra'), null, 'un latido del Fold no vale como reloj');
   assert.equal(telemetry({ screen: 'samsung-fold', device: DEVICES['samsung-fold'], snapshot: { onAir: {} } }).standby, true);
@@ -55,7 +57,9 @@ test('fold.html es el mismo player con la pantalla del Fold; con ?device=1 late,
   assert.match(player, /if \(DEVICE_MODE\) return; \/\/ el aparato no se sigue a sí mismo/);
   assert.match(player, /counter: DEVICE_MODE \? '' : counter, clock: DEVICE_MODE \? '' : clockText\(\)/, 'pantalla limpia: sin hora ni contador en el aparato');
   assert.match(player, /window\.addEventListener\('resize', fitViewport\)/, 'el lienzo sigue a la pantalla real al plegar o girar');
+  assert.match(player, /media\.muted = !sound\.on/, 'el aparato suena; la señal del gemelo sigue muda');
   const mode = read('./assets/device-mode.mjs');
+  assert.match(mode, /setSound\(true\)/, 'el primer gesto desbloquea el sonido');
   assert.doesNotMatch(mode, /device-hud|device-cache/, 'nada encima de la pieza');
   assert.match(mode, /navigator\.serviceWorker\.register\('\/fold-sw\.js', \{ scope: '\/fold' \}\)/);
   assert.match(mode, /navigator\.wakeLock\?\.request\('screen'\)/);
