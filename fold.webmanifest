@@ -1,0 +1,17 @@
+{
+  "name": "Admira TV · Samsung Galaxy Fold",
+  "short_name": "Admira TV",
+  "description": "Player de cartelería de Admira TV para el Samsung Galaxy Fold: emite su playlist con las piezas descargadas en el teléfono, también sin internet.",
+  "start_url": "/fold.html?device=1",
+  "scope": "/fold",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "es",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

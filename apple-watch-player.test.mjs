@@ -30,7 +30,7 @@ test('el gemelo se suscribe por postMessage, recibe fotogramas 410×502 y manda 
 });
 
 test('la orden sólo viaja al reloj físico si está en línea, y la telemetría se sigue sin orden pendiente', () => {
-  assert.match(player, /if \(!physicalOnline\(physical\)\) return;/);
+  assert.match(player, /if \(DEVICE_MODE \|\| !physicalOnline\(physical\)\) return;/);
   assert.match(player, /mirrorDecision\(\{ local: \{ source: onAir\.source, index: onAir\.index, total: onAir\.total, ids: playlist\.ids, paused: pausedAt !== null \}, physical, pending \}\)/);
   assert.match(player, /const STATE_API = '\/api\/device-state\?screen=' \+ SCREEN/);
 });

@@ -21,6 +21,11 @@ const SCREEN = Object.hasOwn(DEVICES, wanted) ? wanted : 'apple-watch-ultra';
 const SIZE = deviceScreen(SCREEN);
 const API = /^https:\/\/(www\.)?admira\.tv$/.test(location.origin) ? '' : 'https://admira.tv';
 const STATE_API = '/api/device-state?screen=' + SCREEN;
+// Modo APARATO (?device=1): esta página ES el player físico (web app instalada en el Samsung Fold): late, obedece al
+// gemelo, gestos táctiles, pseudostreaming por service worker y arranque sin red (assets/device-mode.mjs). Sin él, es la
+// señal del gemelo (iframe en ainimation.studio) y sigue al aparato físico por su telemetría.
+const DEVICE_MODE = params.get('device') === '1';
+const STORE_KEY = 'admira-device:' + SCREEN;
 const PLAYOUT_MS = 2500, PLAYLIST_MS = 12000, PROGRAM_MS = 500, STOCK_MS = 60000, PHYSICAL_MS = 2500;
 const STOCK_INDEX = 'https://stock.admira.store/stock/index.json';
 
@@ -47,6 +52,24 @@ let pausedAt = null;
 let physical = null; // última telemetría del reloj físico (apple-watch-sync.telemetryOf)
 let pending = null; // orden del gemelo enviada al reloj físico: {nonce, action, expires}
 let notice = '', noticeUntil = 0;
+
+// Sin internet (modo aparato): lo último conocido en localStorage: playlist propia, dirigidas, etiquetadas, plan y reloj.
+function persist() {
+  if (!DEVICE_MODE) return;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ draft: sources.draft, auto: sources.auto, tagged: sources.tagged, plan, clockOffset, savedAt: Date.now() })); } catch { /* sin sitio: seguimos en memoria */ }
+}
+function restore() {
+  if (!DEVICE_MODE) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (!saved || typeof saved !== 'object') return;
+    clockOffset = Number(saved.clockOffset) || 0;
+    sources = { draft: saved.draft || null, auto: Array.isArray(saved.auto) ? saved.auto : [], tagged: Array.isArray(saved.tagged) ? saved.tagged : [] };
+    plan = saved.plan && typeof saved.plan === 'object' ? saved.plan : { ok: true };
+    composePlaylist();
+    program();
+  } catch { /* estado corrupto: se ignora */ }
+}
 let frameCount = 0;
 const serverNow = () => Date.now() + clockOffset;
 
@@ -133,9 +156,10 @@ async function refreshPlayout() {
         if (Number.isFinite(Number(next.serverNow))) adoptClock(Number(next.serverNow), Date.now() - start);
         plan = next;
         program();
+        persist();
       }
     }
-  } catch { /* mantiene lo cargado */ } finally { setTimeout(refreshPlayout, PLAYOUT_MS); }
+  } catch { if (DEVICE_MODE && !plan) { plan = { ok: true }; program(); } } finally { setTimeout(refreshPlayout, PLAYOUT_MS); } // sin red y sin nada guardado: autónomo
 }
 
 async function refreshPlaylist() {
@@ -186,6 +210,8 @@ function composePlaylist() {
   const keep = before && onAir.id ? slots.findIndex(slot => String(trackOf(pickTrack(slot))?.id || '') === onAir.id) : -1;
   jump = { ms: keep >= 0 ? rebaseMs(slots, keep, before.offsetMs, serverNow()) : 0, rev };
   program();
+  persist();
+  device?.playlistChanged(slots.map(slot => trackOf(pickTrack(slot))).filter(Boolean));
 }
 
 // ── Transporte: pausa/reanuda, siguiente, anterior (gemelo, reloj físico) ──
@@ -219,6 +245,7 @@ function transport(action) {
 
 // ── Reloj físico: telemetría (real → virtual) y órdenes (virtual → real) por /api/apple-watch-state ──
 async function pollPhysical() {
+  if (DEVICE_MODE) return; // el aparato no se sigue a sí mismo: late y obedece (device-mode.mjs)
   try {
     const response = await fetch(API + STATE_API, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
     if (response.ok) {
@@ -238,7 +265,7 @@ async function pollPhysical() {
 }
 
 async function sendCommand(action) {
-  if (!physicalOnline(physical)) return; // sin reloj en línea no hay nada que ordenar: el virtual ya ha cambiado
+  if (DEVICE_MODE || !physicalOnline(physical)) return; // sin reloj en línea no hay nada que ordenar: el virtual ya ha cambiado
   const body = JSON.stringify({ screen: SCREEN, action });
   try {
     const response = await fetch(API + STATE_API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(6000) });
@@ -289,6 +316,15 @@ setInterval(() => {
 }, 100);
 setInterval(() => void publishFrame(), 200);
 setInterval(program, PROGRAM_MS);
+let device = null;
+restore();
+if (DEVICE_MODE) {
+  import('./device-mode.mjs').then(module => {
+    device = module.start({ screen: SCREEN, size: SIZE, face, transport,
+      snapshot: () => ({ onAir, paused: pausedAt !== null, playlistName: playlist.name, positionMs: track?.video ? Math.round(track.media.currentTime * 1000) : 0, playing }),
+      tracks: () => playlist.slots.map(slot => trackOf(pickTrack(slot))).filter(Boolean) });
+  }).catch(() => controlNotice('No se pudo arrancar el modo aparato'));
+}
 void refreshPlayout();
 void refreshPlaylist();
 void refreshStock();
