@@ -65,6 +65,11 @@ async function readUsbState() {
       if (state.selection === wanted.nonce) requestedWheels.delete(wheel);
     }
     const pending = pendingSelection;
+    if (pending?.direction && pending.nonce && state.selection === pending.nonce) {
+      finishNavigation(pending,true);
+      pendingSelection = null;
+      controlNotice('Reproduciendo en el Corsair físico');
+    }
     if (pending?.action && pending.nonce && state.selection === pending.nonce) {
       pendingSelection = null;
       const message = pending.action === 'mute' ? (state.muted ? 'Corsair silenciado' : 'Sonido del Corsair activado') :
@@ -89,6 +94,7 @@ async function readPhysical() {
         if (now.item?.playlist?.selection === request.nonce || now.item?.playback?.at > request.acceptedAt + 5000) requestedWheels.delete(wheel);
       }
       if (!(pendingSelection?.action && recentUsbState()) && pendingSelection?.nonce && now.item?.playlist?.selection === pendingSelection.nonce && (pendingSelection.action ? (pendingSelection.action === 'mute' ? now.item.playback?.wheelMuted : now.item.playback?.paused) === pendingSelection.active : pendingSelection.direction || now.item.id === pendingSelection.id)) {
+        finishNavigation(pendingSelection,true);
         const {action, active, reverseAfterAck, afterWheel} = pendingSelection;
         pendingSelection = null;
         controlNotice(action === 'mute' ? (active ? 'Corsair silenciado' : 'Sonido del Corsair activado') :
@@ -173,11 +179,15 @@ window.addEventListener('message', event => {
       if (tracks.landscape?.video) tracks.landscape.media.loop = true;
       virtualSlot = null; virtualMuted = null; virtualPaused = false; twinSelection = null;
       program();
-    } else if (['first','last','prev','next'].includes(action) && isMirror() && onAir.source === 'playlist') {
+    } else if (['first','last','prev','next'].includes(action)) {
+      if (!isMirror() || onAir.source !== 'playlist') {
+        finishNavigation({direction:action,requestId:event.data.requestId},false);
+        return;
+      }
       const target = navigationIndex(action, onAir.index, onAir.total);
       const key = reportedKeys().findIndex(entry => entry?.position === target + 1);
       const id = reportedKeys()[key]?.id;
-      void requestPhysicalCommand(id ? {direction:action,key,id} : {direction:action});
+      void requestPhysicalCommand(id ? {direction:action,key,id} : {direction:action}, event.data.requestId);
     } else if ((action === 'mute' || action === 'pause') && twinSelection === null) {
       const live = recentUsbState();
       if (pendingSelection) {
@@ -287,15 +297,25 @@ function reportedKeys() {
   return Array.isArray(map) && map.length === 12 ? map : [];
 }
 let pendingSelection = null;
-async function requestPhysicalCommand(pending) {
+function finishNavigation(pending, confirmed) {
+  if (!pending?.direction || !pending.requestId || !twinOrigin) return;
+  window.parent.postMessage({type:'admira:galleon:navigation-result',
+    requestId:pending.requestId, confirmed}, twinOrigin);
+}
+
+async function requestPhysicalCommand(pending, requestId) {
   if (pendingSelection && !pending.direction && (pendingSelection.action || pendingSelection.id === pending.id)) return;
+  finishNavigation(pendingSelection, false);
+  const payload = JSON.stringify(pending);
+  pending.requestId = requestId;
   pendingSelection = pending;
   controlNotice(pending.action ? 'Enviando orden a la rueda física…' : 'Enviando selección al Corsair…');
   try {
     const response = await fetch(selectionEndpoint, {method:'POST', credentials:'same-origin',
-      headers:{'Content-Type':'application/json'}, body:JSON.stringify(pending), signal:AbortSignal.timeout(6000)});
+      headers:{'Content-Type':'application/json'}, body:payload, signal:AbortSignal.timeout(6000)});
     if (pendingSelection !== pending) return;
     if (!response.ok) {
+      finishNavigation(pending,false);
       pendingSelection = null;
       controlNotice([401,403].includes(response.status) ? 'Inicia sesión en Admira TV con permiso de reproductor' : 'El mando rechazó la selección');
       return;
@@ -312,12 +332,13 @@ async function requestPhysicalCommand(pending) {
     controlNotice('Esperando confirmación del teclado');
     setTimeout(() => {
       if (pendingSelection === pending) {
+        finishNavigation(pending,false);
         pendingSelection = null;
         controlNotice('El teclado no ha confirmado el cambio. Comprueba los previos antes de repetir.');
       }
     }, 35000);
   } catch {
-    if (pendingSelection === pending) { pendingSelection = null; controlNotice('Sin respuesta del mando'); }
+    if (pendingSelection === pending) { finishNavigation(pending,false); pendingSelection = null; controlNotice('Sin respuesta del mando'); }
   }
 }
 
