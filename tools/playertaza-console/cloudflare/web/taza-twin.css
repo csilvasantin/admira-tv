@@ -83,3 +83,14 @@ html, body { margin: 0; background: var(--ain-bg, #020805); color: var(--ain-ink
   .point { grid-template-columns: 26px minmax(0, 1fr); }
   .point .acts { grid-column: 1 / -1; justify-content: flex-start; }
 }
+
+/* Envío real a la taza física */
+.taza-send { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; align-items: center; padding: 0 12px 12px; }
+.taza-send #send { background: var(--ain-accent); color: var(--ain-accent-ink, #001a06); border-color: var(--ain-accent); font-weight: 700; }
+.taza-send #send:hover { color: var(--ain-accent-ink, #001a06); filter: brightness(1.1); }
+.taza-send label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ain-ink); }
+.taza-send input[type=checkbox] { min-height: 0; width: 16px; height: 16px; padding: 0; accent-color: var(--ain-accent); }
+#send-state { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--ain-muted); min-height: 1.5em; overflow-wrap: anywhere; }
+#send-state[data-state=down] { color: #ff8a6a; }
+#send-state[data-state=up] { color: var(--ain-accent); }
+@media (max-width: 480px) { .taza-send { grid-template-columns: 1fr; } }
