@@ -35,9 +35,9 @@ test('el latido del Fold vale como telemetría de samsung-fold (rol android) y l
   assert.equal(telemetry({ screen: 'samsung-fold', device: DEVICES['samsung-fold'], snapshot: { onAir: {} } }).standby, true);
 });
 
-test('#fold y #samsung dirigen piezas del Stock al Fold', () => {
+test('#samsungfold8 (y los alias #fold, #samsung) dirigen piezas del Stock al Fold', () => {
   const v = (id, tags) => ({ id, type: 'video', title: id, url: 'https://stock.admira.store/stock/' + id + '/asset.mp4', tags });
-  assert.deepEqual(taggedForScreen([v('1', ['#fold']), v('2', ['#Samsung']), v('3', ['#iphone'])], 'samsung-fold').map(i => i.stockId), ['1', '2']);
+  assert.deepEqual(taggedForScreen([v('0', ['#SamsungFold8']), v('1', ['#fold']), v('2', ['#Samsung']), v('3', ['#iphone'])], 'samsung-fold').map(i => i.stockId), ['0', '1', '2']);
 });
 
 test('fold.html es el mismo player con la pantalla del Fold; con ?device=1 late, obedece, baja al disco y arranca sin red', () => {
