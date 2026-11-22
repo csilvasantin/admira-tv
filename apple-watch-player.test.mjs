@@ -40,7 +40,7 @@ test('el mismo player sirve al iPhone Pro Max: la pantalla la dice el lienzo y e
   assert.match(iphone, /<canvas id="watch-face" data-screen="iphone-pro-max" width="440" height="956"/);
   assert.match(iphone, /\/assets\/apple-watch-player\.mjs/);
   assert.match(player, /const wanted = face\?\.dataset\.screen \|\| params\.get\('screen'\) \|\| ''/);
-  assert.match(player, /const SIZE = deviceScreen\(SCREEN\)/);
+  assert.match(player, /let SIZE = deviceScreen\(SCREEN\)/);
   assert.match(player, /screen: SCREEN, width: SIZE\.width, height: SIZE\.height/, 'el fotograma dice de qué pantalla es');
   assert.match(player, /JSON\.stringify\(\{ screen: SCREEN, action \}\)/);
   assert.match(players, /\{screen:'iphone-pro-max',name:'iPhone Pro Max'\}/);

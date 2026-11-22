@@ -53,7 +53,10 @@ test('fold.html es el mismo player con la pantalla del Fold; con ?device=1 late,
   assert.match(player, /import\('\.\/device-mode\.mjs'\)/);
   assert.match(player, /localStorage\.setItem\(STORE_KEY/, 'sin internet: lo último conocido queda en el teléfono');
   assert.match(player, /if \(DEVICE_MODE\) return; \/\/ el aparato no se sigue a sí mismo/);
+  assert.match(player, /counter: DEVICE_MODE \? '' : counter, clock: DEVICE_MODE \? '' : clockText\(\)/, 'pantalla limpia: sin hora ni contador en el aparato');
+  assert.match(player, /window\.addEventListener\('resize', fitViewport\)/, 'el lienzo sigue a la pantalla real al plegar o girar');
   const mode = read('./assets/device-mode.mjs');
+  assert.doesNotMatch(mode, /device-hud|device-cache/, 'nada encima de la pieza');
   assert.match(mode, /navigator\.serviceWorker\.register\('\/fold-sw\.js', \{ scope: '\/fold' \}\)/);
   assert.match(mode, /navigator\.wakeLock\?\.request\('screen'\)/);
   const sw = read('./fold-sw.js');

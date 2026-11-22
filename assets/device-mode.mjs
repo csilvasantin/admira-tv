@@ -5,7 +5,7 @@
 //   · gestos táctiles como en el iPhone: toque = pausa/reanuda, deslizar a la derecha = siguiente, a la izquierda = anterior;
 //   · pseudostreaming: el service worker (fold-sw.js) baja cada pieza de la playlist al disco del teléfono y las sirve
 //     desde ahí (con rangos); sin internet arranca igual con el shell y la playlist guardados;
-//   · pantalla siempre encendida (Wake Lock), como una pantalla de cartelería.
+//   · pantalla siempre encendida (Wake Lock) y sin nada encima, como una pantalla de cartelería.
 import { DEVICES } from './apple-watch-sync.mjs';
 import { swipeAction, telemetry } from './device-logic.mjs';
 
@@ -87,18 +87,10 @@ export function start({ screen, size, face, transport, snapshot, tracks }) {
     (worker || navigator.serviceWorker?.controller)?.postMessage({ type: 'admira:prefetch', urls });
   }
 
-  // ── Rótulos discretos en la esquina (sobre el lienzo del player) ──
-  const hud = document.createElement('div');
-  hud.id = 'device-hud';
-  hud.style.cssText = 'position:fixed;left:10px;top:8px;font:600 12px/1.3 system-ui,sans-serif;color:#ffbc44;text-shadow:0 1px 2px #000;pointer-events:none;opacity:0;transition:opacity .3s';
-  document.body.appendChild(hud);
-  let flashTimer = 0;
-  function flash(text) { hud.textContent = text; hud.style.opacity = '1'; clearTimeout(flashTimer); flashTimer = setTimeout(() => { hud.style.opacity = '0'; }, 2500); }
-  const badge = document.createElement('div');
-  badge.id = 'device-cache';
-  badge.style.cssText = 'position:fixed;right:10px;top:8px;font:600 11px/1.3 system-ui,sans-serif;color:#9fb5d0;text-shadow:0 1px 2px #000;pointer-events:none';
-  document.body.appendChild(badge);
-  function paintCache() { badge.textContent = cache.pending ? '⇣ ' + cache.local + ' en disco · ' + cache.pending + ' bajando' : (cache.local ? '' : ''); }
+  // Sin nada encima (Carlos, 22-nov-2026): como en el iPhone y el reloj, la pantalla es sólo la pieza (y el símbolo de
+  // pausa que pinta el player). La caché y las órdenes se ven en la telemetría, no en la pantalla.
+  function flash() {}
+  function paintCache() {}
 
   return {
     playlistChanged(list) { prefetch(list); },
