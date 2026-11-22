@@ -3,35 +3,100 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PlayerTaza · AInimation Studio</title>
-  <meta name="description" content="PlayerTaza: contenido de la taza y configuración de la store vinculada.">
+  <title>PixelCup P1 · Gemelo digital de la taza · AInimation Studio</title>
+  <meta name="description" content="Gemelo digital 3D de la taza PixelCup P1: la señal 32×16 del player de Admira sobre la taza, sus tres puntos de interacción y el estado real del equipo físico.">
   <link rel="canonical" href="https://www.ainimation.studio/taza/">
-  <style>
-    html, body { margin: 0; width: 100%; height: 100%; background: #0b1017; color: #fff; font-family: system-ui, sans-serif; }
-    body { display: flex; flex-direction: column; }
-    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 16px; border-bottom: 1px solid #263342; }
-    header a { color: #b8d9ff; font-size: 13px; }
-    iframe { display: block; flex: 1; width: 100%; border: 0; min-height: 0; }
-    main { position: relative; flex: 1; min-height: 0; display: flex; }
-    #aviso { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) scale(.9); width: min(86vw, 86vh); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #00A862, #00704A 70%, #1E3932); color: #fff; display: grid; place-items: center; text-align: center; padding: 9%; box-sizing: border-box; font-weight: 900; font-size: clamp(22px, 5vmin, 64px); line-height: 1.1; box-shadow: 0 0 0 10px #fff2, 0 20px 60px #0009; opacity: 0; pointer-events: none; transition: .4s; }
-    #aviso.on { opacity: 1; transform: translate(-50%,-50%) scale(1); }
-    #aviso small { display: block; font-size: .45em; font-weight: 600; opacity: .9; margin-top: .6em; }
-  </style>
-  <link rel="stylesheet" href="/taza/control.css?v=quadratic-2">
+  <link rel="stylesheet" href="/assets/site-shell.css?v=692590f"><script src="/assets/site-language.js?v=692590f"></script>
+  <link rel="stylesheet" href="/taza/taza-twin.css?v=7658-1">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-  <header><button class="square" data-panel="options" aria-label="Opciones · panel izquierdo">▣</button><strong>PlayerTaza · AInimation</strong><nav><a href="/taza/help">Help</a> · <a href="/taza/mcp">MCP</a> · <a href="https://playertaza.csilvasantin.workers.dev/" target="_blank" rel="noopener">Abrir player</a></nav><button class="square" data-panel="advanced" aria-label="Avanzado · panel derecho">◧</button><button class="square" data-panel="expert" aria-label="Experto · panel inferior">⌘</button></header>
-  <main><iframe src="https://playertaza.csilvasantin.workers.dev/" title="PlayerTaza: player y configuración de stores" allow="camera; bluetooth; autoplay; fullscreen" allowfullscreen></iframe><div id="aviso" role="status" aria-live="assertive"></div></main>
-  <aside id="options" class="control-panel left" hidden><h2>Opciones <button data-close>Cerrar ×</button></h2><label>Proyecto<select id="project"><option value="canalkiosk-jardinets">CanalKiosk · Jardinets</option><option value="starbucks-queue">Starbucks · Gestión de colas</option><option value="yarigai">Yarigai</option></select></label><button id="associate">Activar proyecto</button><p id="association" role="status">Consultando asociación…</p><p>La asociación se comparte con la taza. Los envíos de otros proyectos quedan filtrados.</p><a href="/taza/help">Ayuda</a> · <a href="/taza/mcp">MCP</a></aside>
-  <aside id="advanced" class="control-panel right" hidden><h2>Avanzado <button data-close>Cerrar ×</button></h2><h3>Admirito · guía de pruebas</h3><iframe id="guide-avatar" title="Avatar Admirito" src="https://digitalavatar.ai/nube.html?kiosk=1&amp;avatar=admirito&amp;tier=good&amp;sector=retail&amp;audio=off" allow="autoplay"></iframe><p id="guidance" role="status">Inicia una prueba para comprobar el proyecto, el envío y la pantalla física.</p><button id="test-start">Guiar prueba</button><button id="test-confirm" disabled>Lo veo en la taza</button><button id="test-fail" disabled>No coincide</button><p>La confirmación visual la realizas mirando la cámara del player. El avatar no analiza el vídeo.</p><pre id="diagnostics">Sin consulta</pre></aside>
-  <aside id="expert" class="control-panel bottom" hidden><h2>Experto · CLI <button data-close>Cerrar ×</button></h2><p>Comandos: /demo 1 · /demo 2 · /demo stop · help · status · project canalkiosk|colas|yarigai · test · confirm · fail · clear</p><pre id="terminal" role="log" aria-live="polite">PlayerTaza · consola de control
-Escribe help para empezar.</pre><form id="command-form"><label for="command">›</label><input id="command" autocomplete="off" spellcheck="false" placeholder="status" aria-label="Comando CLI"><button>Ejecutar</button></form></aside>
-  <script src="/taza/demo.js?v=demo-1" defer></script>
-  <script src="/taza/control.js?v=demo-1" defer></script>
-  <script>
-  // Taza + cola (7-oct-2026): cuando un pedido con nombre pasa a «listo», la taza lo muestra:
-  // «NOMBRE, tu pedido Starbucks está preparado». Pedidos de demo, pago SIMULADO.
-  </script>
-<script type="module" src="/taza/queue-follow.js?v=phases-20261121"></script>
+  <header class="site-header" data-ain-shell="taza"><a class="brand" href="/"><span class="brand-mark">AI</span>AInimation Studio</a><nav class="nav-links" aria-label="Secciones"><a href="/studio.html">Admira Director</a><a href="/interactivos/" data-es="Interactivos" data-en="Interactives">Interactivos</a><a href="/digital-twins/">Digital twins</a><a href="/taza/" aria-current="page" data-es="Taza" data-en="Mug">Taza</a><a href="/taza/help" data-es="Ayuda" data-en="Help">Ayuda</a></nav></header>
+
+  <main class="taza-main">
+    <header class="taza-title">
+      <p class="eyebrow"><a href="/digital-twins/">Digital twins</a> · Taza · pantalla LED 32×16</p>
+      <h1>PixelCup P1</h1>
+      <p id="status" role="status">Esperando la señal del player…</p>
+      <p id="physical" role="status">Taza física: consultando…</p>
+    </header>
+
+    <div class="taza-workspace">
+      <section class="taza-scene" aria-label="Gemelo 3D de la taza">
+        <canvas id="mug" aria-label="Gemelo 3D de la taza PixelCup P1. Arrastra para girarla."></canvas>
+        <div class="taza-controls">
+          <label>Señal <select id="playlist"></select></label>
+          <button type="button" id="previous" aria-label="Pieza anterior">◀</button>
+          <button type="button" id="next" aria-label="Pieza siguiente">▶</button>
+        </div>
+      </section>
+
+      <aside class="taza-side">
+        <figure class="taza-output">
+          <figcaption>Salida del player · lienzo 32×16</figcaption>
+          <canvas id="output" width="768" height="384" aria-label="Fotograma 32×16 que muestra la taza"></canvas>
+          <p id="caption">—</p>
+        </figure>
+        <figure class="taza-output taza-full">
+          <figcaption>Mensaje completo</figcaption>
+          <canvas id="fulltext" width="768" height="384" aria-label="Texto completo que la taza muestra desplazándolo"></canvas>
+        </figure>
+        <fieldset class="taza-points">
+          <legend>3 puntos de interacción · simulación</legend>
+          <div class="point"><span class="n">1</span><div><b>Pantalla táctil</b><output id="touch-state">contenido</output></div>
+            <span class="acts"><button type="button" data-point="touch">Toque</button><button type="button" data-point="swipe" data-arg="-1" aria-label="Deslizar a la derecha: pieza anterior">⇠</button><button type="button" data-point="swipe" data-arg="1" aria-label="Deslizar a la izquierda: pieza siguiente">⇢</button></span></div>
+          <div class="point"><span class="n">2</span><div><b>Icono Wi-Fi</b><output id="wifi-state">en reposo</output></div>
+            <span class="acts"><button type="button" data-point="wifi">Pulsación larga</button></span></div>
+          <div class="point"><span class="n">3</span><div><b>Base de carga USB-C</b><output id="dock-state">en la base</output></div>
+            <span class="acts"><button type="button" data-point="dock">Levantar / posar</button></span></div>
+          <p id="sim" role="status">Pulsa un punto aquí o directamente sobre la taza. No se envía nada a la taza física.</p>
+        </fieldset>
+        <section class="taza-physical" aria-label="Estado de la taza física">
+          <h2>Taza física <span id="phys-state" data-state="unknown">Consultando…</span></h2>
+          <dl>
+            <dt>Última escritura</dt><dd id="phys-write">—</dd>
+            <dt>Respuesta del puente</dt><dd id="phys-bridge">—</dd>
+            <dt>Bluetooth</dt><dd id="phys-ble">—</dd>
+            <dt>Proyecto</dt><dd id="phys-project">—</dd>
+          </dl>
+          <p class="note">Datos del registro del player. La confirmación visual sigue siendo mirar la taza.</p>
+        </section>
+      </aside>
+    </div>
+    <div id="aviso" role="status" aria-live="assertive"></div>
+  </main>
+
+  <template id="tpl-options">
+    <section class="taza-panel">
+      <h3>Chat del player</h3>
+      <ul id="chat-log" aria-live="polite"></ul>
+      <form id="chat-form"><input id="chat-text" maxlength="800" placeholder="Escribe un mensaje" autocomplete="off" aria-label="Mensaje"><button>Enviar</button></form>
+      <p class="note">El chat se publica también en AgoraMatrix.</p>
+      <h3>Proyecto</h3>
+      <label>Proyecto<select id="project"><option value="canalkiosk-jardinets">CanalKiosk · Jardinets</option><option value="starbucks-queue">Starbucks · Gestión de colas</option><option value="yarigai">Yarigai</option></select></label>
+      <button id="associate" type="button">Activar proyecto</button>
+      <p id="association" role="status">Consultando asociación…</p>
+      <p class="note">La asociación se comparte con la taza. Los envíos de otros proyectos quedan filtrados.</p>
+      <p><a href="/taza/help">Ayuda</a> · <a href="/taza/mcp">MCP</a> · <a href="https://playertaza.csilvasantin.workers.dev/" target="_blank" rel="noopener">Player completo ↗</a></p>
+    </section>
+  </template>
+  <template id="tpl-advanced">
+    <section class="taza-panel">
+      <h3>Cámara de la taza</h3>
+      <video id="camera" autoplay muted playsinline aria-label="Cámara apuntando a la taza física"></video>
+      <button id="camera-open" type="button">Abrir cámara</button>
+      <p id="camera-state" class="note" role="status">La imagen no sale de este navegador.</p>
+      <h3>Admirito · guía de pruebas</h3>
+      <iframe id="guide-avatar" title="Avatar Admirito" data-src="https://digitalavatar.ai/nube.html?kiosk=1&amp;avatar=admirito&amp;tier=good&amp;sector=retail&amp;audio=off" allow="autoplay"></iframe>
+      <p id="guidance" role="status">Inicia una prueba para comprobar el proyecto, el envío y la pantalla física.</p>
+      <button id="test-start" type="button">Guiar prueba</button><button id="test-confirm" type="button" disabled>Lo veo en la taza</button><button id="test-fail" type="button" disabled>No coincide</button>
+      <pre id="diagnostics">Sin consulta</pre>
+    </section>
+  </template>
+
+  <script type="module" src="/assets/site-shell.mjs?v=692590f"></script>
+  <script type="module" src="/taza/taza-twin.mjs?v=7658-1"></script>
+  <script type="module" src="/taza/taza-shell.mjs?v=7658-1"></script>
+  <script type="module" src="/taza/queue-follow.js?v=phases-20261121"></script>
 </body>
 </html>
