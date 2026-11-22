@@ -113,17 +113,19 @@ func pairPlaylist(_ items: [PlaylistItem]) -> [Slot] {
     return slots
 }
 
-func cycleMs(_ slots: [Slot]) -> Int { slots.reduce(0) { $0 + Int((($1.seconds * 1000).rounded())) } }
+// Milisegundos en Int64: en watchOS (arm64_32) Int es de 32 bits y los ms de época lo desbordan (fallo fatal, 22-nov-2026).
+typealias Ms = Int64
+func cycleMs(_ slots: [Slot]) -> Ms { slots.reduce(0) { $0 + Ms((($1.seconds * 1000).rounded())) } }
 
-struct SlotAt { let index: Int; let slot: Slot; let offsetMs: Int; let total: Int }
+struct SlotAt { let index: Int; let slot: Slot; let offsetMs: Ms; let total: Int }
 
 /// Turno en antena en nowMs (reloj del servidor): el ciclo se ancla a la época, no a quien arranca.
-func slotAt(_ slots: [Slot], nowMs: Int) -> SlotAt? {
+func slotAt(_ slots: [Slot], nowMs: Ms) -> SlotAt? {
     let total = cycleMs(slots)
     guard total > 0 else { return nil }
     var t = ((nowMs % total) + total) % total
     for (index, slot) in slots.enumerated() {
-        let duration = Int((slot.seconds * 1000).rounded())
+        let duration = Ms((slot.seconds * 1000).rounded())
         if t < duration { return SlotAt(index: index, slot: slot, offsetMs: t, total: slots.count) }
         t -= duration
     }
@@ -131,17 +133,17 @@ func slotAt(_ slots: [Slot], nowMs: Int) -> SlotAt? {
 }
 
 /// Milisegundos que hay que sumar al reloj para que el turno `index` empiece justo ahora (salto).
-func jumpOffsetMs(_ slots: [Slot], index: Int, nowMs: Int) -> Int {
+func jumpOffsetMs(_ slots: [Slot], index: Int, nowMs: Ms) -> Ms {
     let total = cycleMs(slots)
     guard total > 0, index >= 0, index < slots.count else { return 0 }
-    let start = slots[..<index].reduce(0) { $0 + Int(($1.seconds * 1000).rounded()) }
+    let start = slots[..<index].reduce(Ms(0)) { $0 + Ms(($1.seconds * 1000).rounded()) }
     let t = ((nowMs % total) + total) % total
     return start - t
 }
 
-func rebaseMs(_ slots: [Slot], index: Int, offsetMs: Int, nowMs: Int) -> Int {
+func rebaseMs(_ slots: [Slot], index: Int, offsetMs: Ms, nowMs: Ms) -> Ms {
     let base = jumpOffsetMs(slots, index: index, nowMs: nowMs)
-    let duration = index >= 0 && index < slots.count ? Int((slots[index].seconds * 1000).rounded()) : 0
+    let duration: Ms = index >= 0 && index < slots.count ? Ms((slots[index].seconds * 1000).rounded()) : 0
     return base + max(0, min(offsetMs, max(0, duration - 1)))
 }
 
