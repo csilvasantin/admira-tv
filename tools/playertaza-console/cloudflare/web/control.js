@@ -1,6 +1,7 @@
 (() => {
   'use strict';
-  const base='https://playertaza.csilvasantin.workers.dev', $=id=>document.getElementById(id);
+  // Mismo origen que la página (en ainimation.studio, /taza): *.workers.dev está bloqueado por algunos operadores.
+  const base=new URL('.',document.currentScript.src).href.replace(/\/$/,''), $=id=>document.getElementById(id);
   const aliases={canalkiosk:'canalkiosk-jardinets',colas:'starbucks-queue',yarigai:'yarigai'};
   let binding=null, trial=null, busy=false;
   const log=text=>{ $('terminal').textContent+='\n'+new Date().toLocaleTimeString()+' '+text; $('terminal').scrollTop=$('terminal').scrollHeight; };

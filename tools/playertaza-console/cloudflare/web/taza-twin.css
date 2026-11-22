@@ -1,0 +1,85 @@
+/* Gemelo digital de la taza · retícula cuadrática sobre la paleta del site (site-shell.css). */
+html, body { margin: 0; background: var(--ain-bg, #020805); color: var(--ain-ink, #d1ffda); font: 14px/1.5 var(--ain-font, ui-monospace, monospace); }
+*, *::before, *::after { box-sizing: border-box; }
+[data-ain-shell] { position: sticky; top: 0; z-index: 11000; }
+.taza-main { padding: 18px clamp(14px, 3vw, 40px) calc(var(--taza-expert-h, 0px) + 28px); max-width: 1500px; margin: 0 auto; }
+.taza-title h1 { margin: 2px 0 4px; font-size: clamp(22px, 3vw, 30px); letter-spacing: 0; color: var(--ain-ink); }
+.eyebrow { margin: 0; color: var(--ain-accent, #00ff41); font-size: 12px; text-transform: uppercase; }
+.eyebrow a { color: inherit; }
+#status, #physical { margin: 3px 0 0; color: var(--ain-muted, #83bc90); overflow-wrap: anywhere; }
+#physical { font-size: 13px; }
+#physical[data-state=down] { color: #ff8a6a; }
+#physical[data-state=up] { color: var(--ain-accent); }
+
+.taza-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: 18px; margin-top: 16px; align-items: start; }
+.taza-scene, .taza-output, .taza-physical { border: 1px solid var(--ain-line, #176b32); background: var(--ain-surface, #041109); min-width: 0; }
+#mug { display: block; width: 100%; height: clamp(320px, calc(100dvh - 330px - var(--taza-expert-h, 0px)), 640px); touch-action: none; cursor: grab; }
+#mug:active { cursor: grabbing; }
+.taza-controls { display: flex; gap: 8px; align-items: end; padding: 12px; border-top: 1px solid var(--ain-line); }
+.taza-controls label { flex: 1; min-width: 0; color: var(--ain-muted); font-size: 12px; }
+.taza-controls select { display: block; width: 100%; margin-top: 4px; }
+.taza-main :is(button, select, input), .taza-panel :is(button, select, input) { font: inherit; color: var(--ain-ink); background: #010904; border: 1px solid var(--ain-line); border-radius: 0; padding: 7px 10px; min-height: 38px; }
+.taza-main button, .taza-panel button { cursor: pointer; }
+.taza-main button:hover, .taza-panel button:hover { border-color: var(--ain-accent); color: var(--ain-accent); }
+.taza-main button:disabled, .taza-panel button:disabled { opacity: .45; cursor: default; }
+
+.taza-points { margin: 0; padding: 10px 12px 12px; border: 1px solid var(--ain-line); background: var(--ain-surface, #041109); display: grid; gap: 8px; min-width: 0; }
+#fulltext { display: block; width: 100%; height: auto; background: #05070b; border: 1px solid #0d2a17; }
+.taza-full[hidden] { display: none; }
+.taza-points legend { padding: 0 6px; color: var(--ain-accent); font-size: 12px; text-transform: uppercase; }
+.point { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.point .n { display: grid; place-items: center; width: 26px; height: 26px; background: var(--ain-accent); color: var(--ain-accent-ink, #001a06); font-weight: 800; }
+.point b { display: block; font-weight: 700; }
+.point output { color: var(--ain-muted); font-size: 12px; }
+.point .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#sim { margin: 2px 0 0; color: var(--ain-muted); font-size: 12px; min-height: 1.5em; }
+
+.taza-side { display: grid; gap: 14px; min-width: 0; }
+.taza-output { margin: 0; padding: 12px; }
+.taza-output figcaption, .taza-physical h2 { margin: 0 0 8px; font: 700 13px/1.4 var(--ain-font); color: var(--ain-ink); text-transform: uppercase; letter-spacing: 0; }
+#output { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; image-rendering: auto; background: #05070b; border: 1px solid #0d2a17; }
+#caption { margin: 8px 0 0; color: var(--ain-muted); font-size: 12px; overflow-wrap: anywhere; }
+.taza-physical { padding: 12px; }
+.taza-physical h2 { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+#phys-state { padding: 2px 8px; border: 1px solid currentColor; font-size: 12px; text-transform: none; color: var(--ain-muted); }
+#phys-state[data-state=down] { color: #ff8a6a; }
+#phys-state[data-state=up] { color: var(--ain-accent); }
+#phys-state[data-state=idle] { color: #ffd166; }
+.taza-physical dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; font-size: 13px; }
+.taza-physical dt { color: var(--ain-muted); }
+.taza-physical dd { margin: 0; overflow-wrap: anywhere; }
+.note { color: var(--ain-muted); font-size: 12px; margin: 8px 0 0; }
+
+/* Paneles laterales del site: chat y proyecto (izquierda), cámara y guía (derecha) */
+.taza-panel { display: grid; gap: 8px; margin-top: 18px; }
+.taza-panel h3 { margin: 8px 0 0; font: 700 13px/1.4 var(--ain-font); text-transform: uppercase; color: var(--ain-accent); }
+.taza-panel label { display: grid; gap: 4px; font-size: 12px; }
+.taza-panel a { color: var(--ain-accent); }
+#chat-log { list-style: none; margin: 0; padding: 0; max-height: 34dvh; overflow: auto; display: grid; gap: 6px; font-size: 12px; border: 1px solid var(--ain-line); padding: 8px; background: #010904; }
+#chat-log li { overflow-wrap: anywhere; }
+#chat-log b { color: var(--ain-accent); margin-right: 6px; }
+#chat-log time { color: var(--ain-muted); margin-right: 6px; font-size: 11px; }
+#chat-form { display: flex; gap: 6px; }
+#chat-form input { flex: 1; min-width: 0; }
+#camera { width: 100%; aspect-ratio: 16 / 9; background: #000; border: 1px solid var(--ain-line); display: block; }
+#guide-avatar { width: 100%; height: 150px; border: 1px solid var(--ain-line); background: #000; }
+#diagnostics { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; font-size: 11px; margin: 0; padding: 8px; border: 1px solid var(--ain-line); background: #010904; }
+
+/* Expert: si se agranda, el registro ocupa el panel en vez de flotar sobre la taza */
+.ain-quad-expert.taza-expert-tall .ain-quad-log { top: 8px; bottom: 54px; max-height: none; box-shadow: none; }
+.ain-quad-expert.taza-expert-tall .ain-quad-log:empty { display: block; }
+
+/* Aviso de la cola de Starbucks (queue-follow.js) */
+#aviso { position: fixed; left: 50%; top: 50%; z-index: 11500; transform: translate(-50%, -50%) scale(.9); width: min(70vw, 70vh); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #00A862, #00704A 70%, #1E3932); color: #fff; display: grid; place-items: center; text-align: center; padding: 9%; font-weight: 900; font-size: clamp(20px, 4.4vmin, 56px); line-height: 1.1; box-shadow: 0 0 0 10px #fff2, 0 20px 60px #0009; opacity: 0; pointer-events: none; transition: .4s; }
+#aviso.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#aviso small { display: block; font-size: .45em; font-weight: 600; opacity: .9; margin-top: .6em; }
+
+@media (max-width: 900px) {
+  .taza-workspace { grid-template-columns: 1fr; }
+  #mug { height: clamp(280px, 46dvh, 420px); }
+}
+@media (max-width: 480px) {
+  .taza-main { padding-inline: 12px; }
+  .point { grid-template-columns: 26px minmax(0, 1fr); }
+  .point .acts { grid-column: 1 / -1; justify-content: flex-start; }
+}
