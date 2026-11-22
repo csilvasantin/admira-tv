@@ -167,13 +167,25 @@ private func tagKey(_ value: String) -> String {
     return key.trimmingCharacters(in: .whitespaces)
 }
 
-func taggedForScreen(_ stock: [StockPiece], screen: String) -> [PlaylistItem] {
+/// Etiquetas de destino de cada aparato (misma tabla que SCREEN_ALIASES en assets/galleon-schedule.mjs): #applewatch
+/// va al reloj, #iphone al Pro Max, #corsair al Galleon (Carlos, 22-nov-2026).
+let screenAliases: [String: [String]] = [
+    "corsair-galleon-100": ["corsair", "galleon"],
+    "apple-watch-ultra": ["applewatch", "apple-watch", "watch", "reloj"],
+    "iphone-pro-max": ["iphone", "iphonepromax", "iphone-pro-max", "maxpro18", "promax18"],
+]
+func screenTagKeys(_ screen: String) -> Set<String> {
     let key = tagKey(screen)
-    guard !key.isEmpty else { return [] }
+    return key.isEmpty ? [] : Set([key] + (screenAliases[key] ?? []))
+}
+
+func taggedForScreen(_ stock: [StockPiece], screen: String) -> [PlaylistItem] {
+    let accepted = screenTagKeys(screen)
+    guard !accepted.isEmpty else { return [] }
     return stock.filter { piece in
         guard piece.oculto != true, let type = piece.type?.lowercased(), ["video", "image", "animation"].contains(type),
               let url = piece.url, url.hasPrefix("https://") else { return false }
-        return (piece.tags ?? []).contains { tagKey($0) == key }
+        return (piece.tags ?? []).contains { accepted.contains(tagKey($0)) }
     }
     .sorted { ($0.id ?? "") < ($1.id ?? "") }
     .map { piece in
