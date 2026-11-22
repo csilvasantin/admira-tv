@@ -140,7 +140,7 @@ private struct PlayerLayerView: UIViewRepresentable {
 }
 #endif
 
-/// Un AVPlayer que sigue al programa: misma pieza → misma posición (resincroniza si se desvía más de 0,5 s), pausa y reanuda
+/// Un AVPlayer que sigue al programa: misma pieza → misma posición (resincroniza si se desvía más de 1 s, ya en marcha), pausa y reanuda
 /// con el transporte, y cuenta la duración real para que el turno la aprenda. Si el reloj no puede decodificar el vídeo,
 /// deja el error a la vista en lugar de una esfera negra (22-nov-2026: «oigo la playlist aunque no la veo»).
 @MainActor
@@ -149,6 +149,10 @@ final class VideoEngine: ObservableObject {
     @Published var error = ""
     private var current: Track? = nil
     private var status: NSKeyValueObservation? = nil
+    private var lastSeekAt = Date.distantPast
+    private var wantedPosition = 0.0   // última posición del programa: a ella se salta cuando el vídeo queda listo
+    private var wantedPaused = false
+    private static let seekTolerance = CMTime(seconds: 0.3, preferredTimescale: 600)
 
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
@@ -158,6 +162,7 @@ final class VideoEngine: ObservableObject {
     func sync(_ air: OnAir, paused: Bool, learn: @escaping (Double, Track) -> Void) {
         let wanted = air.track?.isVideo == true ? air.track : nil
         let position = Double(air.positionMs) / 1000
+        wantedPosition = position; wantedPaused = paused
         if wanted != current {
             current = wanted; error = ""
             status?.invalidate(); status = nil
@@ -174,25 +179,37 @@ final class VideoEngine: ObservableObject {
                     case .readyToPlay:
                         let seconds = item.duration.seconds
                         if seconds.isFinite, seconds > 0 { learn(seconds, track) }
-                        if !paused { self.player.play() }
+                        // Al quedar listo se salta a la posición que toca AHORA (no a la de cuando se creó la pieza, ya
+                        // pasada) y sólo entonces arranca: así no hay un arranque en 0 y otro tras resincronizar.
+                        self.lastSeekAt = Date()
+                        let start = CMTime(seconds: self.wantedPosition, preferredTimescale: 600)
+                        self.player.seek(to: start, toleranceBefore: Self.seekTolerance, toleranceAfter: Self.seekTolerance) { [weak self] _ in
+                            guard let self, self.current == track, !self.wantedPaused else { return }
+                            self.player.play()
+                        }
                     default: break
                     }
                 }
             }
-            player.replaceCurrentItem(with: item)
-            player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .positiveInfinity)
-            if !paused { player.play() }
+            player.replaceCurrentItem(with: item) // arranca al quedar listo (readyToPlay), ya en la posición que toque
+            lastSeekAt = Date()
             return
         }
-        guard player.currentItem != nil else { return }
+        guard let item = player.currentItem else { return }
         if paused {
             if player.rate != 0 { player.pause() }
             return
         }
-        if player.rate == 0, player.currentItem?.status == .readyToPlay { player.play() }
+        if player.rate == 0, item.status == .readyToPlay, Date().timeIntervalSince(lastSeekAt) > 2 { player.play() }
+        // Resincronizar sólo cuando el vídeo ya reproduce de verdad (no mientras carga o rellena el búfer), con 1 s de
+        // margen y como mucho un salto cada 4 s: antes se saltaba cada medio segundo desde el arranque y la pieza
+        // parecía «arrancar dos o tres veces» (Carlos, 22-nov-2026).
+        guard player.timeControlStatus == .playing, Date().timeIntervalSince(lastSeekAt) > 4 else { return }
         let shown = player.currentTime().seconds
-        if shown.isFinite, abs(shown - position) > 0.5 {
-            player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .positiveInfinity)
+        if shown.isFinite, abs(shown - position) > 1.0 {
+            NSLog("[AdmiraWatch] resincronizo %@: va %.2f s y toca %.2f s", current?.id ?? "-", shown, position)
+            lastSeekAt = Date()
+            player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: Self.seekTolerance, toleranceAfter: Self.seekTolerance)
         }
     }
 }

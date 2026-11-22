@@ -47,6 +47,8 @@ final class PlayerClient: ObservableObject {
 
     private var tasks: [Task<Void, Never>] = []
     private var clockOffset = 0.0
+    private var clockRtt = Double.infinity   // latencia de la muestra que fijó clockOffset
+    private var clockAt = Date.distantPast
     private var plan: PlayoutPlan?
     private var draft: PlaylistResponse.Draft?
     private var auto: [PlaylistItem] = []
@@ -101,10 +103,21 @@ final class PlayerClient: ObservableObject {
             if Date().timeIntervalSince(lastOk) > 10 { conn = .offline }
             return
         }
-        if let serverNow = next.serverNow { clockOffset = serverNow / 1000 + Date().timeIntervalSince(start) / 2 - Date().timeIntervalSince1970 }
+        if let serverNow = next.serverNow { adoptClock(serverNow: serverNow / 1000, rtt: Date().timeIntervalSince(start)) }
         plan = next
         lastOk = Date(); conn = .ok
         program()
+    }
+
+    /// Reloj de servidor a lo NTP: sólo manda la muestra de menor latencia (una respuesta lenta desplazaba la estimación
+    /// hasta ±2 s y la pieza «arrancaba dos o tres veces» al resincronizar; Carlos, 22-nov-2026). La mejor muestra
+    /// caduca a los 10 min para seguir la deriva del reloj del aparato.
+    private func adoptClock(serverNow: Double, rtt: Double) {
+        let fresh = Date().timeIntervalSince(clockAt) < 600
+        guard !fresh || rtt <= clockRtt * 1.5 else { return }
+        let offset = serverNow + rtt / 2 - Date().timeIntervalSince1970
+        if !fresh || abs(offset - clockOffset) > 0.25 { clockOffset = offset }
+        clockRtt = rtt; clockAt = Date()
     }
 
     private func refreshPlaylist() async {
