@@ -180,8 +180,13 @@ window.addEventListener('message', event => {
       virtualSlot = null; virtualMuted = null; virtualPaused = false; twinSelection = null;
       program();
     } else if (['first','last','prev','next'].includes(action)) {
-      if (!isMirror() || onAir.source !== 'playlist') {
+      if (!isMirror()) {
         finishNavigation({direction:action,requestId:event.data.requestId},false);
+        return;
+      }
+      if (onAir.source !== 'playlist') {
+        // The native player resolves the direction against its current playlist.
+        void requestPhysicalCommand({direction:action}, event.data.requestId);
         return;
       }
       const target = navigationIndex(action, onAir.index, onAir.total);
