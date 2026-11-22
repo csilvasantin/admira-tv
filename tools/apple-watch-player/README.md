@@ -57,7 +57,7 @@ General → VPN y gestión de dispositivos → el perfil de desarrollador → **
 
 ## Etiquetas de destino (Carlos, 22-nov-2026)
 Una pieza del Stock etiquetada `#applewatch` (o `apple-watch-ultra`, `#reloj`) entra en la playlist del reloj; `#iphone`
-(o `iphone-pro-max`, `#maxpro18`) en la del iPhone; `#corsair` en la del Galleon. Misma tabla en `assets/galleon-schedule.mjs`
+(o `iphone-pro-max`, `#maxpro18`) en la del iPhone; `#corsair` en la del Galleon; `#samsungfold8` (o `#fold`) en la del Samsung Fold. Misma tabla en `assets/galleon-schedule.mjs`
 (`SCREEN_ALIASES`) y en `Schedule.swift` (`screenAliases`); la leen el player web y la app nativa del índice del Stock.
 
 ## Modo cartelera: el player por encima de todo (Carlos, 22-nov-2026)
