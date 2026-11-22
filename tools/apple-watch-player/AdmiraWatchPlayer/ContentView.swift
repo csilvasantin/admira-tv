@@ -1,7 +1,9 @@
 import SwiftUI
 import AVFoundation
 import AVKit
-import WatchKit
+#if !os(watchOS)
+import UIKit
+#endif
 
 /// Esfera: la pieza en antena a pantalla completa (imagen con AsyncImage; vídeo con el VideoPlayer de AVKit, inline, sin
 /// controles del sistema), contador discreto (la hora la pone watchOS arriba a la derecha). Toque: pausa/reanuda.
@@ -23,14 +25,7 @@ struct ContentView: View {
         .ignoresSafeArea()
         .contentShape(Rectangle())
         .onTapGesture { player.transport("toggle") }
-        .focusable(true)
-        .digitalCrownRotation($crown, from: -1000, through: 1000, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
-        .onChange(of: crown) { value in
-            let step = Int(value.rounded())
-            let delta = step - lastCrownStep
-            lastCrownStep = step
-            if delta > 0 { player.transport("next") } else if delta < 0 { player.transport("prev") }
-        }
+        .modifier(Navigation(player: player, crown: $crown, lastCrownStep: $lastCrownStep))
         .onChange(of: player.onAir) { air in video.sync(air, paused: player.paused, learn: player.learnDuration) }
         .onChange(of: player.paused) { paused in video.sync(player.onAir, paused: paused, learn: player.learnDuration) }
         .onAppear { player.start(); video.sync(player.onAir, paused: player.paused, learn: player.learnDuration) }
@@ -43,7 +38,11 @@ struct ContentView: View {
                     // El póster del Stock sostiene la esfera mientras el vídeo carga o si el reloj no lo decodifica.
                     poster(for: track)
                     if video.error.isEmpty {
+                        #if os(watchOS)
                         VideoPlayer(player: video.player).allowsHitTesting(false) // el toque es nuestro (pausa), no de los controles del sistema
+                        #else
+                        PlayerLayerView(player: video.player).allowsHitTesting(false) // sin controles del sistema, como en una pantalla de señalización
+                        #endif
                     }
                 }
             } else {
@@ -86,6 +85,55 @@ struct ContentView: View {
         .shadow(radius: 2)
     }
 }
+
+/// Cómo se navega la playlist: en el reloj con la Digital Crown; en el iPhone deslizando (arriba/izquierda siguiente,
+/// abajo/derecha anterior). El toque (pausa/reanuda) es común.
+private struct Navigation: ViewModifier {
+    let player: PlayerClient
+    @Binding var crown: Double
+    @Binding var lastCrownStep: Int
+
+    func body(content: Content) -> some View {
+        #if os(watchOS)
+        content
+            .focusable(true)
+            .digitalCrownRotation($crown, from: -1000, through: 1000, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
+            .onChange(of: crown) { value in
+                let step = Int(value.rounded())
+                let delta = step - lastCrownStep
+                lastCrownStep = step
+                if delta > 0 { player.transport("next") } else if delta < 0 { player.transport("prev") }
+            }
+        #else
+        content
+            .statusBarHidden(true)
+            .persistentSystemOverlays(.hidden)
+            .gesture(DragGesture(minimumDistance: 40).onEnded { drag in
+                let forward = abs(drag.translation.width) > abs(drag.translation.height) ? drag.translation.width < 0 : drag.translation.height < 0
+                player.transport(forward ? "next" : "prev")
+            })
+        #endif
+    }
+}
+
+#if !os(watchOS)
+/// Vídeo sin controles en el iPhone: una UIView cuya capa es un AVPlayerLayer.
+private struct PlayerLayerView: UIViewRepresentable {
+    let player: AVPlayer
+    final class LayerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+    func makeUIView(context: Context) -> LayerView {
+        let view = LayerView()
+        view.backgroundColor = .black
+        view.playerLayer.videoGravity = .resizeAspect
+        view.playerLayer.player = player
+        return view
+    }
+    func updateUIView(_ view: LayerView, context: Context) { if view.playerLayer.player !== player { view.playerLayer.player = player } }
+}
+#endif
 
 /// Un AVPlayer que sigue al programa: misma pieza → misma posición (resincroniza si se desvía más de 3 s), pausa y reanuda
 /// con el transporte, y cuenta la duración real para que el turno la aprenda. Si el reloj no puede decodificar el vídeo,

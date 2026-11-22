@@ -1,5 +1,4 @@
 import Foundation
-import WatchKit
 
 /// Lo que la esfera enseña ahora.
 struct OnAir: Equatable {
@@ -75,9 +74,12 @@ final class PlayerClient: ObservableObject {
             loop(seconds: 12) { await self.refreshPlaylist() },
             loop(seconds: 60) { await self.refreshStock() },
             loop(seconds: 0.5) { self.program() },
-            loop(seconds: 10) { await self.beat() },
-            loop(seconds: 2) { await self.receiveCommand() },
         ]
+        // Sólo el reloj es la pantalla apple-watch-ultra de la flota: el iPhone (target iOS) reproduce lo mismo para probar,
+        // pero no late ni obedece al gemelo, que si no creería que el reloj físico está en antena.
+        if Device.isWatch {
+            tasks += [loop(seconds: 10) { await self.beat() }, loop(seconds: 2) { await self.receiveCommand() }]
+        }
     }
     func stop() { tasks.forEach { $0.cancel() }; tasks = [] }
 
@@ -190,7 +192,7 @@ final class PlayerClient: ObservableObject {
         default: break
         }
         if done {
-            WKInterfaceDevice.current().play(fromTwin ? .notification : .click)
+            Device.haptic(fromTwin: fromTwin)
             flash = fromTwin ? String(localized: "Desde el gemelo") : ""
             Task { await beat() } // el gemelo sigue al reloj por la telemetría: que la vea cuanto antes
         }
@@ -206,8 +208,7 @@ final class PlayerClient: ObservableObject {
 
     /// Latido: /api/apple-watch-state lo reenvía a /signage/now (la flota) y guarda la telemetría para el gemelo.
     private func beat() async {
-        let device = WKInterfaceDevice.current()
-        device.isBatteryMonitoringEnabled = true
+        let battery = Device.battery
         var item: [String: Any]? = nil
         if let track = onAir.track {
             item = ["id": track.id, "title": track.title, "type": track.type,
@@ -218,14 +219,14 @@ final class PlayerClient: ObservableObject {
             "screen": PlayerClient.screen, "producer": "apple-watch-native", "role": "apple-watch", "version": PlayerClient.version,
             // Opcionales a NSNull: JSONSerialization no admite Optional y el latido saldría vacío (22-nov-2026).
             "item": item ?? NSNull(), "standby": onAir.track == nil, "ack": lastAck ?? NSNull(),
-            "device": ["display": ["width": 410, "height": 502, "cssWidth": 410, "cssHeight": 502, "devicePixelRatio": 2, "orientation": "portrait"],
-                       "system": ["os": "watchOS " + device.systemVersion, "platform": device.model, "language": Locale.current.identifier, "timezone": TimeZone.current.identifier],
-                       "hardware": ["dedicated": true, "model": "Apple Watch Ultra", "name": device.name],
-                       "software": ["player": "Admira TV · Apple Watch", "playerVersion": PlayerClient.version, "engine": "SwiftUI"],
-                       "battery": ["level": max(0, Double(device.batteryLevel)), "state": device.batteryState.rawValue],
+            "device": ["display": ["width": Device.display.width, "height": Device.display.height, "cssWidth": Device.display.width, "cssHeight": Device.display.height, "devicePixelRatio": Device.display.scale, "orientation": "portrait"],
+                       "system": ["os": Device.os + " " + Device.systemVersion, "platform": Device.platform, "language": Locale.current.identifier, "timezone": TimeZone.current.identifier],
+                       "hardware": ["dedicated": true, "model": Device.model, "name": Device.name],
+                       "software": ["player": "Admira TV · " + Device.model, "playerVersion": PlayerClient.version, "engine": "SwiftUI"],
+                       "battery": ["level": battery.level, "state": battery.state],
                        "audio": ["muted": true, "volume": 0, "playing": false]],
-            "health": ["source": "live", "ready": onAir.track != nil, "output": "watch", "paused": pausedAt != nil, "jump": jumpMs != 0],
-            "loc": "apple-watch", "locName": "Apple Watch Ultra", "machine": "AppleWatch",
+            "health": ["source": "live", "ready": onAir.track != nil, "output": Device.output, "paused": pausedAt != nil, "jump": jumpMs != 0],
+            "loc": "apple-watch", "locName": Device.model, "machine": Device.machine,
         ]
         var request = URLRequest(url: PlayerClient.base.appendingPathComponent("api/apple-watch-state"))
         request.httpMethod = "POST"
