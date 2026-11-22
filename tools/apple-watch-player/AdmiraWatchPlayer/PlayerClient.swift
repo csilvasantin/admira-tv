@@ -6,7 +6,7 @@ struct OnAir: Equatable {
     var track: Track? = nil
     var index = -1
     var total = 0
-    var positionMs = 0           // posición dentro del turno (reloj del servidor)
+    var positionMs: Ms = 0       // posición dentro del turno (reloj del servidor)
 }
 
 /// Respuesta de /api/playout: sólo lo que el reloj necesita.
@@ -53,9 +53,9 @@ final class PlayerClient: ObservableObject {
     private var tagged: [PlaylistItem] = []
     private var slots: [Slot] = []
     private var rev = ""
-    private var jumpMs = 0
+    private var jumpMs: Ms = 0
     private var jumpRev = ""
-    private var pausedAt: Int? = nil
+    private var pausedAt: Ms? = nil
     private var lastAck: String? = nil
     private var lastOk = Date.distantPast
     private let session: URLSession = {
@@ -65,7 +65,7 @@ final class PlayerClient: ObservableObject {
         return URLSession(configuration: c)
     }()
 
-    var serverNowMs: Int { Int((Date().timeIntervalSince1970 + clockOffset) * 1000) }
+    var serverNowMs: Ms { Ms((Date().timeIntervalSince1970 + clockOffset) * 1000) }
 
     func start() {
         guard tasks.isEmpty else { return }
@@ -128,7 +128,7 @@ final class PlayerClient: ObservableObject {
         var seen = Set(draft.items.map(\.identity))
         var extra: [PlaylistItem] = []
         for item in auto + tagged where !item.identity.isEmpty && !seen.contains(item.identity) { seen.insert(item.identity); extra.append(item) }
-        let nextRev = String(Int(draft.rev ?? 0)) + (extra.isEmpty ? "" : "+" + extra.map(\.identity).joined(separator: ","))
+        let nextRev = String(Int64(draft.rev ?? 0)) + (extra.isEmpty ? "" : "+" + extra.map(\.identity).joined(separator: ","))
         guard nextRev != rev else { return }
         let before = onAir.source == "playlist" && pausedAt == nil ? slotAt(slots, nowMs: serverNowMs + jumpMs) : nil
         let next = pairPlaylist(draft.items + extra)
@@ -145,7 +145,7 @@ final class PlayerClient: ObservableObject {
         if plan.power == "off" { onAir = OnAir(source: "off"); return }
         if plan.variants != nil || plan.item != nil {
             let track = trackOf(plan.variants?.portrait ?? plan.variants?.landscape ?? plan.item)
-            let elapsed = plan.updatedAt.map { serverNowMs - Int($0) } ?? 0
+            let elapsed: Ms = plan.updatedAt.map { serverNowMs - Ms($0) } ?? 0
             onAir = OnAir(source: "playout", track: track, index: 0, total: 1, positionMs: max(0, elapsed))
             return
         }
@@ -212,7 +212,7 @@ final class PlayerClient: ObservableObject {
         var item: [String: Any]? = nil
         if let track = onAir.track {
             item = ["id": track.id, "title": track.title, "type": track.type,
-                    "playback": ["paused": pausedAt != nil, "at": Int(Date().timeIntervalSince1970 * 1000), "seconds": Double(onAir.positionMs) / 1000],
+                    "playback": ["paused": pausedAt != nil, "at": Ms(Date().timeIntervalSince1970 * 1000), "seconds": Double(onAir.positionMs) / 1000],
                     "playlist": ["name": playlistName, "index": onAir.index + 1, "total": onAir.total, "source": onAir.source, "paired": false]]
         }
         let body: [String: Any] = [
