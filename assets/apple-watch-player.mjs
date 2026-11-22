@@ -18,7 +18,7 @@ const params = new URLSearchParams(location.search);
 const face = document.querySelector('#watch-face');
 const wanted = face?.dataset.screen || params.get('screen') || '';
 const SCREEN = Object.hasOwn(DEVICES, wanted) ? wanted : 'apple-watch-ultra';
-const SIZE = deviceScreen(SCREEN);
+let SIZE = deviceScreen(SCREEN);
 const API = /^https:\/\/(www\.)?admira\.tv$/.test(location.origin) ? '' : 'https://admira.tv';
 const STATE_API = '/api/device-state?screen=' + SCREEN;
 // Modo APARATO (?device=1): esta página ES el player físico (web app instalada en el Samsung Fold): late, obedece al
@@ -26,6 +26,17 @@ const STATE_API = '/api/device-state?screen=' + SCREEN;
 // señal del gemelo (iframe en ainimation.studio) y sigue al aparato físico por su telemetría.
 const DEVICE_MODE = params.get('device') === '1';
 const STORE_KEY = 'admira-device:' + SCREEN;
+// En modo aparato el lienzo es la pantalla real del teléfono (sin bandas ni rótulos: pantalla completa y limpia como en el
+// iPhone y el reloj; Carlos, 22-nov-2026) y se reajusta al plegar, desplegar o girar.
+function fitViewport() {
+  if (!DEVICE_MODE) return;
+  const scale = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.max(320, Math.round(window.innerWidth * scale)), height = Math.max(320, Math.round(window.innerHeight * scale));
+  if (width === SIZE.width && height === SIZE.height) return;
+  SIZE = { width, height, radius: 0, island: false };
+}
+fitViewport();
+window.addEventListener('resize', fitViewport);
 const PLAYOUT_MS = 2500, PLAYLIST_MS = 12000, PROGRAM_MS = 500, STOCK_MS = 60000, PHYSICAL_MS = 2500;
 const STOCK_INDEX = 'https://stock.admira.store/stock/index.json';
 
@@ -310,7 +321,7 @@ function clockText() {
 setInterval(() => {
   const source = paintable();
   const counter = onAir.source === 'playlist' && onAir.total > 1 ? (onAir.index + 1) + '/' + onAir.total : '';
-  paintWatch(face, source, { paused: pausedAt !== null, counter, clock: clockText(), screen: SIZE });
+  paintWatch(face, source, { paused: pausedAt !== null, counter: DEVICE_MODE ? '' : counter, clock: DEVICE_MODE ? '' : clockText(), screen: SIZE });
   playing = Boolean(source);
   frameCount++;
 }, 100);
