@@ -1609,6 +1609,25 @@ var worker_default = {
         });
       }
     }
+    // Gemelo digital (ainimation.studio/taza): envío MANUAL de lo que muestra el gemelo a la taza física.
+    // Es una acción explícita de quien opera el gemelo, así que no la filtra el proyecto activo; el
+    // siguiente aviso del proyecto la sustituye. Mismo límite que el resto de escrituras: una cada 3 s.
+    if (path === "/api/twin-gif" && req.method === "POST") {
+      const buf = new Uint8Array(await req.arrayBuffer());
+      if (!isGif32(buf)) return json2({ ok: false, error: "GIF 32\xD716 \u226440KB requerido" }, 400);
+      const last = Number(await env.KV.get("gifAt") || 0);
+      if (Date.now() - last < 3e3) return json2({ ok: false, error: "espera 3 s entre escrituras", retry_ms: 3e3 - (Date.now() - last) }, 429);
+      const binding = JSON.parse(await env.KV.get(STORE_BINDING_KEY) || 'null');
+      const title = String(url.searchParams.get("title") || "Gemelo").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 60) || "Gemelo";
+      const rec = { name: "", verb: "", text: title, via: "gemelo", source: "ainimation.studio/taza", storeId: binding?.storeId || null, screen: binding?.screen || null, bindingRevision: binding?.revision || null, ts: Date.now() };
+      await env.KV.put("gif", buf);
+      await env.KV.put("gifAt", String(rec.ts));
+      await env.KV.put("mugStatus", JSON.stringify(rec));
+      const bubble = await enqueueMugGif(env, buf, url.origin);
+      await appendLog(env, "Gemelo", title + " \xB7 enviado desde el gemelo", "gemelo", false).catch(() => {
+      });
+      return json2({ ok: true, status: rec, bytes: buf.byteLength, gif_at: rec.ts, bubble, note: bubble.queued ? "En cola para la taza. La respuesta del puente llega al registro en unos segundos." : "Publicado en /gif.gif, pero el puente no est\xE1 listo." });
+    }
     if (path === "/api/gif" && req.method === "POST") {
       const binding=JSON.parse(await env.KV.get(STORE_BINDING_KEY)||'null');
       if(binding?.enabled)return json2({ok:false,error:'La taza sigue '+binding.name+'. Desvincula la store para enviar un GIF manual.'},409);

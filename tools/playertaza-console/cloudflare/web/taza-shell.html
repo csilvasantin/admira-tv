@@ -7,7 +7,7 @@
   <meta name="description" content="Gemelo digital 3D de la taza PixelCup P1: la señal 32×16 del player de Admira sobre la taza, sus tres puntos de interacción (barra táctil, botón inferior y base de carga) y el estado real del equipo físico.">
   <link rel="canonical" href="https://www.ainimation.studio/taza/">
   <link rel="stylesheet" href="/assets/site-shell.css?v=692590f"><script src="/assets/site-language.js?v=692590f"></script>
-  <link rel="stylesheet" href="/taza/taza-twin.css?v=7658-2">
+  <link rel="stylesheet" href="/taza/taza-twin.css?v=7658-4">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -29,6 +29,11 @@
           <button type="button" id="previous" aria-label="Pieza anterior">◀</button>
           <button type="button" id="next" aria-label="Pieza siguiente">▶</button>
         </div>
+        <div class="taza-send">
+          <button type="button" id="send" title="Envía a la taza física lo que muestra ahora el gemelo">Enviar a la taza</button>
+          <label><input type="checkbox" id="mirror"> Reflejar en la taza física cada cambio</label>
+          <p id="send-state" role="status">El gemelo solo escribe en la taza cuando lo pides aquí.</p>
+        </div>
       </section>
 
       <aside class="taza-side">
@@ -49,7 +54,7 @@
             <span class="acts"><button type="button" data-point="power" title="Pulsación corta: apaga o enciende la pantalla">Pulsar</button><button type="button" data-point="power" data-arg="hold" title="Mantener 3 s: apaga o enciende la taza">Mantener 3 s</button></span></div>
           <div class="point"><span class="n">3</span><div><b>Base de carga</b><output id="dock-state">en la base</output></div>
             <span class="acts"><button type="button" data-point="dock">Levantar / posar</button></span></div>
-          <p id="sim" role="status">Pulsa un punto aquí o directamente sobre la taza. No se envía nada a la taza física.</p>
+          <p id="sim" role="status">Pulsa un punto aquí o directamente sobre la taza. Con «Reflejar en la taza física» activado, la pantalla resultante se envía a la taza.</p>
         </fieldset>
         <section class="taza-physical" aria-label="Estado de la taza física">
           <h2>Taza física <span id="phys-state" data-state="unknown">Consultando…</span></h2>
@@ -95,8 +100,8 @@
   </template>
 
   <script type="module" src="/assets/site-shell.mjs?v=692590f"></script>
-  <script type="module" src="/taza/taza-twin.mjs?v=7658-2"></script>
-  <script type="module" src="/taza/taza-shell.mjs?v=7658-2"></script>
+  <script type="module" src="/taza/taza-twin.mjs?v=7658-4"></script>
+  <script type="module" src="/taza/taza-shell.mjs?v=7658-4"></script>
   <script type="module" src="/taza/queue-follow.js?v=phases-20261121"></script>
 </body>
 </html>
