@@ -71,20 +71,20 @@ export function start({ screen, size, face, transport, snapshot, tracks }) {
   // ── Pseudostreaming: el service worker baja la playlist al disco y la sirve desde ahí ──
   let worker = null;
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/fold-sw.js', { scope: '/fold' }).then(registration => {
-      worker = registration.active || registration.waiting || registration.installing;
-      registration.addEventListener('updatefound', () => { worker = registration.installing; });
-      navigator.serviceWorker.addEventListener('message', event => {
-        if (event.data?.type !== 'admira:cache') return;
-        cache = { local: Number(event.data.local) || 0, pending: Number(event.data.pending) || 0, keys: new Set(event.data.keys || []) };
-        paintCache();
-      });
-      prefetch(tracks());
-    }).catch(() => flash('Sin service worker: se emite desde la red'));
+    navigator.serviceWorker.addEventListener('message', event => {
+      if (event.data?.type !== 'admira:cache') return;
+      cache = { local: Number(event.data.local) || 0, pending: Number(event.data.pending) || 0, keys: new Set(event.data.keys || []) };
+      paintCache();
+    });
+    navigator.serviceWorker.register('/fold-sw.js', { scope: '/fold' }).catch(() => flash('Sin service worker: se emite desde la red'));
+    // La lista se manda cuando el service worker ya está activo (el registro resuelve antes) y se repite cada minuto:
+    // así entran las piezas nuevas de la playlist y se reintenta lo que falló sin red.
+    navigator.serviceWorker.ready.then(registration => { worker = registration.active; prefetch(tracks()); });
+    setInterval(() => prefetch(tracks()), 60000);
   }
   function prefetch(list) {
     const urls = list.map(track => track.url).filter(url => /^https:\/\//.test(url));
-    navigator.serviceWorker?.controller?.postMessage({ type: 'admira:prefetch', urls });
+    (worker || navigator.serviceWorker?.controller)?.postMessage({ type: 'admira:prefetch', urls });
   }
 
   // ── Rótulos discretos en la esquina (sobre el lienzo del player) ──
