@@ -216,7 +216,8 @@ final class PlayerClient: ObservableObject {
         }
         let body: [String: Any] = [
             "screen": PlayerClient.screen, "producer": "apple-watch-native", "role": "apple-watch", "version": PlayerClient.version,
-            "item": item as Any, "standby": onAir.track == nil, "ack": lastAck as Any,
+            // Opcionales a NSNull: JSONSerialization no admite Optional y el latido saldría vacío (22-nov-2026).
+            "item": item ?? NSNull(), "standby": onAir.track == nil, "ack": lastAck ?? NSNull(),
             "device": ["display": ["width": 410, "height": 502, "cssWidth": 410, "cssHeight": 502, "devicePixelRatio": 2, "orientation": "portrait"],
                        "system": ["os": "watchOS " + device.systemVersion, "platform": device.model, "language": Locale.current.identifier, "timezone": TimeZone.current.identifier],
                        "hardware": ["dedicated": true, "model": "Apple Watch Ultra", "name": device.name],
