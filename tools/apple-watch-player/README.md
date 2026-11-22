@@ -44,6 +44,17 @@ pausa con un toque. **No late ni obedece al gemelo** (sólo el reloj es la panta
 de WatchKit vive tras `#if os(watchOS)` (Device.swift, Navigation en ContentView). La primera vez, en el iPhone: Ajustes →
 General → VPN y gestión de dispositivos → el perfil de desarrollador → **Confiar**.
 
+## Pseudostreaming y sin internet (Carlos, 22-nov-2026)
+- **Descarga previa**: cada pieza de la playlist se baja a `Library/Caches/admira-media` del aparato (`MediaCache.swift`,
+  una descarga cada vez, lo que está en antena primero) y el player la reproduce desde el fichero local. La primera vez que
+  una pieza aún no está bajada se emite desde la red mientras baja (en la esfera sale ⇣ en naranja); desde la siguiente
+  vuelta va del disco. Lo que sale de la playlist se purga. El latido lleva `health.cache` {local, pending, playingLocal}.
+- **Sin internet**: la app guarda en `Application Support/admira-player-state.json` la última playlist (propia, dirigidas y
+  etiquetadas), el último plan del playout y el desfase del reloj de servidor; al arrancar sin red restaura eso y emite
+  desde la caché con el reloj del propio aparato. Sin nada guardado y sin red, queda en autónomo con la playlist vacía.
+- Comprobación desde el Mac: `xcrun devicectl device info files --device <UDID> --domain-type appDataContainer
+  --domain-identifier com.admira.tv.phoneplayer --subdirectory Library/Caches/admira-media`.
+
 ## Etiquetas de destino (Carlos, 22-nov-2026)
 Una pieza del Stock etiquetada `#applewatch` (o `apple-watch-ultra`, `#reloj`) entra en la playlist del reloj; `#iphone`
 (o `iphone-pro-max`, `#maxpro18`) en la del iPhone; `#corsair` en la del Galleon. Misma tabla en `assets/galleon-schedule.mjs`

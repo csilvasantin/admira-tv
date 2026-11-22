@@ -11,6 +11,7 @@ import UIKit
 struct ContentView: View {
     @EnvironmentObject var player: PlayerClient
     @StateObject private var video = VideoEngine()
+    @ObservedObject private var cache = MediaCache.shared
     @State private var crown = 0.0
     @State private var lastCrownStep = 0
 
@@ -51,7 +52,7 @@ struct ContentView: View {
                     }
                 }
             } else {
-                AsyncImage(url: track.url) { image in image.resizable().scaledToFit() } placeholder: { poster(for: track) }
+                AsyncImage(url: MediaCache.shared.localURL(track) ?? track.url) { image in image.resizable().scaledToFit() } placeholder: { poster(for: track) }
             }
         } else {
             VStack(spacing: 6) {
@@ -70,6 +71,8 @@ struct ContentView: View {
         VStack {
             HStack {
                 Circle().fill(player.conn == .ok ? .green : player.conn == .loading ? .orange : .red).frame(width: 7, height: 7)
+                // Pseudostreaming: ⇣ mientras baja la pieza en antena (se emite desde la red); nada cuando ya va desde el disco.
+                if let track = player.onAir.track, !cache.isLocal(track) { Image(systemName: "arrow.down.circle").font(.system(size: 10, weight: .bold)).foregroundStyle(.orange) }
                 if !player.flash.isEmpty { Text(player.flash).font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundStyle(.orange) }
                 Spacer()
             }
@@ -175,7 +178,10 @@ final class VideoEngine: ObservableObject {
             status?.invalidate(); status = nil
             player.replaceCurrentItem(with: nil)
             guard let track = wanted else { return }
-            let item = AVPlayerItem(url: track.url)
+            // Pseudostreaming: desde el fichero local si ya está bajado; si no, desde la red esta vez (ya se está bajando).
+            let source = MediaCache.shared.localURL(track) ?? track.url
+            NSLog("[AdmiraWatch] reproduzco %@ desde %@", track.id, source.isFileURL ? "disco" : "red")
+            let item = AVPlayerItem(url: source)
             status = item.observe(\.status, options: [.new]) { [weak self] item, _ in
                 Task { @MainActor in
                     guard let self, self.current == track else { return }

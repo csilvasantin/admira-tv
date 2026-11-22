@@ -2,7 +2,7 @@ import Foundation
 
 /// Port de assets/galleon-schedule.mjs: la misma playlist, el mismo emparejado H·V y el mismo reloj de servidor que el
 /// player web, para que el reloj físico y el gemelo pinten lo mismo sin hablarse. Si cambias uno, cambia el otro.
-struct PlaylistItem: Decodable {
+struct PlaylistItem: Codable {
     let id: String?
     let stockId: String?
     let title: String?

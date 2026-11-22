@@ -10,21 +10,35 @@ struct OnAir: Equatable {
 }
 
 /// Respuesta de /api/playout: sólo lo que el reloj necesita.
-struct PlayoutPlan: Decodable {
-    struct Variants: Decodable { let landscape: PlaylistItem?; let portrait: PlaylistItem? }
+struct PlayoutPlan: Codable {
+    struct Variants: Codable { let landscape: PlaylistItem?; let portrait: PlaylistItem? }
     let ok: Bool?
     let serverNow: Double?
     let power: String?
     let updatedAt: Double?
     let item: PlaylistItem?
     let variants: Variants?
+    /// Sin red y sin plan guardado: autónomo (la playlist propia manda), que es lo que haría la flota sin playout.
+    static let autonomous = PlayoutPlan(ok: true, serverNow: nil, power: nil, updatedAt: nil, item: nil, variants: nil)
 }
 
 struct PlaylistResponse: Decodable {
-    struct Draft: Decodable { let name: String?; let rev: Double?; let items: [PlaylistItem] }
+    struct Draft: Codable { let name: String?; let rev: Double?; let items: [PlaylistItem] }
     let ok: Bool?
     let draft: Draft?
     let auto: [PlaylistItem]?
+}
+
+/// Lo que se guarda en disco para emitir sin internet (Carlos, 22-nov-2026: «si no tiene internet tienen que
+/// reproducirse igual»): la última playlist (propia + dirigidas + etiquetadas), el último plan del playout y el desfase
+/// del reloj de servidor. Con eso y la caché de medios, el aparato arranca y emite igual sin red.
+struct PersistedState: Codable {
+    var draft: PlaylistResponse.Draft?
+    var auto: [PlaylistItem] = []
+    var tagged: [PlaylistItem] = []
+    var plan: PlayoutPlan?
+    var clockOffset = 0.0
+    var savedAt = 0.0
 }
 
 struct Command: Decodable, Equatable { let nonce: String; let action: String; let expires: Double }
@@ -60,6 +74,12 @@ final class PlayerClient: ObservableObject {
     private var pausedAt: Ms? = nil
     private var lastAck: String? = nil
     private var lastOk = Date.distantPast
+    let cache = MediaCache.shared
+    private static let stateFile: URL = {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base.appendingPathComponent("admira-player-state.json")
+    }()
     private let session: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 8
@@ -71,6 +91,7 @@ final class PlayerClient: ObservableObject {
 
     func start() {
         guard tasks.isEmpty else { return }
+        restore()
         tasks = [
             loop(seconds: 2.5) { await self.refreshPlayout() },
             loop(seconds: 12) { await self.refreshPlaylist() },
@@ -81,6 +102,21 @@ final class PlayerClient: ObservableObject {
         ]
     }
     func stop() { tasks.forEach { $0.cancel() }; tasks = [] }
+
+    // ── Sin internet: lo último conocido, guardado en disco ──
+    private func restore() {
+        guard let data = try? Data(contentsOf: Self.stateFile), let saved = try? JSONDecoder().decode(PersistedState.self, from: data) else { return }
+        clockOffset = saved.clockOffset
+        draft = saved.draft; auto = saved.auto; tagged = saved.tagged
+        plan = saved.plan ?? .autonomous
+        NSLog("[AdmiraWatch] estado restaurado de disco (%@): %d piezas propias, %d dirigidas, %d etiquetadas", Date(timeIntervalSince1970: saved.savedAt).description, draft?.items.count ?? 0, auto.count, tagged.count)
+        composePlaylist()
+        program()
+    }
+    private func persist() {
+        let state = PersistedState(draft: draft, auto: auto, tagged: tagged, plan: plan, clockOffset: clockOffset, savedAt: Date().timeIntervalSince1970)
+        if let data = try? JSONEncoder().encode(state) { try? data.write(to: Self.stateFile, options: .atomic) }
+    }
 
     private func loop(seconds: Double, _ body: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
         Task { [weak self] in
@@ -101,12 +137,15 @@ final class PlayerClient: ObservableObject {
         let start = Date()
         guard let next = await get(PlayerClient.base.appendingPathComponent("api/playout").appending(queryItems: [.init(name: "screen", value: PlayerClient.screen)]), PlayoutPlan.self), next.ok == true else {
             if Date().timeIntervalSince(lastOk) > 10 { conn = .offline }
+            if plan == nil { plan = .autonomous; program() } // sin red y sin nada guardado: la playlist propia manda igual
             return
         }
         if let serverNow = next.serverNow { adoptClock(serverNow: serverNow / 1000, rtt: Date().timeIntervalSince(start)) }
         plan = next
         lastOk = Date(); conn = .ok
         program()
+        persist()
+        if let track = onAir.track, onAir.source == "playout" { cache.want([track] + slots.compactMap(\.face)) }
     }
 
     /// Reloj de servidor a lo NTP: sólo manda la muestra de menor latencia (una respuesta lenta desplazaba la estimación
@@ -150,6 +189,11 @@ final class PlayerClient: ObservableObject {
         jumpMs = keep.map { rebaseMs(next, index: $0, offsetMs: before!.offsetMs, nowMs: serverNowMs) } ?? 0
         jumpRev = rev
         program()
+        persist()
+        // Pseudostreaming: toda la playlist al disco, empezando por lo que está en antena.
+        let faces = next.compactMap(\.face)
+        let first = onAir.track.map { [$0] } ?? []
+        cache.want(first + faces)
     }
 
     /// Qué va en la esfera ahora: playout si manda, si no la playlist propia por reloj de servidor (más el salto).
@@ -238,7 +282,8 @@ final class PlayerClient: ObservableObject {
                        "software": ["player": "Admira TV · " + Device.model, "playerVersion": PlayerClient.version, "engine": "SwiftUI"],
                        "battery": ["level": battery.level, "state": battery.state],
                        "audio": ["muted": true, "volume": 0, "playing": false]],
-            "health": ["source": "live", "ready": onAir.track != nil, "output": Device.output, "paused": pausedAt != nil, "jump": jumpMs != 0],
+            "health": ["source": "live", "ready": onAir.track != nil, "output": Device.output, "paused": pausedAt != nil, "jump": jumpMs != 0,
+                       "cache": ["local": cache.summary.local, "pending": cache.summary.pending, "playingLocal": cache.isLocal(onAir.track)]],
             "loc": Device.screen, "locName": Device.model, "machine": Device.machine,
         ]
         var request = URLRequest(url: PlayerClient.stateURL)
