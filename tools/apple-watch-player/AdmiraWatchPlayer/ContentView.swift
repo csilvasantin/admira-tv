@@ -1,15 +1,16 @@
 import SwiftUI
 import AVFoundation
+import AVKit
 import WatchKit
 
-/// Esfera: la pieza en antena a pantalla completa (imagen con AsyncImage; vídeo con el reproductor del sistema),
-/// contador discreto (la hora la pone watchOS arriba a la derecha). Toque: pausa/reanuda. Digital Crown: pieza anterior/siguiente. Las mismas tres órdenes
-/// que manda el gemelo 3D; cada una late al instante para que el virtual la siga.
+/// Esfera: la pieza en antena a pantalla completa (imagen con AsyncImage; vídeo con el VideoPlayer de AVKit, inline, sin
+/// controles del sistema), contador discreto (la hora la pone watchOS arriba a la derecha). Toque: pausa/reanuda.
+/// Digital Crown: pieza anterior/siguiente. Las mismas tres órdenes que manda el gemelo 3D; cada una late al instante.
 struct ContentView: View {
     @EnvironmentObject var player: PlayerClient
+    @StateObject private var video = VideoEngine()
     @State private var crown = 0.0
     @State private var lastCrownStep = 0
-    @State private var presentedTrack: Track? = nil
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
@@ -30,16 +31,21 @@ struct ContentView: View {
             lastCrownStep = step
             if delta > 0 { player.transport("next") } else if delta < 0 { player.transport("prev") }
         }
-        .onChange(of: player.onAir) { air in presentVideoIfNeeded(air) }
-        .onChange(of: player.paused) { _ in presentVideoIfNeeded(player.onAir) }
-        .onAppear { player.start(); presentVideoIfNeeded(player.onAir) }
+        .onChange(of: player.onAir) { air in video.sync(air, paused: player.paused, learn: player.learnDuration) }
+        .onChange(of: player.paused) { paused in video.sync(player.onAir, paused: paused, learn: player.learnDuration) }
+        .onAppear { player.start(); video.sync(player.onAir, paused: player.paused, learn: player.learnDuration) }
     }
 
     @ViewBuilder private var face: some View {
         if let track = player.onAir.track {
             if track.isVideo {
-                // Mientras el reproductor del sistema no está delante (pausa), el póster del Stock sostiene la esfera.
-                poster(for: track)
+                ZStack {
+                    // El póster del Stock sostiene la esfera mientras el vídeo carga o si el reloj no lo decodifica.
+                    poster(for: track)
+                    if video.error.isEmpty {
+                        VideoPlayer(player: video.player).allowsHitTesting(false) // el toque es nuestro (pausa), no de los controles del sistema
+                    }
+                }
             } else {
                 AsyncImage(url: track.url) { image in image.resizable().scaledToFit() } placeholder: { poster(for: track) }
             }
@@ -64,6 +70,9 @@ struct ContentView: View {
                 Spacer()
             }
             Spacer()
+            if !video.error.isEmpty {
+                Text(video.error).font(.system(size: 10, weight: .semibold)).foregroundStyle(.orange).multilineTextAlignment(.center).lineLimit(3)
+            }
             HStack {
                 if player.onAir.source == "playlist", player.onAir.total > 1 {
                     Text("\(player.onAir.index + 1)/\(player.onAir.total)").font(.system(size: 12, weight: .bold, design: .monospaced))
@@ -76,22 +85,61 @@ struct ContentView: View {
         .padding(8)
         .shadow(radius: 2)
     }
+}
 
-    /// Un vídeo se entrega al reproductor del sistema (único vídeo posible en una app SwiftUI de watchOS): empieza por la
-    /// posición del turno y, al acabar, el programa ya habrá pasado al siguiente. En pausa se retira y queda el póster.
-    private func presentVideoIfNeeded(_ air: OnAir) {
-        guard let controller = WKExtension.shared().visibleInterfaceController else { return }
-        let wanted = air.track?.isVideo == true && !player.paused ? air.track : nil
-        if wanted == presentedTrack { return }
-        if presentedTrack != nil { controller.dismissMediaPlayerController(); presentedTrack = nil }
-        guard let track = wanted else { return }
-        presentedTrack = track
-        let start = max(0, Double(air.positionMs) / 1000)
-        let options: [String: Any] = [WKMediaPlayerControllerOptionsAutoplayKey: true, WKMediaPlayerControllerOptionsStartTimeKey: start,
-                                      WKMediaPlayerControllerOptionsVideoGravityKey: WKVideoGravity.resizeAspect.rawValue, WKMediaPlayerControllerOptionsLoopsKey: false]
-        controller.presentMediaPlayerController(with: track.url, options: options) { [weak player] _, endTime, _ in
-            if endTime > 0, let player { Task { @MainActor in player.learnDuration(seconds: endTime, for: track) } }
-            Task { @MainActor in if self.presentedTrack == track { self.presentedTrack = nil } }
+/// Un AVPlayer que sigue al programa: misma pieza → misma posición (resincroniza si se desvía más de 3 s), pausa y reanuda
+/// con el transporte, y cuenta la duración real para que el turno la aprenda. Si el reloj no puede decodificar el vídeo,
+/// deja el error a la vista en lugar de una esfera negra (22-nov-2026: «oigo la playlist aunque no la veo»).
+@MainActor
+final class VideoEngine: ObservableObject {
+    let player = AVPlayer()
+    @Published var error = ""
+    private var current: Track? = nil
+    private var status: NSKeyValueObservation? = nil
+
+    init() {
+        player.automaticallyWaitsToMinimizeStalling = true
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+    }
+
+    func sync(_ air: OnAir, paused: Bool, learn: @escaping (Double, Track) -> Void) {
+        let wanted = air.track?.isVideo == true ? air.track : nil
+        let position = Double(air.positionMs) / 1000
+        if wanted != current {
+            current = wanted; error = ""
+            status?.invalidate(); status = nil
+            player.replaceCurrentItem(with: nil)
+            guard let track = wanted else { return }
+            let item = AVPlayerItem(url: track.url)
+            status = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+                Task { @MainActor in
+                    guard let self, self.current == track else { return }
+                    switch item.status {
+                    case .failed:
+                        self.error = String(localized: "Vídeo no reproducible") + ": " + (item.error?.localizedDescription ?? "?")
+                        NSLog("[AdmiraWatch] vídeo %@ falla: %@", track.id, String(describing: item.error))
+                    case .readyToPlay:
+                        let seconds = item.duration.seconds
+                        if seconds.isFinite, seconds > 0 { learn(seconds, track) }
+                        if !paused { self.player.play() }
+                    default: break
+                    }
+                }
+            }
+            player.replaceCurrentItem(with: item)
+            player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .positiveInfinity)
+            if !paused { player.play() }
+            return
+        }
+        guard player.currentItem != nil else { return }
+        if paused {
+            if player.rate != 0 { player.pause() }
+            return
+        }
+        if player.rate == 0, player.currentItem?.status == .readyToPlay { player.play() }
+        let shown = player.currentTime().seconds
+        if shown.isFinite, abs(shown - position) > 3 {
+            player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .positiveInfinity)
         }
     }
 }

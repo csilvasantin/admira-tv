@@ -231,8 +231,13 @@ final class PlayerClient: ObservableObject {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        guard let (data, response) = try? await session.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200,
-              let reply = try? JSONDecoder().decode(StateReply.self, from: data) else { return }
+        guard request.httpBody != nil else { NSLog("[AdmiraWatch] latido sin cuerpo: JSON no serializable"); return }
+        let result: (Data, URLResponse)
+        do { result = try await session.data(for: request) } catch { NSLog("[AdmiraWatch] latido sin red: %@", String(describing: error)); return }
+        let code = (result.1 as? HTTPURLResponse)?.statusCode ?? 0
+        if code != 200 { NSLog("[AdmiraWatch] latido rechazado %d: %@", code, String(data: result.0.prefix(200), encoding: .utf8) ?? ""); return }
+        NSLog("[AdmiraWatch] latido aceptado · pieza %@", onAir.track?.id ?? "-")
+        guard let reply = try? JSONDecoder().decode(StateReply.self, from: result.0) else { return }
         if let command = reply.command, command.nonce != lastAck { lastAck = command.nonce; transport(command.action, fromTwin: true) }
     }
 }
