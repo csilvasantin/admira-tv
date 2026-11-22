@@ -34,7 +34,7 @@ struct StateReply: Decodable { let ok: Bool?; let command: Command? }
 @MainActor
 final class PlayerClient: ObservableObject {
     enum Conn { case loading, ok, offline }
-    static let screen = "apple-watch-ultra"
+    static let screen = Device.screen
     static let base = URL(string: "https://admira.tv/")!
     static let stockIndex = URL(string: "https://stock.admira.store/stock/index.json")!
     static let version = "watch-" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")
@@ -74,12 +74,9 @@ final class PlayerClient: ObservableObject {
             loop(seconds: 12) { await self.refreshPlaylist() },
             loop(seconds: 60) { await self.refreshStock() },
             loop(seconds: 0.5) { self.program() },
+            loop(seconds: 10) { await self.beat() },
+            loop(seconds: 2) { await self.receiveCommand() },
         ]
-        // Sólo el reloj es la pantalla apple-watch-ultra de la flota: el iPhone (target iOS) reproduce lo mismo para probar,
-        // pero no late ni obedece al gemelo, que si no creería que el reloj físico está en antena.
-        if Device.isWatch {
-            tasks += [loop(seconds: 10) { await self.beat() }, loop(seconds: 2) { await self.receiveCommand() }]
-        }
     }
     func stop() { tasks.forEach { $0.cancel() }; tasks = [] }
 
@@ -200,13 +197,16 @@ final class PlayerClient: ObservableObject {
     }
 
     private func receiveCommand() async {
-        guard let reply = await get(PlayerClient.base.appendingPathComponent("api/apple-watch-state"), StateReply.self),
+        guard let reply = await get(PlayerClient.stateURL, StateReply.self),
               let command = reply.command, command.nonce != lastAck, command.expires > Date().timeIntervalSince1970 * 1000 else { return }
         lastAck = command.nonce
         transport(command.action, fromTwin: true)
     }
 
-    /// Latido: /api/apple-watch-state lo reenvía a /signage/now (la flota) y guarda la telemetría para el gemelo.
+    /// Cada aparato (reloj, iPhone) tiene su pantalla en /api/device-state: telemetría para su gemelo y órdenes de éste.
+    static let stateURL = base.appendingPathComponent("api/device-state").appending(queryItems: [.init(name: "screen", value: Device.screen)])
+
+    /// Latido: /api/device-state lo reenvía a /signage/now (la flota) y guarda la telemetría para el gemelo.
     private func beat() async {
         let battery = Device.battery
         var item: [String: Any]? = nil
@@ -216,7 +216,7 @@ final class PlayerClient: ObservableObject {
                     "playlist": ["name": playlistName, "index": onAir.index + 1, "total": onAir.total, "source": onAir.source, "paired": false]]
         }
         let body: [String: Any] = [
-            "screen": PlayerClient.screen, "producer": "apple-watch-native", "role": "apple-watch", "version": PlayerClient.version,
+            "screen": PlayerClient.screen, "producer": Device.producer, "role": Device.role, "version": PlayerClient.version,
             // Opcionales a NSNull: JSONSerialization no admite Optional y el latido saldría vacío (22-nov-2026).
             "item": item ?? NSNull(), "standby": onAir.track == nil, "ack": lastAck ?? NSNull(),
             "device": ["display": ["width": Device.display.width, "height": Device.display.height, "cssWidth": Device.display.width, "cssHeight": Device.display.height, "devicePixelRatio": Device.display.scale, "orientation": "portrait"],
@@ -226,9 +226,9 @@ final class PlayerClient: ObservableObject {
                        "battery": ["level": battery.level, "state": battery.state],
                        "audio": ["muted": true, "volume": 0, "playing": false]],
             "health": ["source": "live", "ready": onAir.track != nil, "output": Device.output, "paused": pausedAt != nil, "jump": jumpMs != 0],
-            "loc": "apple-watch", "locName": Device.model, "machine": Device.machine,
+            "loc": Device.screen, "locName": Device.model, "machine": Device.machine,
         ]
-        var request = URLRequest(url: PlayerClient.base.appendingPathComponent("api/apple-watch-state"))
+        var request = URLRequest(url: PlayerClient.stateURL)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)

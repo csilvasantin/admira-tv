@@ -1,4 +1,5 @@
-// Esfera del Apple Watch Ultra: 410 × 502 con esquinas redondeadas, pieza en contain y rótulos discretos.
+// Esfera del Apple Watch Ultra (410 × 502) o pantalla del iPhone Pro Max (440 × 956, con Dynamic Island): esquinas
+// redondeadas, pieza en contain y rótulos discretos.
 import { containFrame } from './galleon-layout.mjs';
 import { WATCH_SCREEN } from './apple-watch-sync.mjs';
 
@@ -18,8 +19,8 @@ function roundedPath(context, width, height, radius) {
 }
 
 /** Pinta la esfera: fondo negro, la pieza centrada sin deformar y, si procede, el contador y el símbolo de pausa. */
-export function paintWatch(canvas, source, { paused = false, counter = '', clock = '' } = {}) {
-  const { width, height, radius } = WATCH_SCREEN;
+export function paintWatch(canvas, source, { paused = false, counter = '', clock = '', screen = WATCH_SCREEN } = {}) {
+  const { width, height, radius, island = false } = screen;
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   const context = canvas.getContext('2d');
@@ -35,6 +36,13 @@ export function paintWatch(canvas, source, { paused = false, counter = '', clock
   if (source && sourceWidth && sourceHeight) {
     const frame = containFrame(sourceWidth, sourceHeight, width, height);
     context.drawImage(source, frame.x, frame.y, frame.width, frame.height);
+  }
+  if (island) {
+    // Dynamic Island: la píldora negra del iPhone, en su sitio, por encima de la pieza.
+    context.fillStyle = '#000';
+    context.beginPath();
+    context.roundRect(width / 2 - 63, 11, 126, 37, 18.5);
+    context.fill();
   }
   if (clock) {
     context.font = '600 30px system-ui, -apple-system, sans-serif';

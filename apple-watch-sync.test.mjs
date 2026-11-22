@@ -1,7 +1,7 @@
 // Apple Watch Ultra · lógica pura del cruce reloj físico ↔ gemelo (DeepAgent Neo, 22-nov-2026).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { controlPhase, mirrorDecision, physicalOnline, physicalSummary, pickTrack, telemetryOf, validCommand, WATCH_SCREEN } from './assets/apple-watch-sync.mjs';
+import { DEVICES, controlPhase, deviceScreen, mirrorDecision, physicalOnline, physicalSummary, pickTrack, telemetryOf, validCommand, WATCH_SCREEN } from './assets/apple-watch-sync.mjs';
 
 const now = 1_800_000_000_000;
 
@@ -54,4 +54,15 @@ test('sólo toggle, next y prev son órdenes; la telemetría exige pantalla, rol
   assert.deepEqual(state, { received: now, at: now - 500, id: '1795', title: 'Pieza', index: 2, total: 7, paused: true, ack: 'n1', battery: 0.55, version: '0.1.0' });
   assert.equal(telemetryOf({ ...beat, role: 'galleon' }, now), null);
   assert.equal(telemetryOf({ ...beat, item: { ...beat.item, playback: { paused: true, at: now - 120000 } } }, now), null);
+});
+
+test('el iPhone Pro Max es otro aparato del catálogo: 440 × 956 con Dynamic Island, rol iphone y ficha propia', () => {
+  assert.deepEqual(deviceScreen('iphone-pro-max'), { width: 440, height: 956, radius: 110, island: true });
+  assert.deepEqual(deviceScreen('lo-que-sea'), { width: 410, height: 502, radius: 92, island: false });
+  assert.equal(DEVICES['iphone-pro-max'].role, 'iphone');
+  const beat = { screen: 'iphone-pro-max', role: 'iphone', item: { id: '1', title: 'Pieza', playback: { paused: true, at: now }, playlist: { index: 2, total: 2 } } };
+  assert.equal(telemetryOf(beat, now, 'iphone-pro-max').index, 1);
+  assert.equal(telemetryOf(beat, now), null, 'un latido del iPhone no vale como reloj');
+  assert.equal(telemetryOf({ ...beat, role: 'apple-watch' }, now, 'iphone-pro-max'), null, 'ni al revés');
+  assert.match(physicalSummary({ received: now - 1000, paused: true, battery: 0.8 }, now, 'iPhone físico'), /^iPhone físico: en pausa · batería 80 %/);
 });
