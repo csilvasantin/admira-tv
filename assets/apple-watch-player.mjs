@@ -106,7 +106,8 @@ function program() {
   setTrack(piece);
   syncTrack(at.offsetMs);
   learnDuration(at.slot, at);
-  onAir = { source: 'playlist', id: String(piece?.id || ''), title: at.slot.title, index: at.index, total: at.total, paired: at.slot.paired };
+  // El rótulo es el de la pieza que va en la esfera (la vertical si la hay), no el del turno (que toma la horizontal).
+  onAir = { source: 'playlist', id: String(piece?.id || ''), title: piece?.title || at.slot.title, index: at.index, total: at.total, paired: at.slot.paired };
 }
 
 async function refreshPlayout() {
