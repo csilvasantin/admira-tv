@@ -2,3 +2,4 @@
 ADMIRA_WATCH_BUNDLE_ID = com.admira.tv.watchplayer
 ADMIRA_TEAM_ID =
 #include? "Secrets.xcconfig"
+ADMIRA_PHONE_BUNDLE_ID = com.admira.tv.phoneplayer

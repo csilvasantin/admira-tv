@@ -32,9 +32,21 @@ del iPhone emparejado (cable al Mac o misma red), no por el USB-C del reloj.
 3. Destino = el Apple Watch → ⌘R. App **solo de reloj** (`WKWatchOnly`), sin app de iPhone. Firma de desarrollo: caduca a los 7 días
    (cuenta personal) o a la del perfil del equipo.
 4. Para que la esfera se quede: Ajustes del reloj → General → Despertar pantalla → «Volver al reloj» tras 1 hora.
+5. Desde el Mac sin Xcode abierto (reloj con Modo desarrollador y en la misma Wi-Fi): `xcodebuild -scheme AdmiraWatchPlayer
+   -destination 'generic/platform=watchOS' -allowProvisioningUpdates -allowProvisioningDeviceRegistration DEVELOPMENT_TEAM=… build`,
+   luego `xcrun devicectl device install app --device <UDID> …/AdmiraWatchPlayer.app` y `xcrun devicectl device process launch
+   --device <UDID> com.admira.tv.watchplayer`. El túnel con el reloj sólo vive mientras tiene la pantalla encendida.
+
+## El mismo player en el iPhone (target **AdmiraPhonePlayer**, iOS 17+)
+Mismo código (`AdmiraWatchPlayer/`), bundle `com.admira.tv.phoneplayer`: para ver la playlist del reloj en el iPhone conectado
+por USB-C antes de ir al reloj (Carlos, 22-nov-2026). Navega deslizando (arriba/izquierda siguiente, abajo/derecha anterior) y
+pausa con un toque. **No late ni obedece al gemelo** (sólo el reloj es la pantalla `apple-watch-ultra` de la flota). Lo que es
+de WatchKit vive tras `#if os(watchOS)` (Device.swift, Navigation en ContentView). La primera vez, en el iPhone: Ajustes →
+General → VPN y gestión de dispositivos → el perfil de desarrollador → **Confiar**.
 
 ## Límites conocidos
-- Vídeo: una app SwiftUI de watchOS sólo puede reproducir vídeo con el reproductor del sistema (`presentMediaPlayerController`),
-  que va delante a pantalla completa con sus controles; en pausa se retira y queda el póster del Stock. Las imágenes van nativas.
+- Vídeo: en el reloj va en un `VideoPlayer` de AVKit dentro de la esfera (sin controles del sistema; el toque es la pausa), y en el
+  iPhone en un `AVPlayerLayer`. Si el aparato no decodifica el vídeo, la esfera enseña el error sobre el póster del Stock. Las
+  imágenes van nativas.
 - Sin secretos: el reloj no lleva clave. Quien tenga el reloj desbloqueado puede mover su playlist (igual que la rueda del Corsair).
 - Un gesto en el reloj tarda hasta un ciclo de sondeo del player (2,5 s) en verse en el gemelo; una orden del gemelo, hasta 2 s en el reloj.

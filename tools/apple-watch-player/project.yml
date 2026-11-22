@@ -1,28 +1,48 @@
 # XcodeGen: `xcodegen generate` crea AdmiraWatchPlayer.xcodeproj (no versionado). Ver README.md.
+# Dos targets con el MISMO código (AdmiraWatchPlayer/): el reloj (watchOS) y el iPhone (iOS, para probar el player
+# en el teléfono conectado por USB-C antes de ir al reloj; Carlos, 22-nov-2026). Lo que es de WatchKit va tras #if os(watchOS).
 name: AdmiraWatchPlayer
 options:
   bundleIdPrefix: com.admira
   deploymentTarget:
     watchOS: "10.0"
+    iOS: "17.0"
   createIntermediateGroups: true
 configFiles:
   Debug: Config/App.xcconfig
   Release: Config/App.xcconfig
+settingGroups:
+  admira:
+    DEVELOPMENT_TEAM: $(ADMIRA_TEAM_ID)
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: NO
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 targets:
   AdmiraWatchPlayer:
     type: application
     platform: watchOS
     sources:
-      - AdmiraWatchPlayer
+      - path: AdmiraWatchPlayer
+        excludes: ["Info-iOS.plist"]
     settings:
+      groups: [admira]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(ADMIRA_WATCH_BUNDLE_ID)
-        DEVELOPMENT_TEAM: $(ADMIRA_TEAM_ID)
-        CODE_SIGN_STYLE: Automatic
         INFOPLIST_FILE: AdmiraWatchPlayer/Info.plist
-        GENERATE_INFOPLIST_FILE: NO
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
-        SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "4"
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  AdmiraPhonePlayer:
+    type: application
+    platform: iOS
+    sources:
+      - path: AdmiraWatchPlayer
+        excludes: ["Info.plist"]
+    settings:
+      groups: [admira]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(ADMIRA_PHONE_BUNDLE_ID)
+        INFOPLIST_FILE: AdmiraWatchPlayer/Info-iOS.plist
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
