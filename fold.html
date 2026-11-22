@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/fold.webmanifest">
+  <title>Samsung Galaxy Fold · Admira TV</title>
+  <style>
+    html, body { margin: 0; background: #000; height: 100%; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+    main { display: grid; place-items: center; min-height: 100vh; }
+    #watch-face { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <main aria-label="Pantalla del Samsung Galaxy Fold">
+    <canvas id="watch-face" data-screen="samsung-fold" width="1080" height="960" aria-label="Pantalla del Samsung Galaxy Fold"></canvas>
+  </main>
+  <script type="module" src="/assets/apple-watch-player.mjs"></script>
+</body>
+</html>

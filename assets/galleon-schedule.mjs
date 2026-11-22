@@ -134,6 +134,7 @@ export const SCREEN_ALIASES = Object.freeze({
   'corsair-galleon-100': Object.freeze(['corsair', 'galleon']),
   'apple-watch-ultra': Object.freeze(['applewatch', 'apple-watch', 'watch', 'reloj']),
   'iphone-pro-max': Object.freeze(['iphone', 'iphonepromax', 'iphone-pro-max', 'maxpro18', 'promax18']),
+  'samsung-fold': Object.freeze(['fold', 'samsung', 'samsungfold', 'galaxyfold', 'fold8', 'android']),
 });
 /** Claves de etiqueta que dirigen una pieza a la pantalla: su nombre y sus alias. */
 export function screenTagKeys(screen) {

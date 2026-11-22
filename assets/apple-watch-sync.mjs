@@ -8,6 +8,8 @@ export const WATCH_ACTIONS = Object.freeze(['toggle', 'next', 'prev']);
 export const DEVICES = Object.freeze({
   'apple-watch-ultra': Object.freeze({ role: 'apple-watch', label: 'Reloj físico', width: 410, height: 502, radius: 92, island: false, producer: 'apple-watch-native' }),
   'iphone-pro-max': Object.freeze({ role: 'iphone', label: 'iPhone físico', width: 440, height: 956, radius: 110, island: true, producer: 'iphone-native' }),
+  // Samsung Galaxy Fold abierto (pantalla interior casi cuadrada): la web app instalada en el teléfono (fold.html?device=1).
+  'samsung-fold': Object.freeze({ role: 'android', label: 'Fold físico', width: 1080, height: 960, radius: 40, island: false, producer: 'fold-pwa' }),
 });
 export const DEVICE_IDS = Object.freeze(Object.keys(DEVICES));
 /** La pantalla (anchura, altura, radio de esquina) de un aparato del catálogo; el reloj si no se dice. */

@@ -36,7 +36,7 @@ test('el gemelo puede volver a la señal real y el adaptador USB lee los fotogra
 
 test('/players y el mando dan de alta el Galleon aunque el adaptador USB no esté emitiendo', () => {
   assert.match(players, /'corsair-galleon-100':'Corsair Galleon 100 SD'/);
-  assert.match(players, /const DECLARED=\[\{screen:'corsair-galleon-100',name:'Corsair Galleon 100 SD'\},\{screen:'hotel-creel',name:'Hotel Creel · LED \(PortAventura\)'\},\{screen:'apple-watch-ultra',name:'Apple Watch Ultra'\},\{screen:'iphone-pro-max',name:'iPhone Pro Max'\}\]/);
+  assert.match(players, /const DECLARED=\[\{screen:'corsair-galleon-100',name:'Corsair Galleon 100 SD'\},\{screen:'hotel-creel',name:'Hotel Creel · LED \(PortAventura\)'\},\{screen:'apple-watch-ultra',name:'Apple Watch Ultra'\},\{screen:'iphone-pro-max',name:'iPhone Pro Max'\},\{screen:'samsung-fold',name:'Samsung Galaxy Fold'\}\]/);
   assert.match(players, /for\(const d of DECLARED\)/);
   assert.match(players, /<section id="galleon" class="panel"><div class="ph"><h2>Corsair Galleon 100 SD<\/h2>/);
   assert.match(players, /data-galleon="\/mando\.html\?screen=corsair-galleon-100"/);
