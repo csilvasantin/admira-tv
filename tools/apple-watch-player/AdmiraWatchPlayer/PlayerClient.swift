@@ -149,6 +149,7 @@ final class PlayerClient: ObservableObject {
         let before = effectiveScreen
         wallMode = mode
         NSLog("[AdmiraWatch] pared: modo %@", mode)
+        program() // misma playlist, otra rendición (vertical ↔ horizontal) al instante
         if effectiveScreen != before {
             // Otra playlist: se vacía lo compuesto y se recarga al instante.
             draft = nil; auto = []; tagged = []; slots = []; rev = ""; jumpMs = 0; jumpRev = ""
@@ -217,7 +218,8 @@ final class PlayerClient: ObservableObject {
         program()
         persist()
         // Pseudostreaming: toda la playlist al disco, empezando por lo que está en antena.
-        let faces = next.compactMap(\.face)
+        // En una pared se bajan las dos rendiciones (vertical para la esfera, horizontal para la pared extendida).
+        let faces = Wall.isMember(PlayerClient.screen) ? next.flatMap { [$0.face, $0.wide].compactMap { $0 } } : next.compactMap(\.face)
         let first = onAir.track.map { [$0] } ?? []
         cache.want(first + faces)
     }
@@ -234,7 +236,7 @@ final class PlayerClient: ObservableObject {
         }
         if jumpRev != rev { jumpMs = 0; jumpRev = rev }
         guard let at = slotAt(slots, nowMs: serverNowMs + jumpMs) else { onAir = OnAir(source: "playlist"); return }
-        onAir = OnAir(source: "playlist", track: at.slot.face, index: at.index, total: at.total, positionMs: at.offsetMs)
+        onAir = OnAir(source: "playlist", track: wallMode == "extended" ? at.slot.wide : at.slot.face, index: at.index, total: at.total, positionMs: at.offsetMs)
     }
 
     /// El vídeo ha contado su duración real: el turno dirigido por etiqueta la aprende (learnDuration).

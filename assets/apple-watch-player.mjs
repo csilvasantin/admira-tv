@@ -36,6 +36,8 @@ const sound = { on: DEVICE_MODE };
 const WALL_MS = 5000;
 const wall = { group: wallOf(SCREEN), mode: 'own' };
 const effectiveScreen = () => wall.group && wall.mode !== 'own' ? WALLS[wall.group].screen : SCREEN;
+// Rendición del turno: la vertical en la esfera; en pared extendida la horizontal, que es la que cubre la pared (288 × 152 mm).
+const pickFor = slot => (wall.mode === 'extended' && slot ? slot.landscape || slot.portrait || null : pickTrack(slot));
 // En modo aparato el lienzo es la pantalla real del teléfono (sin bandas ni rótulos: pantalla completa y limpia como en el
 // iPhone y el reloj; Carlos, 22-nov-2026) y se reajusta al plegar, desplegar o girar.
 function fitViewport() {
@@ -162,7 +164,7 @@ function program() {
   if (jump.rev !== playlist.rev) jump = { ms: 0, rev: playlist.rev };
   const at = slotAt(playlist.slots, serverNow() + jump.ms);
   if (!at) return clear('playlist');
-  const piece = trackOf(pickTrack(at.slot));
+  const piece = trackOf(pickFor(at.slot));
   setTrack(piece);
   syncTrack(at.offsetMs);
   learnDuration(at.slot, at);
@@ -233,12 +235,13 @@ function composePlaylist() {
   const items = [...draft.items, ...extra];
   const before = onAir.source === 'playlist' && pausedAt === null ? slotAt(playlist.slots, serverNow() + jump.ms) : null;
   const slots = pairPlaylist(items);
-  playlist = { rev, name: String(draft.name || ''), slots, ids: slots.map(slot => String(trackOf(pickTrack(slot))?.id || '')) };
-  const keep = before && onAir.id ? slots.findIndex(slot => String(trackOf(pickTrack(slot))?.id || '') === onAir.id) : -1;
+  playlist = { rev, name: String(draft.name || ''), slots, ids: slots.map(slot => String(trackOf(pickFor(slot))?.id || '')) };
+  const keep = before && onAir.id ? slots.findIndex(slot => String(trackOf(pickFor(slot))?.id || '') === onAir.id) : -1;
   jump = { ms: keep >= 0 ? rebaseMs(slots, keep, before.offsetMs, serverNow()) : 0, rev };
   program();
   persist();
-  device?.playlistChanged(slots.map(slot => trackOf(pickTrack(slot))).filter(Boolean));
+  // Pseudostreaming: en una pared se bajan las dos rendiciones (la vertical de la esfera y la horizontal de la pared).
+  device?.playlistChanged(slots.flatMap(slot => wall.group ? [trackOf(slot.portrait), trackOf(slot.landscape)] : [trackOf(pickFor(slot))]).filter(Boolean));
 }
 
 /** Modo aparato: enciende o apaga el sonido de la pieza en antena y de las siguientes. */
@@ -292,6 +295,7 @@ async function pollWall() {
         if (onAir.source === 'playlist') clear('playlist');
         void fetchPlaylist();
       }
+      else { playlist = { ...playlist, rev: null }; composePlaylist(); } // misma playlist, otra rendición (vertical ↔ horizontal)
       controlNotice(wall.mode === 'own' ? 'Cada aparato con su playlist' : wall.mode === 'sync' ? 'Pared sincronizada: los tres emiten lo mismo' : 'Pared extendida: una composición en las tres pantallas');
     }
   } catch { /* sin red: el modo que había */ } finally { setTimeout(pollWall, WALL_MS); }
