@@ -1,4 +1,7 @@
 import SwiftUI
+#if !os(watchOS)
+import UIKit
+#endif
 
 /// Player de Admira TV para el Apple Watch Ultra (misión «Apple Watch Ultra Digital Twin», DeepAgent Neo, 22-nov-2026).
 /// El reloj es la pantalla `apple-watch-ultra` de la flota: emite su playlist anclada al reloj del servidor (la misma
@@ -12,7 +15,12 @@ struct AdmiraWatchPlayerApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(player)
-                .onAppear { player.start() }
+                .onAppear {
+                    player.start()
+                    #if !os(watchOS)
+                    UIApplication.shared.isIdleTimerDisabled = true // cartelería: la pantalla no se apaga sola (Carlos, 22-nov-2026)
+                    #endif
+                }
                 .onChange(of: phase) { p in if p == .active { player.start() } else if p == .background { player.stop() } }
         }
     }
