@@ -26,6 +26,10 @@ const STATE_API = '/api/device-state?screen=' + SCREEN;
 // señal del gemelo (iframe en ainimation.studio) y sigue al aparato físico por su telemetría.
 const DEVICE_MODE = params.get('device') === '1';
 const STORE_KEY = 'admira-device:' + SCREEN;
+// Sonido: la señal del gemelo (iframe) va muda; el aparato físico suena como el iPhone y el reloj (Carlos, 22-nov-2026:
+// «el botón del volumen no está sonando»). Si el navegador no deja arrancar con sonido sin gesto, se arranca mudo y el
+// primer toque lo enciende (device-mode.mjs → setSound).
+const sound = { on: DEVICE_MODE };
 // En modo aparato el lienzo es la pantalla real del teléfono (sin bandas ni rótulos: pantalla completa y limpia como en el
 // iPhone y el reloj; Carlos, 22-nov-2026) y se reajusta al plegar, desplegar o girar.
 function fitViewport() {
@@ -92,7 +96,7 @@ function makeTrack(item) {
   if (url.protocol !== 'https:') return null;
   const video = item.type === 'video' || item.type === 'animation';
   const media = document.createElement(video ? 'video' : 'img');
-  if (video) { media.muted = true; media.playsInline = true; media.loop = true; media.preload = 'auto'; }
+  if (video) { media.muted = !sound.on; media.playsInline = true; media.loop = true; media.preload = 'auto'; }
   media.crossOrigin = 'anonymous';
   media.src = url.href;
   return { media, url: url.href, video };
@@ -108,7 +112,10 @@ let lastSeekAt = 0;
 function syncTrack(positionMs) {
   if (!track?.video) return;
   const media = track.media;
-  if (media.paused && pausedAt === null) void media.play().catch(() => {});
+  if (media.paused && pausedAt === null) void media.play().catch(error => {
+    // Sin gesto previo el navegador no deja sonido: mudo hasta el primer toque, pero nunca en negro.
+    if (sound.on && /NotAllowed/i.test(error?.name || '')) { sound.on = false; media.muted = true; void media.play().catch(() => {}); }
+  });
   // Resincronizar sólo con el vídeo en marcha (ni cargando ni buscando), con 1 s de margen y un salto cada 4 s como
   // mucho: cada medio segundo desde el arranque hacía que la pieza pareciera arrancar varias veces (Carlos, 22-nov-2026).
   if (!(Number.isFinite(media.duration) && media.duration > 0) || media.readyState < 3 || media.seeking || media.paused || Date.now() - lastSeekAt < 4000) return;
@@ -225,6 +232,12 @@ function composePlaylist() {
   device?.playlistChanged(slots.map(slot => trackOf(pickTrack(slot))).filter(Boolean));
 }
 
+/** Modo aparato: enciende o apaga el sonido de la pieza en antena y de las siguientes. */
+function setSound(on) {
+  sound.on = Boolean(on);
+  if (track?.video) { track.media.muted = !sound.on; if (sound.on && track.media.paused && pausedAt === null) void track.media.play().catch(() => {}); }
+}
+
 // ── Transporte: pausa/reanuda, siguiente, anterior (gemelo, reloj físico) ──
 function jumpToSlot(index) {
   if (onAir.source !== 'playlist' || !Number.isInteger(index) || index < 0 || index >= playlist.slots.length) return false;
@@ -331,8 +344,8 @@ let device = null;
 restore();
 if (DEVICE_MODE) {
   import('./device-mode.mjs').then(module => {
-    device = module.start({ screen: SCREEN, size: SIZE, face, transport,
-      snapshot: () => ({ onAir, paused: pausedAt !== null, playlistName: playlist.name, positionMs: track?.video ? Math.round(track.media.currentTime * 1000) : 0, playing }),
+    device = module.start({ screen: SCREEN, size: SIZE, face, transport, setSound,
+      snapshot: () => ({ onAir, paused: pausedAt !== null, playlistName: playlist.name, positionMs: track?.video ? Math.round(track.media.currentTime * 1000) : 0, playing, sound: sound.on && !(track?.video && track.media.muted) }),
       tracks: () => playlist.slots.map(slot => trackOf(pickTrack(slot))).filter(Boolean) });
   }).catch(() => controlNotice('No se pudo arrancar el modo aparato'));
 }
