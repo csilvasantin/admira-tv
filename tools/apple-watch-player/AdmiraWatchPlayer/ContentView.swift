@@ -91,8 +91,8 @@ struct ContentView: View {
     }
 }
 
-/// Cómo se navega la playlist: en el reloj con la Digital Crown; en el iPhone deslizando (arriba/izquierda siguiente,
-/// abajo/derecha anterior). El toque (pausa/reanuda) es común.
+/// Cómo se navega la playlist: deslizar a la derecha = siguiente, a la izquierda = anterior (Carlos, 22-nov-2026), en el
+/// reloj y en el iPhone; en el reloj también con la Digital Crown. El toque (pausa/reanuda) es común.
 private struct Navigation: ViewModifier {
     let player: PlayerClient
     @Binding var crown: Double
@@ -101,6 +101,7 @@ private struct Navigation: ViewModifier {
     func body(content: Content) -> some View {
         #if os(watchOS)
         content
+            .gesture(swipe)
             .focusable(true)
             .digitalCrownRotation($crown, from: -1000, through: 1000, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
             .onChange(of: crown) { value in
@@ -113,11 +114,17 @@ private struct Navigation: ViewModifier {
         content
             .statusBarHidden(true)
             .persistentSystemOverlays(.hidden)
-            .gesture(DragGesture(minimumDistance: 40).onEnded { drag in
-                let forward = abs(drag.translation.width) > abs(drag.translation.height) ? drag.translation.width < 0 : drag.translation.height < 0
-                player.transport(forward ? "next" : "prev")
-            })
+            .gesture(swipe)
         #endif
+    }
+
+    /// Derecha = siguiente, izquierda = anterior; en vertical, arriba = siguiente, abajo = anterior.
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 30).onEnded { drag in
+            let horizontal = abs(drag.translation.width) > abs(drag.translation.height)
+            let forward = horizontal ? drag.translation.width > 0 : drag.translation.height < 0
+            player.transport(forward ? "next" : "prev")
+        }
     }
 }
 
