@@ -45,7 +45,8 @@ test('fold.html es el mismo player con la pantalla del Fold; con ?device=1 late,
   assert.match(page, /<canvas id="watch-face" data-screen="samsung-fold" width="1080" height="960"/);
   assert.match(page, /rel="manifest" href="\/fold\.webmanifest"/);
   const manifest = JSON.parse(read('./fold.webmanifest'));
-  assert.equal(manifest.start_url, '/fold.html?device=1');
+  assert.equal(manifest.start_url, '/fold?device=1', 'sin redirección 308 por medio: Chrome lo exige para ofrecer Instalar');
+  assert.equal(manifest.id, '/fold?device=1');
   assert.equal(manifest.display, 'fullscreen');
   const player = read('./assets/apple-watch-player.mjs');
   assert.match(player, /const DEVICE_MODE = params\.get\('device'\) === '1'/);
