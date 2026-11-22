@@ -182,6 +182,7 @@ final class VideoEngine: ObservableObject {
     private var current: Track? = nil
     private var status: NSKeyValueObservation? = nil
     private var lastSeekAt = Date.distantPast
+    private var ended: NSObjectProtocol? = nil   // fin de la pieza: vuelve a la posición que toque y sigue (playlist que se repite)
     private var wantedPosition = 0.0   // última posición del programa: a ella se salta cuando el vídeo queda listo
     private var wantedPaused = false
     private static let seekTolerance = CMTime(seconds: 0.3, preferredTimescale: 600)
@@ -225,6 +226,17 @@ final class VideoEngine: ObservableObject {
                         }
                     default: break
                     }
+                }
+            }
+            if let ended { NotificationCenter.default.removeObserver(ended) }
+            ended = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+                // La pieza acabó antes que su turno (o la playlist es ella sola y se repite): el programa dice dónde toca
+                // seguir; sin esto el iPhone se quedaba en el último fotograma (Carlos, 22-nov-2026: «se ha quedado parado»).
+                guard let self, self.current == track, !self.wantedPaused else { return }
+                self.lastSeekAt = Date()
+                self.player.seek(to: CMTime(seconds: self.wantedPosition, preferredTimescale: 600), toleranceBefore: Self.seekTolerance, toleranceAfter: Self.seekTolerance) { [weak self] _ in
+                    guard let self, self.current == track, !self.wantedPaused else { return }
+                    self.player.play()
                 }
             }
             player.replaceCurrentItem(with: item) // arranca al quedar listo (readyToPlay), ya en la posición que toque
