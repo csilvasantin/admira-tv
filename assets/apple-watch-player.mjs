@@ -13,6 +13,7 @@ import { containFrame } from './galleon-layout.mjs';
 import { jumpOffsetMs, pairPlaylist, rebaseMs, slotAt, taggedForScreen, trackOf } from './galleon-schedule.mjs';
 import { paintWatch } from './apple-watch-layout.mjs';
 import { COMMAND_TTL_MS, DEVICES, controlPhase, deviceScreen, mirrorDecision, physicalOnline, pickTrack, validCommand } from './apple-watch-sync.mjs';
+import { WALLS, sliceFor, validWallMode, wallOf } from './wall.mjs';
 
 const params = new URLSearchParams(location.search);
 const face = document.querySelector('#watch-face');
@@ -30,6 +31,11 @@ const STORE_KEY = 'admira-device:' + SCREEN;
 // «el botón del volumen no está sonando»). Si el navegador no deja arrancar con sonido sin gesto, se arranca mudo y el
 // primer toque lo enciende (device-mode.mjs → setSound).
 const sound = { on: DEVICE_MODE };
+// Pared (reloj + iPhone + Fold): en «sync» los tres emiten la playlist compartida (anclada al reloj del servidor → al
+// fotograma); en «extended», además, cada uno pinta su trozo de la composición (assets/wall.mjs). /api/wall manda.
+const WALL_MS = 5000;
+const wall = { group: wallOf(SCREEN), mode: 'own' };
+const effectiveScreen = () => wall.group && wall.mode !== 'own' ? WALLS[wall.group].screen : SCREEN;
 // En modo aparato el lienzo es la pantalla real del teléfono (sin bandas ni rótulos: pantalla completa y limpia como en el
 // iPhone y el reloj; Carlos, 22-nov-2026) y se reajusta al plegar, desplegar o girar.
 function fitViewport() {
@@ -181,8 +187,11 @@ async function refreshPlayout() {
 }
 
 async function refreshPlaylist() {
+  try { await fetchPlaylist(); } finally { setTimeout(refreshPlaylist, PLAYLIST_MS); }
+}
+async function fetchPlaylist() {
   try {
-    const response = await fetch(API + '/api/playlist?screen=' + SCREEN, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    const response = await fetch(API + '/api/playlist?screen=' + effectiveScreen(), { cache: 'no-store', signal: AbortSignal.timeout(8000) });
     if (response.ok) {
       const data = await response.json();
       const draft = data?.draft;
@@ -191,7 +200,7 @@ async function refreshPlaylist() {
         composePlaylist();
       }
     }
-  } catch { /* la última playlist buena sigue */ } finally { setTimeout(refreshPlaylist, PLAYLIST_MS); }
+  } catch { /* la última playlist buena sigue */ }
 }
 
 async function refreshStock() {
@@ -199,7 +208,7 @@ async function refreshStock() {
     const response = await fetch(STOCK_INDEX, { cache: 'no-cache', signal: AbortSignal.timeout(20000) });
     if (response.ok) {
       const data = await response.json();
-      const tagged = taggedForScreen(Array.isArray(data) ? data : data?.items || data?.assets || [], SCREEN);
+      const tagged = taggedForScreen(Array.isArray(data) ? data : data?.items || data?.assets || [], effectiveScreen());
       if (tagged.map(item => item.stockId).join(',') !== sources.tagged.map(item => item.stockId).join(',')) {
         sources = { ...sources, tagged };
         composePlaylist();
@@ -267,6 +276,34 @@ function transport(action) {
   return false;
 }
 
+// ── Pared: modo compartido (own | sync | extended) ──
+async function pollWall() {
+  if (!wall.group) return;
+  try {
+    const next = await fetch(API + '/api/wall?group=' + wall.group, { cache: 'no-store', signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.json() : null);
+    if (next && validWallMode(next.mode) && next.mode !== wall.mode) {
+      const before = effectiveScreen();
+      wall.mode = next.mode;
+      if (effectiveScreen() !== before) {
+        // Otra playlist: se vacía lo compuesto y se recarga al instante (la etiquetada del Stock entra en su ciclo).
+        sources = { draft: null, auto: [], tagged: [] };
+        playlist = { rev: null, name: '', slots: [], ids: [] };
+        jump = { ms: 0, rev: null };
+        if (onAir.source === 'playlist') clear('playlist');
+        void fetchPlaylist();
+      }
+      controlNotice(wall.mode === 'own' ? 'Cada aparato con su playlist' : wall.mode === 'sync' ? 'Pared sincronizada: los tres emiten lo mismo' : 'Pared extendida: una composición en las tres pantallas');
+    }
+  } catch { /* sin red: el modo que había */ } finally { setTimeout(pollWall, WALL_MS); }
+}
+async function setWallMode(mode) {
+  if (!wall.group || !validWallMode(mode)) return;
+  try {
+    const response = await fetch(API + '/api/wall', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ group: wall.group, mode }), signal: AbortSignal.timeout(6000) });
+    if (!response.ok) controlNotice([401, 403].includes(response.status) ? 'Inicia sesión en Admira TV con permiso de reproductor para cambiar la pared' : 'El mando rechazó el modo de pared');
+  } catch { controlNotice('Sin respuesta del mando'); }
+}
+
 // ── Reloj físico: telemetría (real → virtual) y órdenes (virtual → real) por /api/apple-watch-state ──
 async function pollPhysical() {
   if (DEVICE_MODE) return; // el aparato no se sigue a sí mismo: late y obedece (device-mode.mjs)
@@ -307,6 +344,7 @@ window.addEventListener('message', event => {
   if (event.source !== window.parent || !twinOrigins.has(event.origin)) return;
   if (event.data?.type === 'admira:watch:subscribe') twinOrigin = event.origin;
   if (event.origin !== twinOrigin) return;
+  if (event.data?.type === 'admira:watch:wall') { void setWallMode(event.data.mode); return; }
   if (event.data?.type !== 'admira:watch:control' || !validCommand(event.data)) return;
   if (transport(event.data.action)) void sendCommand(event.data.action);
 });
@@ -319,7 +357,7 @@ async function publishFrame() {
     frame = await createImageBitmap(face);
     const phase = controlPhase(pending, physical);
     window.parent.postMessage({ type: 'admira:watch:frame', frame, playing, paused: pausedAt !== null, onAir,
-      screen: SCREEN, width: SIZE.width, height: SIZE.height,
+      screen: SCREEN, width: SIZE.width, height: SIZE.height, wall: wall.group ? { group: wall.group, mode: wall.mode, screen: effectiveScreen() } : null,
       physical: physical ? { ...physical, online: physicalOnline(physical) } : null,
       pending: pending ? { action: pending.action, phase } : null,
       notice: Date.now() < noticeUntil ? notice : null }, twinOrigin, [frame]);
@@ -334,7 +372,9 @@ function clockText() {
 setInterval(() => {
   const source = paintable();
   const counter = onAir.source === 'playlist' && onAir.total > 1 ? (onAir.index + 1) + '/' + onAir.total : '';
-  paintWatch(face, source, { paused: pausedAt !== null, counter: DEVICE_MODE ? '' : counter, clock: DEVICE_MODE ? '' : clockText(), screen: SIZE });
+  const sourceW = source?.videoWidth || source?.naturalWidth || 0, sourceH = source?.videoHeight || source?.naturalHeight || 0;
+  const slice = wall.group && wall.mode === 'extended' && source ? sliceFor(WALLS[wall.group], SCREEN, sourceW, sourceH) : null;
+  paintWatch(face, source, { paused: pausedAt !== null, counter: DEVICE_MODE ? '' : counter, clock: DEVICE_MODE ? '' : clockText(), screen: SIZE, slice });
   playing = Boolean(source);
   frameCount++;
 }, 100);
@@ -351,6 +391,7 @@ if (DEVICE_MODE) {
 }
 void refreshPlayout();
 void refreshPlaylist();
+void pollWall();
 void refreshStock();
 void pollPhysical();
 export { containFrame };
