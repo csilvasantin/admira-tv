@@ -58,6 +58,7 @@ final class PlayerClient: ObservableObject {
     @Published private(set) var conn: Conn = .loading
     @Published private(set) var playlistName = ""
     @Published var flash = ""
+    @Published private(set) var wallMode = "own"   // own | sync | extended (/api/wall); la pantalla efectiva cambia en sync/extended
 
     private var tasks: [Task<Void, Never>] = []
     private var clockOffset = 0.0
@@ -99,6 +100,7 @@ final class PlayerClient: ObservableObject {
             loop(seconds: 0.5) { self.program() },
             loop(seconds: 10) { await self.beat() },
             loop(seconds: 2) { await self.receiveCommand() },
+            loop(seconds: 5) { await self.refreshWall() },
         ]
     }
     func stop() { tasks.forEach { $0.cancel() }; tasks = [] }
@@ -132,6 +134,30 @@ final class PlayerClient: ObservableObject {
         return try? JSONDecoder().decode(type, from: data)
     }
 
+    /// Pantalla cuya playlist se emite: la propia, o la compartida de la pared en sync/extended.
+    var effectiveScreen: String { Wall.isMember(PlayerClient.screen) && wallMode != "own" ? Wall.screen : PlayerClient.screen }
+    /// Trozo de la composición que pinta este aparato (sólo en extendido).
+    func wallSlice(sourceW: Double, sourceH: Double) -> WallRect? {
+        wallMode == "extended" ? Wall.slice(for: PlayerClient.screen, sourceW: sourceW, sourceH: sourceH) : nil
+    }
+
+    // ── Pared: modo compartido ──
+    private func refreshWall() async {
+        guard Wall.isMember(PlayerClient.screen) else { return }
+        guard let state = await get(PlayerClient.base.appendingPathComponent("api/wall").appending(queryItems: [.init(name: "group", value: Wall.group)]), WallState.self),
+              let mode = state.mode, ["own", "sync", "extended"].contains(mode), mode != wallMode else { return }
+        let before = effectiveScreen
+        wallMode = mode
+        NSLog("[AdmiraWatch] pared: modo %@", mode)
+        if effectiveScreen != before {
+            // Otra playlist: se vacía lo compuesto y se recarga al instante.
+            draft = nil; auto = []; tagged = []; slots = []; rev = ""; jumpMs = 0; jumpRev = ""
+            if onAir.source == "playlist" { onAir = OnAir(source: "playlist") }
+            await refreshPlaylist()
+            await refreshStock()
+        }
+    }
+
     // ── Señal de la flota ──
     private func refreshPlayout() async {
         let start = Date()
@@ -160,7 +186,7 @@ final class PlayerClient: ObservableObject {
     }
 
     private func refreshPlaylist() async {
-        guard let data = await get(PlayerClient.base.appendingPathComponent("api/playlist").appending(queryItems: [.init(name: "screen", value: PlayerClient.screen)]), PlaylistResponse.self),
+        guard let data = await get(PlayerClient.base.appendingPathComponent("api/playlist").appending(queryItems: [.init(name: "screen", value: effectiveScreen)]), PlaylistResponse.self),
               data.ok == true, let draft = data.draft else { return }
         self.draft = draft
         auto = (data.auto ?? []).map { var item = $0; item.secondsGuessed = true; return item }
@@ -170,8 +196,8 @@ final class PlayerClient: ObservableObject {
     private func refreshStock() async {
         guard let (data, response) = try? await session.data(from: PlayerClient.stockIndex), (response as? HTTPURLResponse)?.statusCode == 200 else { return }
         let pieces = stockPieces(from: data)
-        let next = taggedForScreen(pieces, screen: PlayerClient.screen)
-        NSLog("[AdmiraWatch] Stock: %d piezas, %d dirigidas a %@", pieces.count, next.count, PlayerClient.screen)
+        let next = taggedForScreen(pieces, screen: effectiveScreen)
+        NSLog("[AdmiraWatch] Stock: %d piezas, %d dirigidas a %@", pieces.count, next.count, effectiveScreen)
         if next.map(\.identity) != tagged.map(\.identity) { tagged = next; composePlaylist() }
     }
 
