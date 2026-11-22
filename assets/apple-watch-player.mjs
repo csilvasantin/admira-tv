@@ -31,6 +31,14 @@ let playing = false;
 let track = null;
 let plan = null;
 let clockOffset = 0;
+let clock = { rtt: Infinity, at: 0 }; // la muestra de menor latencia manda (a lo NTP): una respuesta lenta desplazaba el reloj ±2 s
+function adoptClock(serverNow, rtt) {
+  const fresh = Date.now() - clock.at < 600000;
+  if (fresh && rtt > clock.rtt * 1.5) return;
+  const offset = serverNow + rtt / 2 - Date.now();
+  if (!fresh || Math.abs(offset - clockOffset) > 250) clockOffset = offset;
+  clock = { rtt, at: Date.now() };
+}
 let playlist = { rev: null, name: '', slots: [], ids: [] };
 let sources = { draft: null, auto: [], tagged: [] };
 let onAir = { source: 'none', id: '', title: '', index: -1, total: 0, paired: false };
@@ -62,14 +70,16 @@ function setTrack(item) {
   track = makeTrack(item);
 }
 
+let lastSeekAt = 0;
 function syncTrack(positionMs) {
   if (!track?.video) return;
   const media = track.media;
-  if (Number.isFinite(media.duration) && media.duration > 0) {
-    const target = (positionMs / 1000) % media.duration;
-    if (Math.abs(target - media.currentTime) > 0.4) media.currentTime = target;
-  }
   if (media.paused && pausedAt === null) void media.play().catch(() => {});
+  // Resincronizar sólo con el vídeo en marcha (ni cargando ni buscando), con 1 s de margen y un salto cada 4 s como
+  // mucho: cada medio segundo desde el arranque hacía que la pieza pareciera arrancar varias veces (Carlos, 22-nov-2026).
+  if (!(Number.isFinite(media.duration) && media.duration > 0) || media.readyState < 3 || media.seeking || media.paused || Date.now() - lastSeekAt < 4000) return;
+  const target = (positionMs / 1000) % media.duration;
+  if (Math.abs(target - media.currentTime) > 1) { lastSeekAt = Date.now(); media.currentTime = target; }
 }
 
 function learnDuration(slot, at) {
@@ -120,7 +130,7 @@ async function refreshPlayout() {
     if (response.ok) {
       const next = await response.json();
       if (next.ok) {
-        if (Number.isFinite(Number(next.serverNow))) clockOffset = Number(next.serverNow) + (Date.now() - start) / 2 - Date.now();
+        if (Number.isFinite(Number(next.serverNow))) adoptClock(Number(next.serverNow), Date.now() - start);
         plan = next;
         program();
       }

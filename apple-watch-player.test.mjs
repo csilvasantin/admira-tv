@@ -16,7 +16,7 @@ test('el player emite en autónomo desde la playlist del reloj (vertical en la e
   assert.match(player, /plan\.variants\?\.portrait \|\| plan\.variants\?\.landscape \|\| plan\.item/);
   assert.match(player, /trackOf\(pickTrack\(at\.slot\)\)/);
   assert.match(player, /title: piece\?\.title \|\| at\.slot\.title/, 'el rótulo es el de la pieza vertical en antena');
-  assert.match(player, /clockOffset = Number\(next\.serverNow\)/);
+  assert.match(player, /adoptClock\(Number\(next\.serverNow\), Date\.now\(\) - start\)/, 'reloj de servidor a lo NTP: manda la muestra de menor latencia');
   assert.match(page, /<canvas id="watch-face" width="410" height="502"/);
 });
 
