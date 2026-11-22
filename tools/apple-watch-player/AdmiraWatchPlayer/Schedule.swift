@@ -160,6 +160,26 @@ struct StockPiece: Decodable {
     let oculto: Bool?
 }
 
+/// Un elemento que no decodifica se descarta en vez de tumbar la lista entera (una pieza rara no deja sin playlist al reloj).
+struct Lenient<T: Decodable>: Decodable {
+    let value: T?
+    init(from decoder: Decoder) { value = try? T(from: decoder) }
+}
+
+/// stock.admira.store/stock/index.json: {items, total, builtAt} (también vale una lista a secas o {assets}).
+/// 22-nov-2026: se decodificaba como [String: [StockPiece]] y `total`/`builtAt` lo hacían fallar: el reloj nunca veía
+/// las piezas etiquetadas (#applewatch).
+struct StockIndex: Decodable {
+    let items: [Lenient<StockPiece>]?
+    let assets: [Lenient<StockPiece>]?
+}
+func stockPieces(from data: Data) -> [StockPiece] {
+    let decoder = JSONDecoder()
+    if let list = try? decoder.decode([Lenient<StockPiece>].self, from: data) { return list.compactMap(\.value) }
+    if let index = try? decoder.decode(StockIndex.self, from: data) { return (index.items ?? index.assets ?? []).compactMap(\.value) }
+    return []
+}
+
 private func tagKey(_ value: String) -> String {
     var key = value.folding(options: .diacriticInsensitive, locale: nil).lowercased()
     if key.hasPrefix("#") { key.removeFirst() }

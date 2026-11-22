@@ -117,9 +117,9 @@ final class PlayerClient: ObservableObject {
 
     private func refreshStock() async {
         guard let (data, response) = try? await session.data(from: PlayerClient.stockIndex), (response as? HTTPURLResponse)?.statusCode == 200 else { return }
-        let pieces = (try? JSONDecoder().decode([StockPiece].self, from: data))
-            ?? (try? JSONDecoder().decode([String: [StockPiece]].self, from: data)).flatMap { $0["items"] ?? $0["assets"] } ?? []
+        let pieces = stockPieces(from: data)
         let next = taggedForScreen(pieces, screen: PlayerClient.screen)
+        NSLog("[AdmiraWatch] Stock: %d piezas, %d dirigidas a %@", pieces.count, next.count, PlayerClient.screen)
         if next.map(\.identity) != tagged.map(\.identity) { tagged = next; composePlaylist() }
     }
 
