@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { onRequestGet, onRequestPost } from './functions/api/apple-watch-state.js';
+import { onRequestGet as deviceGet, onRequestPost as devicePost } from './functions/api/device-state.js';
 
 function fakeDb() {
   const rows = new Map();
@@ -70,5 +71,27 @@ test('la telemetría del reloj sólo se guarda si la flota acepta el latido, y d
     globalThis.fetch = async () => Response.json({ ok: false, error: 'conflict' }, { status: 409 });
     assert.equal((await onRequestPost({ request: post(beat), env: env(db) })).status, 409);
     assert.equal((await onRequestPost({ request: post({ ...beat, role: 'galleon' }), env: env(db) })).status, 403);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('/api/device-state sirve al iPhone Pro Max con sus propias ranuras y rechaza pantallas desconocidas', async () => {
+  const db = fakeDb();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ ok: true });
+  try {
+    const get = screen => deviceGet({ request: new Request('https://admira.tv/api/device-state?screen=' + screen), env: env(db) });
+    assert.equal((await get('nevera')).status, 404);
+    const headers = { Origin: 'https://admira.tv', Cookie: '__Host-atv_session=abc' };
+    const order = await devicePost({ request: new Request('https://admira.tv/api/device-state', { method: 'POST', headers, body: JSON.stringify({ screen: 'iphone-pro-max', action: 'prev' }) }), env: env(db) });
+    assert.equal(order.status, 202);
+    const { nonce } = await order.json();
+    assert.equal((await (await get('iphone-pro-max')).json()).command.nonce, nonce);
+    assert.equal((await (await get('apple-watch-ultra')).json()).command, null, 'la orden del iPhone no llega al reloj');
+    const beat = { screen: 'iphone-pro-max', producer: 'iphone-native', role: 'iphone', item: { id: '7', title: 'Pieza', playback: { paused: false, at: Date.now() }, playlist: { index: 1, total: 1 } } };
+    const reply = await (await devicePost({ request: new Request('https://admira.tv/api/device-state', { method: 'POST', body: JSON.stringify(beat) }), env: env(db) })).json();
+    assert.equal(reply.command.nonce, nonce);
+    assert.equal((await (await get('iphone-pro-max')).json()).state.id, '7');
+    assert.equal((await (await onRequestGet({ env: env(db) })).json()).state, null, 'el reloj sigue sin latido');
+    assert.equal((await onRequestPost({ request: post(beat), env: env(db) })).status, 403, 'un latido de iPhone en la ruta del reloj no es telemetría ni orden');
   } finally { globalThis.fetch = realFetch; }
 });

@@ -32,7 +32,18 @@ test('el gemelo se suscribe por postMessage, recibe fotogramas 410×502 y manda 
 test('la orden sólo viaja al reloj físico si está en línea, y la telemetría se sigue sin orden pendiente', () => {
   assert.match(player, /if \(!physicalOnline\(physical\)\) return;/);
   assert.match(player, /mirrorDecision\(\{ local: \{ source: onAir\.source, index: onAir\.index, total: onAir\.total, ids: playlist\.ids, paused: pausedAt !== null \}, physical, pending \}\)/);
-  assert.match(player, /const STATE_API = '\/api\/apple-watch-state'/);
+  assert.match(player, /const STATE_API = '\/api\/device-state\?screen=' \+ SCREEN/);
+});
+
+test('el mismo player sirve al iPhone Pro Max: la pantalla la dice el lienzo y el tamaño DEVICES', () => {
+  const iphone = read('./iphone.html');
+  assert.match(iphone, /<canvas id="watch-face" data-screen="iphone-pro-max" width="440" height="956"/);
+  assert.match(iphone, /\/assets\/apple-watch-player\.mjs/);
+  assert.match(player, /const wanted = face\?\.dataset\.screen \|\| params\.get\('screen'\) \|\| ''/);
+  assert.match(player, /const SIZE = deviceScreen\(SCREEN\)/);
+  assert.match(player, /screen: SCREEN, width: SIZE\.width, height: SIZE\.height/, 'el fotograma dice de qué pantalla es');
+  assert.match(player, /JSON\.stringify\(\{ screen: SCREEN, action \}\)/);
+  assert.match(players, /\{screen:'iphone-pro-max',name:'iPhone Pro Max'\}/);
 });
 
 test('/players da de alta el Apple Watch Ultra aunque el reloj no esté emitiendo', () => {

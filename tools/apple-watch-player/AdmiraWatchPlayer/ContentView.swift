@@ -135,7 +135,7 @@ private struct PlayerLayerView: UIViewRepresentable {
 }
 #endif
 
-/// Un AVPlayer que sigue al programa: misma pieza → misma posición (resincroniza si se desvía más de 3 s), pausa y reanuda
+/// Un AVPlayer que sigue al programa: misma pieza → misma posición (resincroniza si se desvía más de 0,5 s), pausa y reanuda
 /// con el transporte, y cuenta la duración real para que el turno la aprenda. Si el reloj no puede decodificar el vídeo,
 /// deja el error a la vista en lugar de una esfera negra (22-nov-2026: «oigo la playlist aunque no la veo»).
 @MainActor
@@ -186,7 +186,7 @@ final class VideoEngine: ObservableObject {
         }
         if player.rate == 0, player.currentItem?.status == .readyToPlay { player.play() }
         let shown = player.currentTime().seconds
-        if shown.isFinite, abs(shown - position) > 3 {
+        if shown.isFinite, abs(shown - position) > 0.5 {
             player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .positiveInfinity)
         }
     }

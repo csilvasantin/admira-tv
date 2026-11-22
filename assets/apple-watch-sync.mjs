@@ -4,6 +4,17 @@
 // y telemetría (reloj → gemelo), nunca fotogramas.
 export const WATCH_SCREEN = Object.freeze({ width: 410, height: 502, radius: 92 });
 export const WATCH_ACTIONS = Object.freeze(['toggle', 'next', 'prev']);
+/** Aparatos con gemelo y app nativa (misma mecánica que el reloj): pantalla del player, rol del latido y nombre de la ficha. */
+export const DEVICES = Object.freeze({
+  'apple-watch-ultra': Object.freeze({ role: 'apple-watch', label: 'Reloj físico', width: 410, height: 502, radius: 92, island: false, producer: 'apple-watch-native' }),
+  'iphone-pro-max': Object.freeze({ role: 'iphone', label: 'iPhone físico', width: 440, height: 956, radius: 110, island: true, producer: 'iphone-native' }),
+});
+export const DEVICE_IDS = Object.freeze(Object.keys(DEVICES));
+/** La pantalla (anchura, altura, radio de esquina) de un aparato del catálogo; el reloj si no se dice. */
+export function deviceScreen(screen = 'apple-watch-ultra') {
+  const device = DEVICES[screen] || DEVICES['apple-watch-ultra'];
+  return { width: device.width, height: device.height, radius: device.radius, island: device.island };
+}
 export const PHYSICAL_TTL_MS = 30000;
 export const COMMAND_TTL_MS = 30000;
 
@@ -44,14 +55,14 @@ export function mirrorDecision({ local, physical, pending, now = Date.now() }) {
   return actions;
 }
 
-/** Texto de la ficha «Reloj físico» del gemelo. */
-export function physicalSummary(state, now = Date.now()) {
-  if (!state || !Number.isFinite(Number(state.received))) return 'Reloj físico: sin latido todavía';
+/** Texto de la ficha «Reloj físico» (o «iPhone físico») del gemelo. */
+export function physicalSummary(state, now = Date.now(), label = 'Reloj físico') {
+  if (!state || !Number.isFinite(Number(state.received))) return label + ': sin latido todavía';
   const age = Math.max(0, Math.round((now - Number(state.received)) / 1000));
-  if (age >= PHYSICAL_TTL_MS / 1000) return 'Reloj físico: sin señal desde hace ' + (age < 3600 ? age + ' s' : Math.round(age / 3600) + ' h');
+  if (age >= PHYSICAL_TTL_MS / 1000) return label + ': sin señal desde hace ' + (age < 3600 ? age + ' s' : Math.round(age / 3600) + ' h');
   const piece = state.title ? ' · ' + String(state.title).slice(0, 60) : '';
   const position = Number.isInteger(state.index) && Number.isInteger(state.total) && state.total > 0 ? ' (' + (state.index + 1) + '/' + state.total + ')' : '';
-  return 'Reloj físico: ' + (state.paused ? 'en pausa' : 'en antena') + (state.battery != null ? ' · batería ' + Math.round(Number(state.battery) * 100) + ' %' : '') + piece + position;
+  return label + ': ' + (state.paused ? 'en pausa' : 'en antena') + (state.battery != null ? ' · batería ' + Math.round(Number(state.battery) * 100) + ' %' : '') + piece + position;
 }
 
 /** Orden válida del gemelo para el reloj: {action} ∈ WATCH_ACTIONS. */
@@ -59,9 +70,9 @@ export function validCommand(body) {
   return Boolean(body && typeof body === 'object' && WATCH_ACTIONS.includes(body.action));
 }
 
-/** Telemetría válida del reloj físico (lo que guarda /api/apple-watch-state y refleja el gemelo). */
-export function telemetryOf(body, received = Date.now()) {
-  if (!body || typeof body !== 'object' || body.screen !== 'apple-watch-ultra' || body.role !== 'apple-watch') return null;
+/** Telemetría válida del aparato físico (lo que guarda /api/device-state y refleja el gemelo): su screen y el rol que le toca. */
+export function telemetryOf(body, received = Date.now(), screen = 'apple-watch-ultra') {
+  if (!body || typeof body !== 'object' || body.screen !== screen || body.role !== DEVICES[screen]?.role) return null;
   const playback = body.item?.playback;
   if (playback && (typeof playback.paused !== 'boolean' || !Number.isSafeInteger(playback.at) || Math.abs(received - playback.at) > 60000)) return null;
   const playlist = body.item?.playlist;

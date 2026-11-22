@@ -10,6 +10,9 @@ import UIKit
 enum Device {
     #if os(watchOS)
     static let isWatch = true
+    static let screen = "apple-watch-ultra"   // pantalla de la flota y ranura de /api/device-state
+    static let role = "apple-watch"
+    static let producer = "apple-watch-native"
     static let os = "watchOS"
     static let model = "Apple Watch Ultra"
     static let machine = "AppleWatch"
@@ -26,8 +29,11 @@ enum Device {
     }
     #else
     static let isWatch = false
+    static let screen = "iphone-pro-max"
+    static let role = "iphone"
+    static let producer = "iphone-native"
     static let os = "iOS"
-    static let model = "iPhone"
+    static let model = "iPhone Pro Max"
     static let machine = "iPhone"
     static let output = "phone"
     @MainActor static var display: (width: Int, height: Int, scale: Int) {

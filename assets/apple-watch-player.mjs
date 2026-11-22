@@ -1,5 +1,6 @@
-// Player del Apple Watch Ultra (misión «Apple Watch Ultra Digital Twin», DeepAgent Neo, 22-nov-2026).
-// Pinta la esfera (410 × 502) con la señal de la flota para la pantalla apple-watch-ultra:
+// Player del Apple Watch Ultra y, con la misma mecánica, del iPhone Pro Max (misión «Apple Watch Ultra Digital Twin»,
+// DeepAgent Neo, 22-nov-2026). La pantalla la dice el lienzo (data-screen) o ?screen=; su tamaño, DEVICES (apple-watch-sync).
+// Pinta la esfera (410 × 502; en el iPhone 440 × 956) con la señal de la flota para esa pantalla:
 //   · playout (/api/playout): Custom · Dual H·V o extendido mandan, como en cualquier pantalla;
 //   · autónomo: la playlist propia del reloj (/api/playlist?screen=…), la de las piezas etiquetadas en el Stock y
 //     las dirigidas por la API, emparejada H·V y anclada al reloj del servidor (assets/galleon-schedule.mjs);
@@ -11,16 +12,18 @@
 import { containFrame } from './galleon-layout.mjs';
 import { jumpOffsetMs, pairPlaylist, rebaseMs, slotAt, taggedForScreen, trackOf } from './galleon-schedule.mjs';
 import { paintWatch } from './apple-watch-layout.mjs';
-import { COMMAND_TTL_MS, controlPhase, mirrorDecision, physicalOnline, pickTrack, validCommand } from './apple-watch-sync.mjs';
+import { COMMAND_TTL_MS, DEVICES, controlPhase, deviceScreen, mirrorDecision, physicalOnline, pickTrack, validCommand } from './apple-watch-sync.mjs';
 
 const params = new URLSearchParams(location.search);
-const SCREEN = /^[a-z0-9][a-z0-9-]{1,79}$/.test(params.get('screen') || '') ? params.get('screen') : 'apple-watch-ultra';
+const face = document.querySelector('#watch-face');
+const wanted = face?.dataset.screen || params.get('screen') || '';
+const SCREEN = Object.hasOwn(DEVICES, wanted) ? wanted : 'apple-watch-ultra';
+const SIZE = deviceScreen(SCREEN);
 const API = /^https:\/\/(www\.)?admira\.tv$/.test(location.origin) ? '' : 'https://admira.tv';
-const STATE_API = '/api/apple-watch-state';
+const STATE_API = '/api/device-state?screen=' + SCREEN;
 const PLAYOUT_MS = 2500, PLAYLIST_MS = 12000, PROGRAM_MS = 500, STOCK_MS = 60000, PHYSICAL_MS = 2500;
 const STOCK_INDEX = 'https://stock.admira.store/stock/index.json';
 
-const face = document.querySelector('#watch-face');
 const twinOrigins = new Set(['https://www.ainimation.studio', 'https://ainimation.studio', 'https://admira.store', 'https://www.admira.store', 'http://127.0.0.1:9134', 'http://localhost:9134']);
 let twinOrigin = '';
 let exporting = false;
@@ -226,7 +229,7 @@ async function pollPhysical() {
 
 async function sendCommand(action) {
   if (!physicalOnline(physical)) return; // sin reloj en línea no hay nada que ordenar: el virtual ya ha cambiado
-  const body = JSON.stringify({ action });
+  const body = JSON.stringify({ screen: SCREEN, action });
   try {
     const response = await fetch(API + STATE_API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(6000) });
     if (!response.ok) {
@@ -255,6 +258,7 @@ async function publishFrame() {
     frame = await createImageBitmap(face);
     const phase = controlPhase(pending, physical);
     window.parent.postMessage({ type: 'admira:watch:frame', frame, playing, paused: pausedAt !== null, onAir,
+      screen: SCREEN, width: SIZE.width, height: SIZE.height,
       physical: physical ? { ...physical, online: physicalOnline(physical) } : null,
       pending: pending ? { action: pending.action, phase } : null,
       notice: Date.now() < noticeUntil ? notice : null }, twinOrigin, [frame]);
@@ -269,7 +273,7 @@ function clockText() {
 setInterval(() => {
   const source = paintable();
   const counter = onAir.source === 'playlist' && onAir.total > 1 ? (onAir.index + 1) + '/' + onAir.total : '';
-  paintWatch(face, source, { paused: pausedAt !== null, counter, clock: clockText() });
+  paintWatch(face, source, { paused: pausedAt !== null, counter, clock: clockText(), screen: SIZE });
   playing = Boolean(source);
   frameCount++;
 }, 100);
