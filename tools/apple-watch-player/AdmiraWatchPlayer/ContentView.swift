@@ -39,7 +39,12 @@ struct ContentView: View {
                     poster(for: track)
                     if video.error.isEmpty {
                         #if os(watchOS)
-                        VideoPlayer(player: video.player).allowsHitTesting(false) // el toque es nuestro (pausa), no de los controles del sistema
+                        // En pausa el VideoPlayer de watchOS saca sus controles (OK, barra, tiempo): se retira y queda el póster
+                        // del Stock con el símbolo de pausa del player (watchOS no deja copiar el fotograma: ni
+                        // AVAssetImageGenerator ni AVPlayerItemVideoOutput existen ahí).
+                        if !player.paused {
+                            VideoPlayer(player: video.player).allowsHitTesting(false) // el toque es nuestro (pausa), no de los controles del sistema
+                        }
                         #else
                         PlayerLayerView(player: video.player).allowsHitTesting(false) // sin controles del sistema, como en una pantalla de señalización
                         #endif

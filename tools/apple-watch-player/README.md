@@ -44,9 +44,21 @@ pausa con un toque. **No late ni obedece al gemelo** (sólo el reloj es la panta
 de WatchKit vive tras `#if os(watchOS)` (Device.swift, Navigation en ContentView). La primera vez, en el iPhone: Ajustes →
 General → VPN y gestión de dispositivos → el perfil de desarrollador → **Confiar**.
 
+## Modo cartelera: el player por encima de todo (Carlos, 22-nov-2026)
+- **iPhone**: la app desactiva el apagado automático de pantalla mientras está delante. Para que ningún aviso ni gesto la
+  quite de en medio, como en una pantalla publicitaria: Ajustes → Accesibilidad → **Acceso guiado** (activar y poner código);
+  con Admira TV abierta, pulsa tres veces el botón lateral → Iniciar. Eso bloquea notificaciones, botón de inicio y salida.
+  Para salir: tres veces el botón lateral y el código. Además, un modo de concentración «No molestar» silencia los avisos.
+- **Reloj**: la app declara `WKSupportsAlwaysOnDisplay`, así que al bajar la muñeca se queda delante atenuada (en ese
+  estado watchOS congela el vídeo; vuelve al levantar la muñeca o tocar). Para que no vuelva a la esfera: Ajustes del reloj
+  → General → Despertar pantalla → **Volver al reloj: tras 1 hora** (o «Siempre» para Admira TV en la lista de apps de esa
+  misma pantalla). Los avisos los corta el modo «No molestar» del reloj (o el del iPhone, que se refleja). watchOS no deja a
+  una app bloquear notificaciones ni quedarse en primer plano por sí misma; no hay Acceso guiado en el reloj.
+
 ## Límites conocidos
-- Vídeo: en el reloj va en un `VideoPlayer` de AVKit dentro de la esfera (sin controles del sistema; el toque es la pausa), y en el
-  iPhone en un `AVPlayerLayer`. Si el aparato no decodifica el vídeo, la esfera enseña el error sobre el póster del Stock. Las
+- Vídeo: en el reloj va en un `VideoPlayer` de AVKit dentro de la esfera (el toque es la pausa; en pausa se retira, porque
+  saca sus controles, y queda el póster del Stock con el símbolo de pausa: watchOS no deja copiar el fotograma), y en el iPhone
+  en un `AVPlayerLayer`. Si el aparato no decodifica el vídeo, la esfera enseña el error sobre el póster del Stock. Las
   imágenes van nativas.
 - Sin secretos: el reloj no lleva clave. Quien tenga el reloj desbloqueado puede mover su playlist (igual que la rueda del Corsair).
 - Un gesto en el reloj tarda hasta un ciclo de sondeo del player (2,5 s) en verse en el gemelo; una orden del gemelo, hasta 2 s en el reloj.
