@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<script src="/auth-gate.js?v=07.10.2026.r2.0928"></script>
+<script src="/auth-gate.js?v=22.10.2026.r2.1134"></script>
 <!-- r32: preconnect a orígenes críticos (CSS del chrome + backbone /grid) -->
 <link rel="preconnect" href="https://api.admira.store" crossorigin>
 <link rel="preconnect" href="https://www.carlossilva.info">
@@ -44,12 +44,12 @@
   .spin{display:inline-block;width:13px;height:13px;border:2px solid var(--mut);border-top-color:transparent;border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px;margin-right:6px}
   @keyframes s{to{transform:rotate(360deg)}}
 </style>
-  <link rel="stylesheet" href="/admira-frame.css?v=07.10.2026.r2.0928">
+  <link rel="stylesheet" href="/admira-frame.css?v=22.10.2026.r2.1134">
 </head>
 <body>
 <!-- tarea4-alta-r35 · alta entrega el canal ya cableado (proxy /locations + circuit garantizado + canal que emitirá) -->
-<script src="/admira-nav.js?v=07.10.2026.r2.0928" data-active="alta" data-title="Alta de dispositivo" defer></script>
-<script src="/admira-frame.js?v=07.10.2026.r2.0928" defer></script>
+<script src="/admira-nav.js?v=22.10.2026.r2.1134" data-active="alta" data-title="Alta de dispositivo" defer></script>
+<script src="/admira-frame.js?v=22.10.2026.r2.1134" defer></script>
 <div class="wrap">
   <div class="brand">Admira · circuito DOOH</div>
   <nav style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:4px 0 14px">
@@ -69,6 +69,14 @@
     <input id="circuit" placeholder="admira-granvia" maxlength="48">
     <p class="hint">id: <span id="idPrev" class="id-prev">—</span> · pantalla: <span id="scrPrev" class="id-prev">—</span></p>
     <p id="chanPrev" class="hint" style="margin:-8px 0 16px;color:var(--txt)"></p>
+
+    <label>Proyecto</label>
+    <select id="project" style="width:100%;background:#08121b;border:1px solid var(--line);border-radius:9px;color:var(--txt);padding:11px 12px;font-size:15px;margin-bottom:8px">
+      <option value="">AdmiraNeXT · equipo propio</option>
+      <option value="__otro">Otro proyecto…</option>
+    </select>
+    <input id="projectOther" placeholder="Nombre del proyecto" maxlength="40" hidden>
+    <p class="hint">Su nombre único empezará por <span id="projPrev" class="id-prev">AdmiraNeXT_</span></p>
 
     <label>Dispositivo (opcional)</label>
     <input id="device" placeholder="MacBook Pro 14" maxlength="60">
@@ -93,6 +101,7 @@
     <p id="doneChan" class="hint" style="margin:0 0 14px;color:var(--txt)"></p>
     <a id="openCanal" class="btn" href="#">▶ Abrir canal en esta pantalla</a>
     <a id="viewMap" class="alt" href="#" target="_blank">Ver en el mapa de Clear Channel ↗</a>
+    <p id="doneIot" class="hint" style="margin-top:14px" hidden>Nombre único (idIoT): <code id="iotName"></code> · con él se le envían playlists desde la Parrilla.</p>
     <p class="hint" style="margin-top:14px">Canal: <code id="canalUrl"></code></p>
   </div>
 </div>
@@ -107,6 +116,20 @@ const CANAL_BASE='https://www.admira.tv/canal.html';
 const $=id=>document.getElementById(id);
 let coords=null;
 let PROJECTS=[];   // /grid/projects → para decir QUÉ canal emitirá el equipo
+// Proyecto del equipo (Carlos, 7-oct-2026: «que el alta pida el proyecto»): es el primer tramo de su nombre único
+// (idIoT · Starbucks_PaseodeGracia_103_Pantalla_1). La lista es la MISMA con la que el catálogo nombra.
+function projectChoice(){ const v=$('project').value; return v==='__otro' ? $('projectOther').value.replace(/\s+/g,' ').trim() : v; }
+function projectPrefix(){
+  const v=$('project').value, text=v==='__otro' ? projectChoice() : (v ? $('project').selectedOptions[0].textContent : 'AdmiraNeXT');
+  const p=String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'');
+  return p ? p[0].toUpperCase()+p.slice(1)+'_' : 'AdmiraNeXT_';
+}
+async function loadIotProjects(){
+  try{ const r=await fetch(API_PRIMARY+'/locations/iot-projects',{cache:'no-store'}); const j=await r.json();
+    const otro=$('project').querySelector('option[value="__otro"]');
+    for(const p of (Array.isArray(j.projects)?j.projects:[])){ if(!p||!p.id||!p.label) continue; const o=document.createElement('option'); o.value=p.id; o.textContent=p.label; $('project').insertBefore(o,otro); }
+  }catch(_){}
+}
 
 function slug(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48); }
 function effId(){ return slug($('circuit').value || $('name').value); }
@@ -136,8 +159,11 @@ function refreshPrev(){
   $('idPrev').textContent=id||'—';
   $('scrPrev').textContent=id?id+'-mupi':'—';
   $('chanPrev').innerHTML=channelLine(id);
+  $('projPrev').textContent=projectPrefix();
   $('go').disabled=!(id && coords);
 }
+$('project').addEventListener('change',()=>{ const otro=$('project').value==='__otro'; $('projectOther').hidden=!otro; if(otro) $('projectOther').focus(); refreshPrev(); });
+$('projectOther').addEventListener('input',refreshPrev);
 $('name').addEventListener('input',()=>{ if(!$('circuit').dataset.touched) $('circuit').value=slug($('name').value); refreshPrev(); });
 $('circuit').addEventListener('input',()=>{ $('circuit').dataset.touched='1'; refreshPrev(); });
 
@@ -171,6 +197,9 @@ $('form').addEventListener('submit',async e=>{
   $('go').disabled=true; $('go').innerHTML='<span class="spin"></span>Registrando…';
   const id=effId();
   const payload={ name, circuit:id, addr:$('addr').value.trim(), device:$('device').value.trim(), orientation:$('orient').value, coords };
+  const proyecto=projectChoice();
+  if($('project').value==='__otro' && !proyecto){ setMsg('Escribe el nombre del proyecto o elige uno de la lista.','err'); $('go').disabled=false; $('go').textContent='Dar de alta'; return; }
+  if(proyecto) payload.project=proyecto;
   // Intenta primero el proxy api.admira.store; si el proxy falla (red / 5xx) cae
   // al worker omnipublicity directo (que en ES puede estar bloqueado — por eso el proxy va primero).
   async function register(){
@@ -192,12 +221,16 @@ $('form').addEventListener('submit',async e=>{
     if(err){ setMsg('Error: '+err,'err'); $('go').disabled=false; $('go').textContent='Dar de alta'; return; }
     // OK → mostrar accesos. La URL de canal la construimos nosotros para GARANTIZAR
     // circuit + screen (no dependemos de lo que devuelva el backend).
-    const canal=buildCanal(id);
+    // El alta le pone al equipo su nombre único (idIoT). El canal lo declara desde el primer arranque (&iot=), así
+    // una playlist enviada a ese nombre le llega sin esperar a que se rehaga el índice de pantallas.
+    const idIoT=/^[A-Za-z0-9]+(?:_[A-Za-z0-9]+){2,7}$/.test(j.idIoT||'')?j.idIoT:'';
+    const canal=buildCanal(id)+(idIoT?'&iot='+encodeURIComponent(idIoT):'');
     $('form').style.display='none';
     $('done').classList.add('show');
     $('openCanal').href=canal;
     $('canalUrl').textContent=canal;
     $('doneChan').innerHTML=channelLine(id);
+    $('doneIot').hidden=!idIoT;$('iotName').textContent=idIoT;
     $('viewMap').href='https://clearchannel.tv/?loc='+encodeURIComponent(j.id||id);
   }catch(err){
     setMsg('Fallo de red: '+(err&&err.message||err),'err');
@@ -206,7 +239,8 @@ $('form').addEventListener('submit',async e=>{
 });
 refreshPrev();
 loadProjects();
+loadIotProjects();
 </script>
-  <script src="/assets/admira-version-watch.js?v=07.10.2026.r2.0928" defer></script>
+  <script src="/assets/admira-version-watch.js?v=22.10.2026.r2.1134" defer></script>
 </body>
 </html>

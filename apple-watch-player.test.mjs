@@ -1,0 +1,41 @@
+// Apple Watch Ultra como player de admira.tv: contrato con el gemelo 3D y alta en /players.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import fs from 'node:fs';
+
+const read = file => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
+const player = read('./assets/apple-watch-player.mjs');
+const page = read('./apple-watch.html');
+const players = read('./players.html');
+
+test('el player emite en autónomo desde la playlist del reloj (vertical en la esfera) y cede al playout', () => {
+  assert.match(player, /from '\.\/galleon-schedule\.mjs'/);
+  assert.match(player, /\/api\/playlist\?screen=' \+ SCREEN/);
+  assert.match(player, /slotAt\(playlist\.slots, serverNow\(\) \+ jump\.ms\)/);
+  assert.match(player, /if \(plan\.variants \|\| plan\.item\)/);
+  assert.match(player, /plan\.variants\?\.portrait \|\| plan\.variants\?\.landscape \|\| plan\.item/);
+  assert.match(player, /trackOf\(pickTrack\(at\.slot\)\)/);
+  assert.match(player, /title: piece\?\.title \|\| at\.slot\.title/, 'el rótulo es el de la pieza vertical en antena');
+  assert.match(player, /clockOffset = Number\(next\.serverNow\)/);
+  assert.match(page, /<canvas id="watch-face" width="410" height="502"/);
+});
+
+test('el gemelo se suscribe por postMessage, recibe fotogramas 410×502 y manda toggle/next/prev; no hay latido aquí', () => {
+  assert.match(player, /'https:\/\/www\.ainimation\.studio'/);
+  assert.match(player, /admira:watch:subscribe/);
+  assert.match(player, /admira:watch:control/);
+  assert.match(player, /type: 'admira:watch:frame', frame, playing, paused: pausedAt !== null, onAir/);
+  assert.match(player, /if \(transport\(event\.data\.action\)\) void sendCommand\(event\.data\.action\)/);
+  assert.doesNotMatch(player, /signage\/now/, 'late el reloj físico, no la página');
+});
+
+test('la orden sólo viaja al reloj físico si está en línea, y la telemetría se sigue sin orden pendiente', () => {
+  assert.match(player, /if \(!physicalOnline\(physical\)\) return;/);
+  assert.match(player, /mirrorDecision\(\{ local: \{ source: onAir\.source, index: onAir\.index, total: onAir\.total, ids: playlist\.ids, paused: pausedAt !== null \}, physical, pending \}\)/);
+  assert.match(player, /const STATE_API = '\/api\/apple-watch-state'/);
+});
+
+test('/players da de alta el Apple Watch Ultra aunque el reloj no esté emitiendo', () => {
+  assert.match(players, /\{screen:'apple-watch-ultra',name:'Apple Watch Ultra'\}/);
+  assert.match(players, /'apple-watch-ultra':'Apple Watch Ultra'/);
+});

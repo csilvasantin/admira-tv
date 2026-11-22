@@ -13,12 +13,12 @@
 <meta name="description" content="Nivel BEST de la demo ADcelerate: globo fotorrealista de Google (Photorealistic 3D Tiles) centrado en la Plaça de la Vila de Gràcia con vuelo cinematográfico y el kiosko News & Coffee.">
 <link rel="icon" href="../../../favicon.svg">
 <!-- Marco cuadrático COMPARTIDO con el gemelo (una sola fuente de verdad) -->
-<link rel="stylesheet" href="../css/admira-tokens.css?v=07.10.2026.r2.0928">
-<link rel="stylesheet" href="../css/style.css?v=07.10.2026.r2.0928">
-<script src="../js/outdoor-sites.js?v=07.10.2026.r2.0928"></script>
-<script src="../js/urban-route.js?v=07.10.2026.r2.0928"></script>
-<script src="../js/dooh-surfaces.js?v=07.10.2026.r2.0928"></script>
-<script src="../js/outdoor-context.js?v=07.10.2026.r2.0928"></script>
+<link rel="stylesheet" href="../css/admira-tokens.css?v=22.10.2026.r2.1134">
+<link rel="stylesheet" href="../css/style.css?v=22.10.2026.r2.1134">
+<script src="../js/outdoor-sites.js?v=22.10.2026.r2.1134"></script>
+<script src="../js/urban-route.js?v=22.10.2026.r2.1134"></script>
+<script src="../js/dooh-surfaces.js?v=22.10.2026.r2.1134"></script>
+<script src="../js/outdoor-context.js?v=22.10.2026.r2.1134"></script>
 <script>
   window.OUTDOOR_EMBED = window.parent !== window && new URLSearchParams(location.search).get('embed') === '1';
   const outdoorEntry = OutdoorContext.bestEntry(location.search, window.parent !== window);
@@ -203,8 +203,8 @@
   .walk-mode #sv-signage .sv-panel{pointer-events:auto;cursor:pointer}
   .walk-mode #sv-signage .sv-panel:focus-visible{outline:3px solid #62e4a4}
 </style>
-<link rel="stylesheet" href="../js/cenital-panel.css?v=07.10.2026.r2.0928"><link rel="stylesheet" href="../css/hidden-ui.css?v=07.10.2026.r2.0928"><script defer src="../js/hidden-ui.js?v=07.10.2026.r2.0928"></script><script src="../js/pedestrian-layers.js?v=07.10.2026.r2.0928"></script><script src="../js/jardinets-shoes.js?v=07.10.2026.r2.0928"></script><script src="../js/store-entrance.js?v=07.10.2026.r2.0928"></script><script src="../js/jardinets-taza.js?v=07.10.2026.r2.0928"></script><script src="../js/pedestrian-motion.js?v=07.10.2026.r2.0928"></script><script src="../js/interactive-scene.js?v=07.10.2026.r2.0928"></script><link rel="stylesheet" href="../css/interactive-scene.css?v=07.10.2026.r2.0928"></head>
-<script src="../js/pedestrian-music.js?v=07.10.2026.r2.0928"></script>
+<link rel="stylesheet" href="../js/cenital-panel.css?v=22.10.2026.r2.1134"><link rel="stylesheet" href="../css/hidden-ui.css?v=22.10.2026.r2.1134"><script defer src="../js/hidden-ui.js?v=22.10.2026.r2.1134"></script><script src="../js/pedestrian-layers.js?v=22.10.2026.r2.1134"></script><script src="../js/jardinets-shoes.js?v=22.10.2026.r2.1134"></script><script src="../js/store-entrance.js?v=22.10.2026.r2.1134"></script><script src="../js/jardinets-taza.js?v=22.10.2026.r2.1134"></script><script src="../js/pedestrian-motion.js?v=22.10.2026.r2.1134"></script><script src="../js/interactive-scene.js?v=22.10.2026.r2.1134"></script><link rel="stylesheet" href="../css/interactive-scene.css?v=22.10.2026.r2.1134"></head>
+<script src="../js/pedestrian-music.js?v=22.10.2026.r2.1134"></script>
 <body>
 
 <div id="app">
@@ -355,13 +355,13 @@
   </div>
 </div>
 
-<script src="street-walk.js?v=07.10.2026.r2.0928"></script>
-<script src="../js/cenital-panel.js?v=07.10.2026.r2.0928"></script><script src="../js/walk-overview.js?v=07.10.2026.r2.0928"></script><script src="walk-orientation.js?v=07.10.2026.r2.0928"></script><script src="route-walk.js?v=07.10.2026.r2.0928"></script>
-<script src="../js/player-library.js?v=07.10.2026.r2.0928"></script>
-<script src="screen-player.js?v=07.10.2026.r2.0928"></script>
-<script src="screen-audio.js?v=07.10.2026.r2.0928"></script>
-<script src="surface-focus.js?v=07.10.2026.r2.0928"></script>
-<script src="camera-path.js?v=07.10.2026.r2.0928"></script>
+<script src="street-walk.js?v=22.10.2026.r2.1134"></script>
+<script src="../js/cenital-panel.js?v=22.10.2026.r2.1134"></script><script src="../js/walk-overview.js?v=22.10.2026.r2.1134"></script><script src="walk-orientation.js?v=22.10.2026.r2.1134"></script><script src="route-walk.js?v=22.10.2026.r2.1134"></script>
+<script src="../js/player-library.js?v=22.10.2026.r2.1134"></script>
+<script src="screen-player.js?v=22.10.2026.r2.1134"></script>
+<script src="screen-audio.js?v=22.10.2026.r2.1134"></script>
+<script src="surface-focus.js?v=22.10.2026.r2.1134"></script>
+<script src="camera-path.js?v=22.10.2026.r2.1134"></script>
 <script>
 /* ============================================================
    ADcelerate — Nivel BEST (fotorrealista)
@@ -379,6 +379,7 @@ for(const surface of DoohSurfaces.all){
 }
 
 const WALK_MODE = window.OUTDOOR_EMBED && new URLSearchParams(location.search).get('walk') === '1';
+const READONLY_DEMO = new URLSearchParams(location.search).get('readonly') === '1';
 let activeWalkSite = OutdoorSites.get(new URLSearchParams(location.search).get('site')) || OutdoorSites.get('vila');
 let remoteSession=null,remoteTicker=null,remoteLastToken=0,remotePreviewFrame=null;
 let streetWalk = null, lastWalkState = null, walkBootTimer = null, walkBootFailed = false, walkBootGeneration = 0;
@@ -400,12 +401,24 @@ function stopOutdoorChild(){
   _shotDone = true;
   stopCam();
   hideStreetView();
+  pauseChannel();
+}
+// Aparcado (Carlos, 21-oct-2026): al volver al mapa el padre oculta este iframe en vez de destruirlo,
+// para no recargar Google al volver a pie. «stop» ya lo ha apagado todo (ruta, foco, audio, reproductores,
+// Street View, canal y bucles de fondo); el padre lo destruye si no se vuelve en dos minutos.
+function resumeOutdoorChild(siteId){
+  const site=OutdoorSites.get(siteId);
+  if(!WALK_MODE||!outdoorStopped||!outdoorBooted||!site)return;
+  outdoorStopped=false;activeWalkSite=site;resumeChannel();
+  bootWalk().catch(()=>walkLoadFailure());   // mismo lado que un arranque nuevo con esta URL
+  window.parent.postMessage(OutdoorContext.message('ready'),location.origin);
 }
 function installOutdoorChild(){
   if (!window.OUTDOOR_EMBED) return;
   addEventListener('message', event => {
     if (!OutdoorContext.accepts(event, window.parent, location.origin)) return;
     if (event.data.type === 'stop') { stopOutdoorChild(); return; }
+    if (event.data.type === 'resume') { resumeOutdoorChild(event.data.payload.siteId); return; }
     if(event.data.type==='player-command'&&!outdoorStopped&&WALK_MODE){handlePlayerCommand(event.data.payload);return;}
     if(remoteSession&&['walk-command','surface-command','route-command'].includes(event.data.type))return;
     if(event.data.type==='audio-command'&&!outdoorStopped&&WALK_MODE){screenAudio.command(event.data.payload);return;}
@@ -552,7 +565,7 @@ function updateRtChip() {
   }
 }
 function rtSync() {
-  if (!rt.active) return;
+  if (!rt.active || outdoorStopped) return;
   const i = nearestFranjaByHour(madridHour());   // franja más cercana a la hora actual
   if (i !== selFranjaIdx) { selFranjaIdx = i; refreshFranja(); }
   updateRtChip();
@@ -928,6 +941,7 @@ function setThumb(dom){
 
 /* ============================ feed real del circuito ============================ */
 async function pollSignage(){
+  if (outdoorStopped) return;   // aparcado: sin red de fondo
   try{
     const r = await fetch(SIGNAGE_URL, { cache: 'no-store' });
     const j = await r.json();
@@ -1129,7 +1143,7 @@ function loadCreLive(){
   for (const p of PERFILES){ const im = new Image(); im.crossOrigin = 'anonymous'; im.src = '../creatividades/' + p + '.png'; creLive[p] = im; }
 }
 async function chLoad(){
-  if (liveMirrorOn()) return;   // la antena real manda mientras late
+  if (outdoorStopped || liveMirrorOn()) return;   // la antena real manda mientras late
   try{
     // La parrilla es la fuente prioritaria: conserva exactamente el orden que Carlos
     // define en admira.tv/parrilla. Solo caemos a Stock cuando no hay programación.
@@ -1182,6 +1196,7 @@ let syncSite = '', syncQueueSig = '';
 function liveMirrorOn(){ return syncClock.master.length > 0; }
 function syncSiteId(){ return (typeof activeWalkSite !== 'undefined' && activeWalkSite && activeWalkSite.id) || 'vila'; }
 async function syncClockRefresh(){
+  if (outdoorStopped) return;
   try{
     const d = await fetch(SYNC_STATE_URL + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json());
     if (d && Array.isArray(d.items) && d.items.length){ syncClock.master = d.items; syncClock.slotMs = d.slotMs || 20000; syncClock.offset = (d.serverNow || Date.now()) - Date.now(); syncClock.at = Date.now(); }
@@ -1213,7 +1228,7 @@ function syncTimelineTwin(items){
   return { index, elapsed: Math.max(0, pos - start), duration: durations[index] };
 }
 function syncTick(){
-  if (!liveMirrorOn()) return;
+  if (outdoorStopped || !liveMirrorOn()) return;
   if (perfilOverride){ if (Date.now() < perfilOverride.until && perfilOverride.site === syncSiteId()){ if (chVid.paused && chItem && chItem.type === 'video') chVid.play().catch(() => {}); return; } perfilOverride = null; syncQueueSig = ''; }
   const items = syncItems(); if (!items.length) return;
   const site = syncSiteId();
@@ -1262,6 +1277,7 @@ function piezaParaPerfil(perfil){
   return lista[n];
 }
 async function mandarAlaPantalla(site, it){
+  if (READONLY_DEMO) return false;
   // num: primero el de la playlist del tema (el worker lo conserva desde el 10-sep), si no el del índice del Stock.
   const st = stockIndexById.get(String(it.id)); const num = (it && it.num) || (st && st.num); const id = SITE_CIRCUIT[site]; if (!num || !id) return false;
   // 15-sep: una orden, todas las pantallas reales del sitio (principal + SITE_EXTRA). ok si alguna la acepta.
@@ -1270,7 +1286,7 @@ async function mandarAlaPantalla(site, it){
   return oks.some(Boolean);
 }
 function viandanteTick(){
-  if (!liveMirrorOn()) return;
+  if (outdoorStopped || !liveMirrorOn()) return;
   let dom = ''; try{ dom = dominanteDe(currentAudience().mix) || ''; }catch(_){ return; }
   if (!dom || dom === perfilDominante){ return; }
   const primera = !perfilDominante; perfilDominante = dom;
@@ -1279,7 +1295,7 @@ function viandanteTick(){
   perfilOverride = { site, item: it, until: Date.now() + syncDurMs(it) };
   chQueue = [{ id: String(it.id || it.url), url: String(it.url).replace(/^https:\/\/www\.admira\.tv\//, 'https://admira.tv/'), type: it.type === 'video' ? 'video' : 'image', title: it.title || '', source: 'viandante', seconds: syncDurMs(it) / 1000, thumb: it.thumb || it.thumbnail || '' }];
   chLive = true; chErr = 0; chIdx = -1; chPlay(0); clearTimeout(chTimer);
-  chTag('viandante ' + dom + ' → ' + chTitle() + ' · también en ' + SITE_SCREEN[site]);
+  chTag('viandante ' + dom + ' → ' + chTitle() + (READONLY_DEMO ? ' · vista local' : ' · también en ' + SITE_SCREEN[site]));
   mandarAlaPantalla(site, it);
 }
 setInterval(viandanteTick, 1000);
@@ -1288,7 +1304,7 @@ setInterval(viandanteTick, 1000);
 function chSkip(){ chErr++; if (chErr > chQueue.length){ chLive = false; chItem = null; return; } chNext(); }
 function chNext(){ if (liveMirrorOn()) return; chPlay(chIdx + 1); }
 function chPlay(i){
-  clearTimeout(chTimer); if (!chQueue.length) return;
+  clearTimeout(chTimer); if (outdoorStopped || !chQueue.length) return;   // aparcado: el canal no se rearranca
   const seq = ++chSeq;
   chIdx = ((i % chQueue.length) + chQueue.length) % chQueue.length;
   chItem = chQueue[chIdx]; chImg = null;chAt=performance.now();
@@ -1306,6 +1322,9 @@ function chPlay(i){
     chTimer = setTimeout(chNext, (chItem.seconds || IMG_SECONDS) * 1000);
   }
 }
+// Aparcado (Carlos, 21-oct-2026): el canal se para con el iframe oculto y retoma la pieza al volver.
+function pauseChannel(){ clearTimeout(chTimer); chVid.pause(); }
+function resumeChannel(){ if (chQueue.length && !liveMirrorOn()) chPlay(Math.max(0, chIdx)); }
 function chTitle(){ return chItem ? String(chItem.title || chItem.id || '').replace(/&#39;/g, "'").slice(0, 52) : ''; }
 
 // ---- pintado de la pantalla: media a cover + banda ADcelerate + chip EN VIVO ----
@@ -1564,6 +1583,8 @@ const routeWalk=RouteWalk.create({getRoute:id=>UrbanRoutes.get(id),getWalker:()=
     const homePov=homePano===activeWalkSite.entry.pano?activeWalkSite.entry.pov:{heading:pose?.pov.heading??sv.getPov().heading,pitch:0,zoom:.9};
     streetWalk?.setSite({homePano,homePov,frontPano:activeWalkSite.front?.pano,frontPov:activeWalkSite.front?.pov});
     if(streetWalk)handleWalkState(streetWalk.getState());
+    // Starbucks has no screen whose focus follows the arrival: face its calibrated entrance (Carlos, 21-oct-2026).
+    if(!pose&&homePano===activeWalkSite.entry.pano)walkOrientation.turn(homePov.heading)?.catch(()=>{});
   },
   onState:state=>{if(!outdoorStopped)window.parent.postMessage(OutdoorContext.message('route-state',state),location.origin);},
 });
@@ -1837,6 +1858,14 @@ function ponerEnElQuiosco(item,items,titulo){
   // cada vez que la pieza vuelve a empezar, y al soltar a la persona el canal vuelve solo a la sincro.
   mappedMusicToScreen(item, true);
 }
+addEventListener('message',async event=>{
+ const d=event.data;
+ if(event.origin!==location.origin||event.source!==parent||d?.channel!=='taza-demo-v1'||!['select','stop'].includes(d.action)||!Number.isInteger(d.number)||d.number<0||d.number>10||typeof d.id!=='string')return;
+ try{await mappedMusic.select(d.action==='stop'?0:d.number,{restart:true});
+ const item=mappedMusicPlayer?.item;
+ event.source.postMessage({channel:d.channel,id:d.id,title:item?.title||'',number:d.number,...(d.action!=='stop'&&!item?{error:'No se ha cargado la canción'}:{})},event.origin);
+ }catch(e){event.source.postMessage({channel:d.channel,id:d.id,error:String(e.message)},event.origin);}
+});
 let mappedMusicSentAt=0, mappedMusicSentId='';
 // PixelMug CarlosGdG (PUBLIC mug-status, sin editor key): artista + título acortado.
 // Mismo force/throttle que la pantalla real; al parar, limpia a Jardinets / habitual.
@@ -1874,6 +1903,7 @@ async function flushMappedMug(checkBridge=false){
 }
 window.addEventListener('online',()=>{if(pendingMug)flushMappedMug(true);});
 function mappedMusicToMug(item){
+  if (READONLY_DEMO) return;
   let name, verb, id;
   if(!item){ name='Jardinets'; verb='habitual'; id='stop'; }
   else {
@@ -1938,8 +1968,8 @@ async function mandarZonaTaza(zona){
   // la suya a las pantallas reales del sitio dentro de ponerEnElQuiosco.
   const taza=JardinetsTaza.ordenes(zona,[])[0];
   let okTaza=false;
-  try{ okTaza=(await fetch(CMD_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(taza)})).ok; }catch(_){ }
-  try{ chTag(zona.rotulo+' → quiosco · '+SITE_SCREEN[syncSiteId()]+(okTaza?' · taza':' · taza sin respuesta')); }catch(_){ }
+  if (!READONLY_DEMO) try{ okTaza=(await fetch(CMD_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(taza)})).ok; }catch(_){ }
+  try{ chTag(zona.rotulo+' → quiosco · '+SITE_SCREEN[syncSiteId()]+(READONLY_DEMO?' · vista local':okTaza?' · taza':' · taza sin respuesta')); }catch(_){ }
   return true;
 }
 const tazaZonas=JardinetsTaza.create({getPanorama:()=>sv,container:$('streetview'),warp:quadWarp,isAvailable:()=>WALK_MODE&&!remoteSession&&!routeWalk.active,onZone:mandarZonaTaza});
@@ -2018,6 +2048,7 @@ function quadWarp(w, h, d){
 // ---- bucle de render de la capa viva (glue vs PiP / Street View) ----
 function liveTick(){
   requestAnimationFrame(liveTick);
+  if (outdoorStopped) return;
   const glued = $('kiosk-live'), pip = $('pip-live');
   if (!glued || !pip) return;
   if (SV_ON){   // «a pie ante el kiosko»: pintar las dos pantallas del MUPI, ocultar glue/PiP del globo

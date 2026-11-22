@@ -4,6 +4,119 @@
     "Sello de versión con novedades al pasar el ratón",
     "Marca NUEVO cuando hay una versión que aún no has visto"
   ],
+  "v.22.10.2026.r2.11:34": [
+    "Descubrimiento limpio: el sitemap apunta a las URLs canónicas sin .html (antes 5 de 16 redirigían con 308).",
+    "llms.txt en la raíz para los agentes: qué es admira.tv, /mcp/, /canal, /players, audiencia Xtore y sitemap.",
+    "robots.txt excluye del rastreo las 48 versiones antiguas de mayo (/v.2026.05.02-*)."
+  ],
+  "v.15.10.2026.r4.14:23": [
+    "La validación de pantallas de Xpaces admite consultas de inventario sin caché en el runtime publicado."
+  ],
+  "v.15.10.2026.r3.14:02": [
+    "Playlists locales: el registro virtual usa su propia identidad y reintenta sin invalidar un guardado confirmado.",
+    "Los audios del hilo musical asociado se reproducen completos y liberan el medio anterior; la señalización conserva sus ranuras."
+  ],
+  "v.15.10.2026.r2.13:48": [
+    "Playlists por establecimiento: autoridad D1 aislada, permisos y vacío deliberado; activación física administrativa."
+  ],
+  "v.14.10.2026.r15.20:59": [
+    "Turnos: recuperación de acciones, salas aisladas y voz bilingüe completa",
+    "Quiosco AdmiraNeXT: carta propia ES/EN y confirmación de pedidos y pagos"
+  ],
+  "v.14.10.2026.r13.19:37": [
+    "Publicación de prueba desde el Mac Studio (NeoMacStudio · MacStudio): el mismo contenido que la r12, para comprobar que este equipo puede publicar admira.tv."
+  ],
+  "v.14.10.2026.r12.18:19": [
+    "admira.tv firma con su propia clave el token de sesión para la API común y lo deja comprobar en /auth/verify: es lo que necesita /proyecto para filtrar por cliente (encargo #5979, camino A)."
+  ],
+  "v.14.10.2026.r11.17:45": [
+    "⌘ Experto: /marca <id> viste admira.tv con una marca del catálogo (logo del cliente en la barra, colores y favicon) con el módulo común de la suite; /marca off vuelve a Admira (encargo #5979).",
+    "⌘ Experto: /proyecto <id> filtra pantallas, playlists y contenidos por cliente, solo para superusuarios y comprobado en el servidor. Queda preparado: se activa cuando la API común tenga el contexto por sesión.",
+    "Demo en /demo/contexto."
+  ],
+  "v.14.10.2026.r10.13:49": [
+    "⌘ Experto: /bugito abre el banco de pruebas de Bugito (el Admirito diablillo que provoca incidencias en un player virtual de laboratorio) en admira.biz.",
+    "El panel del avatar carga el cargador común que conoce a los personajes de Admirito."
+  ],
+  "v.12.10.2026.r3.14:37": [
+    "Playlists: las piezas se ordenan arrastrándolas, y cada una enseña su duración con el total de la vuelta",
+    "Se puede duplicar una playlist y eliminar una sola (antes sólo todas a la vez)",
+    "Guardar ya no pisa lo que otra persona acaba de crear: viaja sólo la playlist que tocas y avisa si alguien cambió la misma",
+    "Si un guardado no llega a la flota, el editor no se cierra y dice por qué"
+  ],
+  "v.12.10.2026.r2.12:11": [
+    "Playlists: al filtrar por vertical u horizontal salen primero las piezas confirmadas y detrás las que no declaran formato, en vez de esconderlas",
+    "La vista previa mide el vídeo real y corrige la orientación; las miniaturas de YouTube ya no cuentan",
+    "Las piezas recién subidas a Pixeria aparecen en el selector al momento y las imágenes pesadas ya no se descargan para la miniatura"
+  ],
+  "v.12.10.2026.r1.12:06": [
+    "Playlists: el selector de contenidos enseña el Stock entero (más de 1.100 piezas; antes sólo las 160 más recientes)",
+    "Cada pieza con su portada, su nº, su orientación y vista previa antes de añadirla; se busca por título, etiqueta o #número",
+    "Avisa de lo que ya está en la playlist y de las piezas que ya no existen en el Stock; Escape ya no cierra el editor a medio hacer"
+  ],
+  "v.11.10.2026.r2.15:21": [
+    "Gestor de colas: cada pedido listo se anuncia en español y en inglés en la misma llamada (voz y bocadillo)",
+    "Pantalla de pedidos y KDS preguntan cada 6 s con la cola vacía y cada 2 s con pedidos: un tercio de las peticiones",
+    "?bilingue=0 deja el aviso en un solo idioma y ?sondeo=<s> fija el ritmo a mano"
+  ],
+  "v.11.10.2026.r1.15:08": [
+    "Canal en marca blanca: con ?marca=starbucks la pestaña y el icono dejan de decir Admira (emisión limpia de la demo)",
+    "Xtore: «Crear avatar» vuelve a funcionar; la generación pasa por un relé con tu sesión de Admira.tv",
+    "Kiosko de Jardinets: si la taza está desconectada guarda la última selección y la reintenta al volver"
+  ],
+  "v.10.10.2026.r1.16:52": [
+    "Nuevo tipo de player: tinta electrónica. El Mando → Status enseña el panel, el firmware, el último envío y el estado, y ya no ofrece vídeo, volumen ni rotación a una pantalla que solo pinta imagen.",
+    "Playlists: filtro «apto tinta» (imagen vertical) y botón «enviar a tinta» en cada pieza.",
+    "Las piezas etiquetadas «eink» ya no entran en la rotación de las pantallas de vídeo.",
+    "Room Booking: el panel de puerta puede ser de tinta, con su «Ahora / Siguiente»."
+  ],
+  "v.07.10.2026.r26.22:48": [
+    "Contenido dirigido por hashtag: etiqueta una pieza con el nombre de una pantalla (#starbucks_paseodegracia_103_pantalla1) y se emite sola en ella",
+    "Con el nombre del centro va a todo el centro: lo visual a las pantallas, locuciones y música a los altavoces",
+    "Se añade a la playlist que la pantalla ya tuviera; el hashtag del cliente solo no emite nada"
+  ],
+  "v.07.10.2026.r24.21:49": [
+    "Alta de equipos: ahora pide el proyecto (uno de la lista o uno escrito)",
+    "El proyecto es el primer tramo del nombre único del equipo —Starbucks_…— y su etiqueta en las playlists"
+  ],
+  "v.07.10.2026.r23.21:35": [
+    "Alta de equipos: el equipo nuevo recibe solo su nombre único (idIoT) y la página lo enseña",
+    "Su canal lo declara desde el primer arranque, así las playlists enviadas a ese nombre le llegan al momento"
+  ],
+  "v.07.10.2026.r22.21:17": [
+    "Circuitos: guarda un destino con nombre («Starbucks verticales») y envíale playlists marcando el circuito",
+    "Toda pantalla que cumpla la definición entra sola en el circuito, hoy y cuando se conecte",
+    "El idIoT de una pantalla (Starbucks_PaseodeGracia_103_Pantalla_1) ya vale como destino: escríbelo tal cual"
+  ],
+  "v.07.10.2026.r21.20:30": [
+    "Una pantalla que declara su Xpacio aparece en el editor con su proyecto y su circuito desde el primer momento"
+  ],
+  "v.07.10.2026.r20.20:29": [
+    "Playlists vivas: el destino se dice con identificadores únicos — proyecto, Xpacio y pantalla",
+    "Ejemplo: proyecto Starbucks · Xpacio Paseo de Gracia 103 · pantalla 1 vertical, y le llega cada vez que se conecta",
+    "A una pantalla le basta declarar su Xpacio (?loc=) para recibir sola su proyecto y su circuito"
+  ],
+  "v.07.10.2026.r19.20:09": [
+    "Etiquetas del Stock unificadas: «tech» y «tecnología», «gaming» y «videojuego» o los plurales ya son la misma",
+    "El canal, la parrilla y las playlists vivas encuentran lo mismo con la forma antigua y con la nueva"
+  ],
+  "v.07.10.2026.r18.19:53": [
+    "Playlists vivas: una regla por tags del Stock que se actualiza sola, sin listas fijas",
+    "Van a las pantallas por etiquetas que cada pantalla se deduce sola: circuito, proyecto, orientación e idioma",
+    "Se crean en Parrilla → Nueva playlist → Por tag → Playlist viva"
+  ],
+  "v.07.10.2026.r17.19:15": [
+    "Pantalla de pedidos: sin voz, el aviso de pedido listo se queda 5 segundos a la vista"
+  ],
+  "v.07.10.2026.r16.17:35": [
+    "Pantalla de pedidos: botón 🔊/🔇 para parar o activar los avisos de voz",
+    "La elección se recuerda en el dispositivo"
+  ],
+  "v.07.10.2026.r15.17:25": [
+    "Pantalla de pedidos: ya no aparece «Toca para que Admirito avise en voz alta»",
+    "Nuevo estado Recibido: 30 segundos con barra de progreso y un vaso que avanza hasta En preparación",
+    "La pantalla deja de recargarse sola cada minuto"
+  ],
   "v.06.10.2026.r4.18:51": [
     "Quien abrió antes un enlace de solo lectura ya puede entrar con Google: el visor no bloquea el acceso",
     "Adiós al «HTTP 403 · solo_lectura» en la verja de /apps/ y al botón de Google desaparecido",
@@ -31,5 +144,159 @@
   "v.07.10.2026.r2.09:28": [
     "Cada pantalla ejecuta únicamente sus órdenes y las dirigidas a todo el circuito",
     "Las órdenes de otra pantalla avanzan el cursor sin generar un ACK rechazado ni repetirse"
+  ],
+  "v.07.10.2026.r4.taza-demo": [
+    "Gestor de colas en admira.tv/gestorColas: el staff toca un pedido para avanzarlo",
+    "Pantalla para el iPad de Starbucks con los números en grande y Admirito avisando en voz",
+    "Ayuda ES/EN en /gestorColas/help y MCP en /gestorColas/mcp con clave por sala"
+  ],
+  "v.07.10.2026.r6.taza-camera": [
+    "El primer toque tras abrir Opciones, Avanzado o Experto ya no se pierde: cierra el panel y pulsa lo de debajo",
+    "Arreglado en el Gestor de colas (＋ Pedido en barra) y en todas las páginas de admira.tv"
+  ],
+  "v.07.10.2026.r7.14:02": [
+    "Gestor de colas: un toque en «＋ Pedido en barra» crea siempre un solo pedido, aunque se pulse dos veces",
+    "«📣 Llamar» confirma en pantalla que el pedido se ha anunciado",
+    "El MCP cola_crear_pedido acepta «idem» para no duplicar"
+  ],
+  "v.07.10.2026.r8.14:06": [
+    "Gestor de colas: nueva columna «📥 Recibido»; el pedido en barra aparece al momento",
+    "La pantalla del iPad muestra los recibidos ya en «En preparación»",
+    "Tocar un recibido lo pasa a preparación; botón directo a Listo"
+  ],
+  "v.07.10.2026.r9.14:24": [
+    "Pantalla del iPad: sigue en vivo tras /reiniciar y quita los avisos viejos",
+    "La pantalla se recarga sola cuando hay versión nueva",
+    "Pulsar otra vez ☰ Opciones, ▤ Avanzado o ⌘ Experto cierra el panel"
+  ],
+  "v.07.10.2026.r10.14:30": [
+    "Pantalla del iPad: Admirito avisa los pedidos listos en orden de llegada, uno a uno",
+    "Si un pedido se recoge mientras se anuncia, el aviso se corta y pasa al siguiente"
+  ],
+  "v.07.10.2026.r11.14:35": [
+    "Pantalla del iPad: con voz real, Admirito pasa al siguiente pedido como mucho a los 4,5 s",
+    "La lista «¡Listo para recoger!» muestra primero el pedido más antiguo"
+  ],
+  "v.07.10.2026.r12.14:46": [
+    "El launcher puede cargar el motor común en la vista nativa TV con ax_demo=tv",
+    "La carga exige ruta y dominio oficiales, se deduplica y conserva el arranque normal y el Tour DooH"
+  ],
+  "v.07.10.2026.r13.15:04": [
+    "La demo TV conserva la vista nativa y los cambios de audiencia sin emitir órdenes a pantallas físicas",
+    "La música y las zonas de taza permanecen en vista local durante el ensayo; las visitas normales mantienen su comportamiento"
+  ],
+  "v.07.10.2026.r14.15:30": [
+    "Control de barra: la columna Listo muestra primero el pedido más antiguo (FIFO), igual que el iPad",
+    "El iPad del gemelo Starbucks abre este gestor de colas con un toque"
+  ],
+  "v.08.10.2026.r1.00:24": [
+    "Audiencia del quiosco segmentado en /audiencia: personas, género, edad e individuo/grupo por tienda y por hora de Madrid, con CSV",
+    "Reglas → cartas: menú para grupos, jóvenes, adultos, senior, mujeres y hombres, con prioridad y carta por defecto (ejemplo Starbucks)",
+    "Privacidad por diseño: solo recuentos anónimos, nunca imágenes ni huellas faciales; 90 días; pruebas solo en starbucks-qa",
+    "Enlace desde Condicional; ES/EN"
+  ],
+  "v.08.10.2026.r2.00:39": [
+    "Audiencia: el aviso de privacidad se ve entero (la cabecera del panel ya no lo tapa)",
+    "Mismo panel, reglas y CSV que la r1"
+  ],
+  "v.08.10.2026.r8.20:55": [
+    "El player condicional vuelve a arrancar sin el error de etiquetas",
+    "Conserva las etiquetas guardadas y las equivalencias del Stock"
+  ],
+  "v.08.10.2026.r9.21:33": [
+    "Preparar demo Xtore desde Analítica de vídeo: abre Digital Twin y prepara detector y player",
+    "Cuadrática compartida: Opciones izquierda, Avanzado derecha y Experto/CLI abajo, cerrados al entrar",
+    "La demo indica cámara, encuadre, detector, reproducción y sonido; compartir la pestaña sigue siendo explícito"
+  ],
+  "v.08.10.2026.r10.21:38": [
+    "Preparar demo Xtore con la cuadrática compartida y los paneles cerrados al entrar",
+    "La barra principal muestra los pasos para marcar Puerta Cam y los motivos si no se comparte la pestaña",
+    "La cámara se marca con dos esquinas; iPad y pantalla siguen siendo opcionales"
+  ],
+  "v.09.10.2026.r3.06:36": [
+    "⌘ Experto: /idioma o /language alternan castellano ↔ inglés; /idioma ESP|ENG lo fija.",
+    "⌘ Experto: /arquitectura (castellano) y /architecture (inglés) abren el organigrama tecnológico de la Suite en admiranext.com."
+  ],
+  "v.13.10.2026.r1.18:12": [
+    "La consola de Canal conecta sus comandos compartidos al motor Experto de la suite.",
+    "/demo alsea abre el lanzador privado del generador. Las acciones propias de TV siguen en su consola."
+  ],
+  "v.13.10.2026.r2.18:54": [
+    "Canal y Signage dejan de cargar el script de navegación con una dirección de agosto que permanecía en caché.",
+    "La consola de ambas vistas recibe el motor común y el lanzador /demo alsea."
+  ],
+  "v.13.10.2026.r3.19:40": [
+    "Player macOS 1.7.1: el vídeo silenciado arranca sin clic, incluso bajo la política de bajo consumo del MacBook.",
+    "Conserva pausa, standby, mute, encuadre e historial; no cambia el modo de energía.",
+    "Descarga universal, tutorial ES/EN y player_info MCP actualizados."
+  ],
+  "v.13.10.2026.r4.19:50": [
+    "Ayuda macOS ES/EN: autoarranque nativo silenciado, respeto de pausa/standby y verificación de una vuelta completa."
+  ],
+  "v.13.10.2026.r5.19:58": [
+    "macOS: la espera del primer fotograma empieza al reproducir; el arranque tardío ya no cae por error al título negro.",
+    "Conserva pausa, standby y el respaldo de vídeos realmente defectuosos."
+  ],
+  "v.13.10.2026.r6.22:14": [
+    "macOS 1.7.2 permite indicar el monitor físico para cada player.",
+    "Starbucks MacStudio: dos verticales y un horizontal con reloj común y tramos de 7, 9 y 16 segundos."
+  ],
+  "v.13.10.2026.r7.22:27": [
+    "macOS 1.7.3: tres players V–H–V por Mac, todos a pantalla completa",
+    "Los seis players Starbucks comparten el mismo ciclo; Esc cierra los dos Macs configurados",
+    "Foco único en el central; ayuda ES/EN y contrato MCP actualizados"
+  ],
+  "v.13.10.2026.r8.22:33": [
+    "macOS 1.7.4: los seis kioskos cubren sus monitores, también con otro Space a pantalla completa",
+    "Cuatro verticales y dos horizontales Starbucks comparten el mismo ciclo",
+    "Esc cierra los seis players de los dos Macs configurados, sin rearranque"
+  ],
+  "v.13.10.2026.r9.22:36": [
+    "El reloj de sincro ya no depende del tiempo de descarga de cada playlist",
+    "Seis players Starbucks V–H–V a pantalla completa y salida conjunta con Esc",
+    "Diagnóstico local de vídeo opcional y ayuda ES/EN MCP actualizada"
+  ],
+  "v.14.10.2026.r2.09:40": [
+    "Parrilla: busca contenidos por título, tag o #número y filtra por formato al crear una playlist a mano.",
+    "Mostrar más da acceso a todo el catálogo reproducible; las piezas marcadas se conservan al cambiar de búsqueda.",
+    "Cambiar de proyecto actualiza los dispositivos del creador y descarta destinos del proyecto anterior."
+  ],
+  "v.14.10.2026.r3.10:04": [
+    "Importa por hashtags: marca, local y dispositivo se acotan entre sí.",
+    "Starbucks Paseo de Gracia 103 ya tiene asociado el iPad físico ipad-admin-mupi.",
+    "Los destinos desconocidos o ambiguos se bloquean; las piezas se añaden a Por defecto."
+  ],
+  "v.14.10.2026.r4.10:16": [
+    "Un player trasladado usa el idIoT de su ficha actual, aunque el índice conserve el anterior.",
+    "Importación real Starbucks #1523: prueba exclusiva del iPad de Paseo de Gracia 103."
+  ],
+  "v.14.10.2026.r5.11:13": [
+    "Las importaciones distinguen etiquetas de búsqueda y destinos explícitos.",
+    "Las etiquetas inferidas del vídeo no añaden pantallas a la emisión.",
+    "Reimportar un vídeo conserva su dirección anterior al enriquecer etiquetas."
+  ],
+  "v.14.10.2026.r6.12:08": [
+    "Hilo musical por #cliente #hilomusical o #backgroundmusic: sólo a su destino configurado.",
+    "Nuevo uso Hilo musical al definir circuitos en Parrilla, conservando vídeo y audio.",
+    "Prueba en iPhone vertical con vídeo visible y giro corregido."
+  ],
+  "v.14.10.2026.r7.12:17": [
+    "Creador de incidencias: el mando de laboratorio puede girar la emisión (fault-rotate) y devolverla (fault-clear); sólo players virtual-lab-*.",
+    "El player declara en /signage/now la orientación que pinta de verdad (painted, paintedRotation), medida en pantalla.",
+    "El fallo inyectado se suma al giro del operador sin tocarlo y caduca solo a los 30 minutos."
+  ],
+  "v.14.10.2026.r8.12:48": [
+    "Stock: Proyecto → Circuito → Ubicación → Dispositivo, con destinos reales.",
+    "Guardar y distribuir añade a la playlist actual conservando las piezas y evitando duplicados.",
+    "Las tarjetas muestran Playlist y sus destinos al pasar el cursor."
+  ],
+  "v.14.10.2026.r9.13:27": [
+    "Bugito: el mando de laboratorio puede provocar tres incidencias más en un player virtual-lab-*: cambio de resolución (fault-canvas), popup encima del contenido (fault-popup) y pantalla a medio abrir (fault-half); fault-clear las retira.",
+    "El player declara en /signage/now lo que mide en pantalla: el lienzo (canvas, a pantalla completa), el % visible y el % tapado por capas ajenas.",
+    "Cada fallo caduca solo a los 30 minutos y se puede sumar a los demás."
+  ],
+  "v.14.10.2026.r16.21:13": [
+    "Bugito permite retirar por separado giro, resolución, popup y pantalla a medio abrir con fault-<tipo> off.",
+    "Los demás fallos conservan su estado y caducidad: el vigilante puede cerrar cada incidencia de Yokup de forma independiente."
   ]
 }

@@ -24,12 +24,13 @@
 // Ahora cada publicación cambia este literal → el navegador ve que sw.js ha
 // cambiado → install + activate → la despensa vieja se tira entera.
 // Lo mantiene al día ./deploy.sh, que ABORTA si no coincide con el sello.
-const CACHE = 'admira-shell-v.07.10.2026.r2.09:28';
+const CACHE = 'admira-shell-v.22.10.2026.r2.11:34';
 
 // Shell del canal: la HTML canónica + sus assets críticos same-origin.
 const SHELL = [
   '/',
   '/canal',
+  '/emergencia/',
   // El tótem (kiosko iPhone/iPad de los kioskos de prensa) es la OTRA página que tiene
   // que arrancar sin red tras un reinicio: es solo un envoltorio de /canal, pero si su
   // HTML no está en caché el kiosko se queda en blanco aunque el canal sí esté en disco.
@@ -38,6 +39,11 @@ const SHELL = [
   '/admira-nav.js',
   '/xpl-runtime.js',
   '/assets/player-pairing.js',
+  '/assets/import-priorities.js',
+  '/assets/emergency-player.js',
+  '/assets/mba-auto-sync.js',
+  '/assets/precision-sync.js',
+  '/assets/seamless-video.js',
   '/videoanalytics/xtore/conditional-music.mjs',
   '/videoanalytics/xtore/virtual-player.mjs',
   '/offline.html',
@@ -52,6 +58,11 @@ const CRITICAL = new Set([
   '/admira-nav.js',
   '/xpl-runtime.js',
   '/assets/player-pairing.js',
+  '/assets/import-priorities.js',
+  '/assets/emergency-player.js',
+  '/assets/mba-auto-sync.js',
+  '/assets/precision-sync.js',
+  '/assets/seamless-video.js',
   '/videoanalytics/xtore/conditional-music.mjs',
   '/videoanalytics/xtore/virtual-player.mjs',
   '/icon-192.png',
@@ -126,7 +137,7 @@ self.addEventListener('fetch', (e) => {
     // El player navega a /canal.html?embed=mupi → 308 → /canal?embed=mupi. Offline no hay
     // 308, así que para cualquier ruta /canal* caemos al shell de /canal cacheado; last resort /offline.html.
     const isCanal = /^\/canal(\.html)?$/.test(url.pathname);
-    const fallbacks = isCanal ? ['/canal', '/offline.html'] : ['/offline.html'];
+    const fallbacks = url.pathname==='/emergencia/' ? ['/emergencia/'] : isCanal ? ['/canal', '/offline.html'] : ['/offline.html'];
     e.respondWith(networkFirst(req, fallbacks));
     return;
   }

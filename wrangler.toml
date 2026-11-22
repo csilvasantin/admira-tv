@@ -2,6 +2,8 @@
 # El site estático vive en la raíz del repo; las Pages Functions en ./functions.
 name = "admira-tv"
 compatibility_date = "2024-09-23"
+# Inventario de Xpaces: fetch(cache: no-store) requiere esta capacidad de runtime.
+compatibility_flags = ["cache_option_enabled"]
 pages_build_output_dir = "."
 
 [[durable_objects.bindings]]
@@ -29,6 +31,23 @@ database_name = "admira-xtore-history"
 database_id = "1908cb29-fccf-418f-915c-4c0cbeb1376a"
 migrations_dir = "drizzle"
 
+# Audiencia del quiosco segmentado (8-oct-2026): la MISMA D1 que escribe mcp-ainimation.admira.store/audiencia/evento.
+# /audiencia/ (backoffice) → functions/audiencia/api con sesión + permiso digitalsignage-conditional. Recuentos anónimos, 90 días.
+[[d1_databases]]
+binding = "AUDIENCIA_DB"
+database_name = "kiosko-audiencia"
+database_id = "4b5f2c81-aadf-4b1a-a363-f991c5240613"
+
+# Modelo único de playlists (E1–E2, 8-oct-2026 · docs/playlists-modelo-unico.md): D1 «admira-programacion».
+# ACTIVA desde el 9-oct-2026: Carlos creó la base (wrangler d1 create, región WEUR) y el esquema sale de
+# migrations/programacion/ (npx wrangler d1 migrations apply admira-programacion --remote).
+# La leen /api/programacion (E3), /api/programacion/* (E4) y /api/programacion/importar (E5); el player aún no (E9).
+[[d1_databases]]
+binding = "PROGRAMACION_DB"
+database_name = "admira-programacion"
+database_id = "13926d62-95aa-4276-84ef-13ffddf884d2"
+migrations_dir = "migrations/programacion"
+
 # R2 de los vídeos explicativos de la lanzadera (/apps → hover ≥3s sobre el icono).
 # La Pages Function functions/apps/video/[file].js sirve GET /apps/video/<slug>.mp4
 # desde aquí, con soporte de Range. Sube cada vídeo con:
@@ -50,3 +69,9 @@ bucket_name = "admira-catalogo-imagenes"
 #   TG_CHAT      — chat_id del grupo AgoraMatrix
 #   LEADS_ADMIN  — token para leer/borrar /leads
 # Los VALORES viven en la bóveda admira-vault (secret get ...), nunca aquí.
+
+# Afluencia simulada de PortAventura NeXT, leída por la ficha Informar del player.
+[[d1_databases]]
+binding = "PARK_OCCUPANCY"
+database_name = "portaventura-demo-occupancy"
+database_id = "ba45140f-666b-4bde-b767-5865c2bbf6e7"

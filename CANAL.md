@@ -86,6 +86,46 @@ del bloque de control**; con una pieza vertical conserva el marco 9:16 al lado.
 Arranca **en mudo** (para que el autoplay funcione); al desmutear, en algunos
 navegadores hace falta un gesto (hay overlay «toca para arrancar» de respaldo).
 
+### Fallo inyectado «formato girado» · Creador de incidencias (DCL-34d5bbccb9cc227bb752a419)
+
+El ▤ Modo avanzado del plano (clearchannel-tv, `plano.html`) envía al player, por la cola
+`/locations/cmd`, una orden que lo estropea a propósito para comprobar que el agente detector
+abre la incidencia en Yokup y la cierra al volver a la normalidad:
+
+- `fault-rotate` (alias `fault-rotate-90|180|270`, `fault:rotate`) gira la emisión; `fault-clear`
+  la devuelve. Se **suma** al giro del operador (`rotation-N`) sin tocarlo, así que la vuelta deja
+  exactamente lo que había. Se guarda en `localStorage adtv_fault:<screen>` y **caduca sola a los
+  30 min** (también tras recargar; un `at` del futuro se rechaza).
+- **Sólo laboratorio.** El backend (omnipublicity-api `src/fault-lab.js`) responde 403 salvo para
+  players `virtual-lab-*` (el de pruebas es `virtual-lab-bugito`) con la cola de la propia
+  pantalla; el player, además, sólo la ejecuta si viene dirigida a él (un broadcast acusa
+  `failed`). Ninguna pantalla física está habilitada hasta tener un id dedicado (el MBP16 emite
+  como `macbookpro16`, que sale del hostname).
+- **Telemetría honesta.** `/signage/now` declara en `device.display` `paintedRotation` y `painted`
+  (horizontal | vertical respecto al panel), **medidos** del transform calculado de `#mupi`: en cada
+  POST y otra vez al terminar la transición del giro (.35 s). `rotation` sigue siendo el giro del
+  operador. No hay ningún campo de «prueba»: el detector compara lo pintado con lo que espera el plano.
+
+### Fallos de superficie · Bugito (DCL-5da4653d859552490fd5ae1d)
+
+El banco de pruebas Bugito (clearchannel-tv `bugito.html`: player virtual `virtual-lab-bugito` a la
+izquierda y Bugito, la piel diablillo de Admirito, a la derecha) manda tres fallos más por la misma cola y
+con las mismas salvaguardas (sólo `virtual-lab-*`, dirigidos, 30 min, `at` futuro rechazado). Se pueden
+sumar entre sí y `fault-clear` los retira todos (con el giro). Se guardan en `adtv_fault_surface:<screen>`.
+
+- `fault-canvas` · **cambio de resolución**: el lienzo (`#mupi`) toma la proporción contraria a la del
+  hueco (un panel 16:9 emite en un lienzo 9:16 con bandas), en editorial y en fill.
+- `fault-popup` · **popup encima**: una ventana «Aviso del sistema» (`#faultPopup`, 58vw × 46vh) encima de
+  la emisión. Simula un aviso del SO: lleva `data-adm-ok` (el vigilante ALWAYS ON TOP la respeta) y
+  `z-index` máximo (por encima de `#wrap`).
+- `fault-half` · **pantalla a medio abrir**: el contenido sólo ocupa la mitad de arriba del lienzo y abajo
+  asoma la persiana (fondo del propio marco, no una capa).
+
+Telemetría medida del DOM, sin marca de prueba, en `device.display`: `canvas` `{w,h}` (caja del lienzo sobre
+el panel, px CSS), `visible` (% del lienzo donde se ve `#stage`) y `overlay` (% de lo visible de `#stage`
+tapado por capas ajenas al player: rejilla 32×18 de `elementFromPoint`; lo que no cuelga de `#wrap` cuenta).
+El panel de un player virtual es su ventana (un iframe 16:9 dentro de un móvil vertical pinta en horizontal).
+
 ### Contrato de autonomía Digital Signage (DS)
 
 Al iniciar el player nativo en modo **Digital Signage**, la máquina queda autónoma:
@@ -206,6 +246,68 @@ emisión). Sin teclado (tablet / WebView) son totalmente inocuos.
   - Ejemplo: `TEST ⏭ Generated video ｜ Ø-Obsolete [74778881… · 311,5 KB · 5/27`
     ‖ `#video #genérico #visual #good #atraer`. Nada persistente, no ensucia la emisión.
 - En modo **DIRECTO** (`/direct`) o sin loop, muestran `TEST ⏭ · sin loop` y no tocan nada.
+
+## Playlists vivas por etiquetas (7-oct-2026)
+
+**Selección manual del Stock (14-oct-2026).** En `/parrilla/` → Nueva playlist → A mano, se puede buscar por título,
+tag o `#número` exacto, sin distinguir mayúsculas ni tildes, y filtrar por imagen, vídeo/animación o audio.
+Por ejemplo, `starbucks café` encuentra las piezas que contienen ambas palabras. «Mostrar más» da acceso a todos los
+resultados por tandas de 60; sólo se añaden las piezas marcadas. Cambiar la búsqueda, el formato o los tags conserva
+las marcas, y el contador indica cuántas quedan fuera del filtro actual. La selección se conserva mientras se edita
+el formulario; no se recupera al recargar. El selector manual ofrece archivos HTTPS reproducibles; no ofrece guiones,
+cápsulas de texto ni Xperiencias HTML (el previo manual de la Parrilla todavía no las soporta).
+
+Al cambiar de proyecto con el creador abierto se actualizan los destinos y se descartan los dispositivos del proyecto
+anterior. «Crear y asignar a Por defecto» sigue limitado a 200 piezas por pantalla, exige confirmación y sustituye la
+lista de los dispositivos marcados; si seguían una playlist viva, pasan a una lista manual. El caso de prueba de
+Starbucks usa pantallas y Stock simulados: no publica campañas reales del cliente.
+
+Al pedir su lista por defecto (`/api/playlist?screen=`), el player añade `circuit`, `w`, `h` y `lang`. Con eso el
+servidor le deduce las etiquetas (`circuito:`, `proyecto:`, `orientacion:`, `idioma:`, `pantalla:`, `todas`) y, si la
+pantalla no tiene piezas puestas a mano, le devuelve las de las **playlists vivas** cuyo destino cumpla: reglas de
+contenido por tags del Stock, resueltas en cada consulta (lo recién etiquetado entra solo). Se crean en
+`/parrilla/` → Nueva playlist → Por tag → Playlist viva. Lógica en `functions/api/_playlist-live.js`; pruebas en
+`playlist-viva.test.mjs`. El player no distingue de dónde vienen las piezas: usa el mismo carril «Por defecto».
+El borrador que componen las reglas llega marcado (`synthetic:true`, `origin`, `rev` de lo guardado y `liveRev`
+como huella de lo que sale): los editores lo enseñan en lectura y sólo pasa a lista manual con «Fijar a mano». El
+censo de etiquetas sólo lo escribe el player (`w`/`h`/`lang` o `player=1`); pruebas en `playlist-arreglos.test.mjs`.
+
+**Identificadores únicos de destino.** Tres niveles tienen una etiqueta que es de uno solo: `proyecto:<id>`,
+`xpacio:<id del Xpacio>` y `pantalla:<screen>` (p. ej. `proyecto:starbucks` · `xpacio:alsea-sbux-021` ·
+`pantalla:sbux-pg103-p1`). El destino de una regla se lee por facetas: misma clave = cualquiera, claves distintas
+= todas. La identidad de una pantalla se completa en este orden: lo que declara el player (`?project=`, `?xpace=`
+o `?loc=` en la URL del canal) › el registro de identidad que sube la Parrilla (`identity-sync`, KV
+`admira-tv:screen:identity:v1`) › el catálogo de Xpacios (ficha `/locations/<id>` del Xpacio declarado; índice
+pantalla→Xpacio en KV `admira-tv:screen:xpacio:v1`, rehecho por detrás porque el catálogo pesa 9 MB) › el
+proyecto de la parrilla por circuito › la marca del Xpacio. Con `?loc=` basta: circuito y proyecto se deducen.
+
+**idIoT como destino.** El nombre único de cada elemento IoT (`Starbucks_PaseodeGracia_103_Pantalla_1`) está guardado
+en la ficha de su Xpacio (`surfaces[i].idIoT` · `iot[]`, worker `omnipublicity-api`). Para admira.tv es otro
+identificador de la misma pantalla: la etiqueta `pantalla:starbucks-paseodegracia-103-pantalla-1`. La gana la pantalla
+cuyo player figura en la ficha (índice pantalla→Xpacio, campo `i`) o la que se declara con `?iot=<idIoT>` en la URL del
+canal; el servidor lo comprueba en `GET api.admira.store/locations/iot/<idIoT>` y, si existe y no contradice su Xpacio,
+le da además Xpacio, proyecto y circuito. En el editor se escribe el idIoT tal cual y se valida antes de aceptarlo.
+El alta de un equipo (`/alta.html` → `POST /locations/register`) le pone el idIoT sola: la respuesta lo trae en
+`idIoT`, la página lo enseña y añade `&iot=` al enlace del canal.
+El alta pide el **proyecto** (lista de `GET /locations/iot-projects` u «Otro»): viaja como `project`, se guarda en la
+ficha, es el primer tramo del idIoT y la etiqueta `proyecto:` de la pantalla.
+
+**Contenido dirigido por hashtag (7-oct-2026).** `addressedContent` (`_playlist-live.js`): una pieza del Stock cuya
+etiqueta, comparada con `destKey` (sin mayúsculas, tildes ni separadores), es el idIoT de la pantalla o su id de player
+se emite en ella; si es el nombre de su centro (idIoT sin `_Tipo_n`, o el id del Xpacio) va al centro: audio
+(`audio|music|locucion`) sólo a elementos `Altavoz`/`Audio`, visual sólo a pantallas y en su orientación. La etiqueta
+del cliente sola no emite. `GET /api/playlist` las funde en la lista si la pantalla no tiene piezas a mano y, si las
+tiene, las devuelve aparte en `auto` para que `canal.html` las añada sin tocar la lista manual. El worker del Stock
+(`pixer-eleven` r4) admite etiquetas de 80 caracteres y lee los hashtags del comentario, el título y el texto.
+La identidad de la pantalla se completa en CADA consulta, con memoria de 45–300 s por instancia (Stock, índice de
+pantallas, registro de identidad, parrilla) para no multiplicar lecturas.
+
+**Circuitos definidos.** Un circuito es un destino con nombre guardado junto a las reglas (`circuits[]` en
+`admira-tv:playlist:live:v1`): `{id, name, target:{all,any}}`. `applyCircuits` añade `circuito:<id>` a toda pantalla
+cuyas etiquetas PROPIAS cumplan la definición, al vuelo en cada consulta y en el censo del editor (no se guardan en las
+etiquetas recordadas: borrar un circuito surte efecto al momento). Se definen en `/parrilla/` → Playlist viva →
+«Guardar este destino como circuito» (`POST circuit-save` / `circuit-delete`, sólo con sesión). Un circuito no se
+define con otro circuito definido.
 
 ## Playlist (cola)
 

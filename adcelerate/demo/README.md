@@ -9,6 +9,21 @@ La geometría urbana proviene de `data/gracia-local.json` (OpenStreetMap, ODbL).
 
 ## Humano · exploración fotográfica a pie
 
+El launcher puede pedir el motor común con
+`https://admira.tv/adcelerate/demo/?view=human&site=starbucks&ax_demo=tv`.
+Sólo `ax_demo=tv` en esta ruta HTTPS de `admira.tv` o `www.admira.tv` carga
+`suite/experto.js` con las marcas `data-pata="tv"` y `data-admira-demo-engine`.
+La carga se deduplica y no ejecuta controles de emisión. La vista de calle
+propaga `readonly=1` al iframe fotográfico: los cambios de audiencia, música y
+zonas de taza conservan la vista local, pero no envían órdenes a pantallas ni
+actualizan la taza física. Las visitas ordinarias conservan esas integraciones.
+Sin ese parámetro,
+el arranque nativo permanece igual, incluido `?tour=dooh`.
+El Tour DooH existente recorre Vila, Jardinets y Lesseps; no incluye Starbucks.
+Este bootstrap no crea otro recorrido ni desactiva las integraciones operativas
+del gemelo. Su prueba se ejecuta con `node --test native-demo-bootstrap.test.mjs`
+desde la raíz del repositorio.
+
 Entrada directa: `/adcelerate/demo/?view=human`. El botón **Humano** de la barra y
 el antiguo modo humano de Cámara abren esta experiencia; ya no llevan al avatar de
 la maqueta. `/adcelerate/demo/` conserva el entorno 3D como vista general.
@@ -37,8 +52,11 @@ panorama de los paneles para el que fueron calibradas; no se arrastran a otra ca
 
 La inspección solo abre información y recomendaciones de demostración. No compra
 inventario, no emite anuncios ni contabiliza impactos del recorrido. Se conservan
-la hora, aforo, selección y capas del universo. **Mapa 3D** o Escape destruyen el
-renderer fotográfico y recuperan la cámara anterior. La tarjeta de audiencia de
+la hora, aforo, selección y capas del universo. **Mapa 3D** o Escape apagan el
+renderer fotográfico y recuperan la cámara anterior. La vista a pie queda aparcada
+y oculta dos minutos, sin Street View, audio, ruta, canal ni consultas de fondo:
+volver a pie dentro de ese plazo la reutiliza sin recargar Google (unos 0,3–0,5 s
+en lugar de 0,7–0,9 s). Pasado el plazo se destruye. La tarjeta de audiencia de
 la maqueta se oculta durante el modo humano para priorizar la imagen.
 
 El contrato versión 1 añade `walk-command`, `walk-state` y `support-select`.
@@ -49,13 +67,25 @@ resuelve las conexiones reales y descarta respuestas de navegación obsoletas.
 ## Recorrido entre quioscos
 
 El selector **Destino** y **Siguiente quiosco** alternan entre Vila de Gràcia,
-Jardinets y Lesseps. **Volver al quiosco** regresa a la entrada del destino seleccionado.
-Los cambios entre destinos son accesos directos a fotografías verificadas, no
-pasos ficticios por la calle. El selector, la ficha, el radar, el título y la URL
-siguen el destino actual. Enlaces reproducibles:
+Starbucks (Passeig de Gràcia 103), Jardinets y Lesseps. **Volver al quiosco** regresa
+a la entrada del destino seleccionado. El selector, la ficha, el radar, el título y
+la URL siguen el destino actual.
+
+Junto a **Destino**, el botón **A pie ×N / Directo** elige cómo ir; comparte el modo
+y la velocidad del Tour DooH (`travel` y `speed` en la URL). **A pie** camina por
+Street View la ruta catalogada que sale de la fotografía actual hacia la de entrada
+del destino (`js/destination-walk.js`), con el mismo motor, margen nativo de 0,6 s
+y relevos que el Paseo del tour: desde Jardinets o Vila hasta la puerta de Starbucks
+y de vuelta, o entre quioscos por el circuito. Al llegar a Starbucks la cámara mira
+a su entrada. Si no hay ruta catalogada desde la foto actual (por ejemplo, de
+Lesseps a Starbucks, o tras pasear a mano fuera de una ruta), el cambio es un acceso
+directo a la fotografía verificada, como en **Directo**, nunca pasos ficticios.
+Tomar el control (W/A/D o flechas del teclado, las flechas de Google, **Parar recorrido**) detiene el paseo
+donde esté; si un tramo deja de existir, aviso y salto directo. Enlaces reproducibles:
 
 - `/adcelerate/demo/?view=human&site=vila`
 - `/adcelerate/demo/?view=human&site=jardinets`
+- `/adcelerate/demo/?view=human&site=starbucks`
 - `/adcelerate/demo/?view=human&site=lesseps`
 
 El catálogo compartido `js/outdoor-sites.js` identifica Vila, Jardinets y Lesseps. Jardinets
@@ -156,14 +186,37 @@ una ruta comprobada, se detiene y ofrece control manual o una **Visita directa**
 explícita. No sustituye una calle sin conexión por un salto oculto.
 
 Las rutas dirigidas de `js/urban-route.js` proceden de conexiones de Google
-verificadas; su evidencia está en `data/urban-route-evidence.json`. El circuito completo recorre Vila → Jardinets (40 enlaces iniciales),
-Jardinets → Lesseps (137) y Lesseps → la vista conectada de Vila (98).
-La siguiente salida desde esa vista de Vila tiene 39 enlaces. Las conexiones
-que faltan en el SDK obligan a pasar por Vila, Matilde y Sant Joaquim: no se
-promete un trayecto recto por Gran de Gràcia.
+verificadas; su evidencia está en `data/urban-route-evidence.json`. El circuito
+recorre Vila → Jardinets (40 enlaces), Jardinets → Lesseps (115) y Lesseps → Vila
+(124); Jardinets → Vila (40) cubre empezar el tour en Jardinets. Starbucks no
+tiene pantalla y queda fuera del circuito, pero **Destino** camina Jardinets →
+Starbucks (29), Starbucks → Jardinets (30), Vila → Starbucks (58) y Starbucks → Vila
+(56) hasta su fotografía de entrada (`bNZ9…`, agosto de 2026).
 Cada enlace se comprueba de nuevo contra los enlaces del panorama cargado.
-La vuelta llega a otra fotografía conectada de Vila, donde se calibran las mismas
-dos pantallas: conserva sus identidades y evita saltar a la imagen inicial.
+
+Google renueva sus fotos y caduca IDs de panorama. El 21-oct-2026 el Paseo se
+rompía en el paso 9: la llegada conectada a Vila (`xyBUN…`) ya no existía y las
+tres fotografías calibradas de los quioscos habían quedado como islas, sin enlaces
+de entrada desde la red actual, que llega a 1–7 m de cada una por otra captura.
+Por eso una ruta puede empezar o terminar con un **relevo**: cambio explícito de
+fotografía en el mismo punto (≤ 10 m), catalogado en `handoffs` y en la evidencia,
+como «Abrir cruce conectado» en Mozart. Nunca cuenta como paso ni aparece en
+medio de una ruta. Así la llegada vuelve a ser la fotografía donde están medidas
+las pantallas.
+
+Para comprobar o rehacer las rutas (solo metadatos; Google sirve las imágenes en
+vivo y no se precargan ni guardan):
+
+```
+PLAYWRIGHT_PATH=/ruta/a/node_modules/playwright node tools/descubre-rutas-paseo.mjs --check
+PLAYWRIGHT_PATH=/ruta/a/node_modules/playwright node tools/descubre-rutas-paseo.mjs
+```
+
+A ×4–×8 cada tramo dura unos 0,6 s: es el margen que necesita la transición
+nativa del visor de Google antes del siguiente salto. Con 0,3 s el visor vuelve
+a la foto anterior y el paseo se corta (medido en headless con GPU Apple M4).
+Si aun así vuelve atrás, el paseo repite ese salto hasta tres veces, o acepta la
+llegada tardía de Google al destino, en lugar de pararse.
 La fecha corresponde siempre al panorama que se está mostrando.
 
 El panel distingue los tramos de calle de los 9 segundos de exposición. Pausar

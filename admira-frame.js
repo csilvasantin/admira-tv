@@ -31,7 +31,7 @@
   // Cerrado por defecto (Carlos, 6-oct-2026): la piel lo oculta hasta pulsar el ⌘ de la barra (#af-ico-bottom).
   (function () {
     if (window.top !== window.self || /(^|[?&])embed=/.test(location.search)) return;
-    var EXPERTO = "https://www.admiranext.com/suite/experto", V = "20261006-experto-cerrado-1";
+    var EXPERTO = "https://www.admiranext.com/suite/experto", V = "20261014-personajes-2";
     var css = document.createElement("link");
     css.rel = "stylesheet"; css.href = EXPERTO + ".css?v=" + V;
     document.head.appendChild(css);
@@ -211,7 +211,21 @@
     }
     function closeAll() { SIDES.forEach(function (s) { if (isOpen(s)) setOpen(s, false); }); }
 
-    scrim.addEventListener("click", closeAll);
+    // El velo cierra los paneles Y deja pasar el clic a lo que hay debajo (Carlos, 7-oct-2026: en
+    // /gestorColas el primer toque en «＋ Pedido en barra» tras abrir Avanzado solo cerraba el panel).
+    scrim.addEventListener("click", function (e) {
+      closeAll();
+      scrim.style.pointerEvents = "none";
+      var below = document.elementFromPoint(e.clientX, e.clientY);
+      setTimeout(function () { scrim.style.pointerEvents = ""; }, 250);
+      // Si debajo está el propio icono de un panel (☰ Opciones, ▤, ⌘), el clic YA era «cerrar»: no se
+      // reenvía, o lo volvería a abrir (Carlos, 7-oct-2026: «☰ otra vez no cierra»).
+      if (below && below.closest && below.closest(".af-ico, .af-panel")) return;
+      if (below && below !== scrim && !scrim.contains(below)) {
+        if (typeof below.focus === "function" && /^(INPUT|TEXTAREA|SELECT)$/.test(below.tagName)) below.focus();
+        below.click();
+      }
+    });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && anyOpen()) { e.preventDefault(); closeAll(); }
     });

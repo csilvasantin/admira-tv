@@ -1,0 +1,4 @@
+// Ajustes versionados. No hay claves: el reloj late en la flota sin secretos, como el Galleon.
+ADMIRA_WATCH_BUNDLE_ID = com.admira.tv.watchplayer
+ADMIRA_TEAM_ID =
+#include? "Secrets.xcconfig"

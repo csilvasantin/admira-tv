@@ -11,6 +11,18 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Admira.tv · Digital Signage Loop</title>
+<script>
+/* Marca blanca en la emisión (encargo 5671, demo Starbucks): con ?marca=<cliente> la pestaña y el icono
+   dejan de decir Admira. La emisión limpia (clean=1) ya no pinta nada encima; faltaba el título. */
+(function(){ try{
+  var m=(new URLSearchParams(location.search).get('marca')||'').toLowerCase();
+  if(!/^[a-z0-9][a-z0-9-]{0,40}$/.test(m)||m==='admira') return;
+  document.documentElement.setAttribute('data-marca',m);
+  document.title=m.split('-').map(function(w){return w.charAt(0).toUpperCase()+w.slice(1);}).join(' ')+' · Canal';
+  var i=document.querySelector('link[rel~="icon"]');
+  if(i) i.href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E';
+}catch(_){} })();
+</script>
 <meta name="description" content="Canal de cartelería vertical de Admira.tv: emite en bucle todo el media de Pixeria, con playlist, controles y configuración por pantalla/circuito.">
 <meta property="og:title" content="Admira.tv · Canal — en antena, en bucle">
 <meta property="og:description" content="Cartelería vertical: emite todo el Stock de Pixeria, segmentable por audiencia.">
@@ -37,11 +49,13 @@
 <!-- BUILD canal v.11.09.2026.r64.18:50 · EMISIÓN POR TIPOLOGÍA (Xtore): el bus v2.2 trae label.kind (person|car|motorcycle|bicycle) y decision.lane (Matrix|TopGun|Persona|Coche|Moto|Bici|neutral); nuevo hecho XPL audKind; las reglas de la matriz casan también por kind (campo kind, tag kind:<k> o id r-coche/r-moto/r-bici/r-persona); un kind no-person nunca casa reglas de sexo m/f; /forcecam coche|moto|bici|persona simula tipologías; evento audience al padre lleva kind+lane; rótulo «CONDICIONAL · playlist normal» cuando la regla que manda no fija assets ni tema; ?seg_api= para matrices de prueba. -->
 <!-- BUILD canal v.11.09.2026.r65.18:58 · PUENTE DESDE ADMIRA.TV: bridgeOriginAllowed admite https://admira.tv y https://www.admira.tv, y el postMessage acepta source 'admira-tv-panel' como alias de 'xpaceos-robot-cli' (panel Xtore → iframe del canal). -->
 <!-- BUILD canal v.16.09.2026.r66.09:23 · LA EDAD DESCONOCIDA YA NO ES «ADULTO» (encargo #3355 de Morfeo · FLT-100491): el consumidor del bus lee primero decision.age_seg —el vocabulario de Pixeria que casan las reglas age de la matriz— y si no lo hay traduce label.age_band con AUD_AGE_MAP. Lo que no se reconoce (unknown, vacío, valor nuevo) viaja como null, no como adulto: las reglas de edad no casan y manda el catch-all, en vez de emitir contenido de adulto sobre una persona sin clasificar. -->
+<!-- CREADOR DE INCIDENCIAS (DCL-34d5bbccb9cc227bb752a419) · FORMATO GIRADO: fault-rotate[-90|-180|-270] / fault-clear por /locations/cmd, sólo dirigidas a ESTA pantalla (el backend las limita a pantallas de laboratorio) y con caducidad de 30 min; se suma al giro del operador sin tocarlo. /signage/now declara display.paintedRotation y display.painted medidos del DOM, sin marca de prueba. -->
+<!-- BUGITO (DCL-5da4653d859552490fd5ae1d) · FALLOS DE SUPERFICIE del banco de pruebas Bugito: fault-canvas (cambio de resolución: lienzo de proporción contraria), fault-popup (aviso del sistema encima) y fault-half (pantalla a medio abrir), con las mismas salvaguardas y caducidad que fault-rotate; fault-clear los retira todos. /signage/now declara display.canvas, display.visible y display.overlay medidos del DOM, sin marca de prueba; el panel de un player virtual es su ventana. -->
 <!-- Chrome "portería" SOLO al navegar la página; NO cuando se emite/empotra (embed=mupi/clean=1/chrome=0),
      para no ensuciar la emisión a pantalla completa. -->
 <script>(function(){try{var p=new URLSearchParams(location.search);
   if(p.get('chrome')==='0'||p.get('clean')==='1'||p.get('embed')==='mupi')return;
-  var s=document.createElement('script');s.src='/admira-nav.js?v=04.08.2026.r4';
+  var s=document.createElement('script');s.src='/admira-nav.js?v=13.10.2026.r2.1854';
   s.setAttribute('data-active','canal');s.setAttribute('data-title','Canal en antena');document.head.appendChild(s);
 }catch(e){}})();</script>
 <!-- SW disco-primero (r44): el canal en modo player (embed=mupi) NO carga admira-nav.js,
@@ -53,9 +67,13 @@
 <!-- Motor condicional XPL (catálogo de hechos/acciones + engine). Copia vendorizada
      del canónico xpaceos/admira-xp/scripts/xpl-runtime.js — el adapter XPLCanal (abajo,
      en el script principal) lo usa para que las reglas conduzcan el contenido real. -->
-<script src="xpl-runtime.js?v=07.10.2026.r2.0928"></script>
+<script src="/assets/mba-auto-sync.js?v=20261029-auto1"></script>
+<script src="/assets/precision-sync.js?v=20261029-fine3"></script>
+<script src="/playout-group-math.js?v=12.11.2026.r-group2"></script>
+<script src="/assets/showsync.js?v=12.11.2026.r1"></script>
+<script src="xpl-runtime.js?v=22.10.2026.r2.1134"></script>
 <script>
-  window.ADMIRA_VERSION='v.07.10.2026.r2.09:28';
+  window.ADMIRA_VERSION='v.22.10.2026.r2.11:34';
   const __adtvParams = new URLSearchParams(location.search);
   const __adtvClean = __adtvParams.get('chrome') === '0' || __adtvParams.get('clean') === '1' || __adtvParams.get('embed') === 'mupi';
   if (__adtvClean) document.documentElement.classList.add('clean');
@@ -162,12 +180,29 @@
   .screen-fit #wrap{ padding:0; gap:0; }
   .screen-fit #mupi{ width:100vw; height:100vh; max-width:none; max-height:none; border-radius:0; box-shadow:none; }
   .screen-fit .skel-stage{ width:100%; height:100%; max-height:none; aspect-ratio:auto; border:0; border-radius:0; }
+  /* Bugito (DCL-5da4653d…): fallos de superficie del banco de pruebas. «A medio abrir»: el contenido
+     sólo ocupa la mitad de arriba y abajo asoma la persiana (fondo del propio marco, no una capa). */
+  #mupi.fault-half #stage{ bottom:50% !important; overflow:hidden; }
+  #mupi.fault-half{ background:repeating-linear-gradient(180deg,#2b313a 0 16px,#12161b 16px 21px); }
+  #faultPopup{ position:fixed; z-index:2147483647; left:50%; top:50%; transform:translate(-50%,-50%); width:58vw; min-height:46vh;
+    display:flex; flex-direction:column; background:#eceff3; color:#1b2027; border-radius:1.2vmin; overflow:hidden;
+    box-shadow:0 2vmin 6vmin rgba(0,0,0,.6); font:clamp(11px,2.2vmin,22px)/1.35 -apple-system,"Segoe UI",Roboto,sans-serif; }
+  #faultPopup .fp-bar{ display:flex; justify-content:space-between; padding:1.2vmin 1.8vmin; background:#d5dae1; font-weight:600; }
+  #faultPopup .fp-body{ flex:1; padding:3vmin 3.2vmin; display:flex; flex-direction:column; gap:1.4vmin; }
+  #faultPopup .fp-body b{ font-size:1.5em; }
+  #faultPopup .fp-btns{ display:flex; justify-content:flex-end; gap:1.6vmin; padding:2vmin 3vmin; }
+  #faultPopup .fp-btns span{ padding:1vmin 2.4vmin; border-radius:.8vmin; background:#fff; border:1px solid #b8c0cb; }
+  #faultPopup .fp-btns .fp-pri{ background:#2f6fe4; color:#fff; border-color:#2f6fe4; }
   /* MODO EXTENDIDO: cada player enseña una tesela del mismo lienzo. */
+  /* PANTALLA DE CINE (12-nov-2026): el cursor desaparece a los 2 s de reposo y sólo vuelve al mover el ratón. */
+  html.cursor-idle, html.cursor-idle *{ cursor:none!important; }
   #stage.extended-tile{overflow:hidden;display:block}
   #stage.extended-tile>video,#stage.extended-tile>img{
     position:absolute!important;max-width:none!important;max-height:none!important;
-    width:calc(var(--wall-cols,1)*100%)!important;height:calc(var(--wall-rows,1)*100%)!important;
-    left:calc(var(--wall-col,0)*-100%)!important;top:calc(var(--wall-row,0)*-100%)!important;
+    /* --wall-sx/sy = 1/ancho y 1/alto de la tesela; --wall-x/y = desplazamiento en teselas.
+       Con rejilla equivale a cols/rows y col/row; con tiras (Mac Mini V·H·V) cada tira tiene su ancho. */
+    width:calc(var(--wall-sx,var(--wall-cols,1))*100%)!important;height:calc(var(--wall-sy,var(--wall-rows,1))*100%)!important;
+    left:calc(var(--wall-x,var(--wall-col,0))*-100%)!important;top:calc(var(--wall-y,var(--wall-row,0))*-100%)!important;
     object-fit:fill!important
   }
   /* Oculta el botón de play NATIVO del navegador (Samsung Internet/WebView/iOS) que
@@ -240,6 +275,10 @@
     border:1px solid rgba(125,255,208,.5); border-radius:999px; color:#7dffd0;
     background:rgba(57,211,83,.09); font-size:13px; font-weight:800; letter-spacing:.06em; }
   #localInfo .li-grid{ display:grid; grid-template-columns:max-content minmax(0,1fr); gap:6px 13px; }
+  /* Estado de la playlist: un segmento por pieza · verde en disco · amarillo bajando · rojo pendiente · gris en línea. */
+  .pl-bar{ display:flex; gap:1px; height:8px; margin-top:10px; border-radius:3px; overflow:hidden; }
+  .pl-bar i{ flex:1; min-width:1px; background:#e04a4a; }
+  .pl-bar i.g{ background:#2fd27a; } .pl-bar i.y{ background:#ffd23f; } .pl-bar i.o{ background:#6b7785; } .pl-bar i.cur{ outline:1px solid #fff; outline-offset:-1px; }
   #localInfo .li-k{ color:#7994a6; text-transform:uppercase; letter-spacing:.08em; }
   #localInfo .li-v{ color:#cfeaff; min-width:0; overflow-wrap:anywhere; }
   #localInfo .li-v.ok{ color:#78ff9d; text-shadow:0 0 7px rgba(67,255,133,.45); }
@@ -364,6 +403,7 @@
     <div class="li-title" id="li-title">sin contenido</div>
     <div class="li-primary-tag" id="li-primary-tag" hidden></div>
     <div class="li-grid" id="li-grid"></div>
+    <div class="pl-bar" id="li-plbar" aria-label="Estado de descarga de la playlist"></div>
     <div class="li-tags" id="li-tags"></div>
     <div class="li-audio muted" id="li-audio" role="img" aria-label="Audio silenciado"><span class="li-audio-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="li-audio-label" id="li-audio-label">MUTE</span></div>
   </aside>
@@ -399,7 +439,22 @@
   <aside id="chan"></aside>
 </div>
 
-<script src="/assets/player-pairing.js?v=07.10.2026.r2.0928"></script>
+<script src="/assets/seamless-video.js?v=22.10.2026.r2.1134"></script>
+<script src="/shared/park-player-info.js"></script>
+<script>
+(function(){
+  try {
+    const q=new URLSearchParams(location.search),screen=q.get('screen')||localStorage.getItem('adtv_screen');
+    if(!screen||q.has('preview')||!JSON.parse(localStorage.getItem('adtv_import_priority:'+screen))?.emergency)return;
+    document.documentElement.style.visibility='hidden';
+    const dest=new URL('/emergencia/',location.origin);
+    dest.searchParams.set('screen',screen);dest.searchParams.set('back',location.pathname+location.search+location.hash);
+    location.replace(dest.href);
+  }catch{}
+})();
+</script>
+<script src="/assets/import-priorities.js"></script>
+<script src="/assets/player-pairing.js?v=22.10.2026.r2.1134"></script>
 <script>
 // Stock desde api.admira.store (Cloudflare, mismo infra que admira.tv) en vez del R2
 // directo (pub-…r2.dev): más resiliente y evita bloqueos de DNS/filtrado en algunas
@@ -412,6 +467,7 @@ const MEDIA = ['video','animation','image','digital-twin','audio','music','locuc
 // descargue y se pinte: es un documento que corre solo dentro de un iframe, así
 // que ni se precachea ni se captura como fotograma. Ver INTERACTIVO más abajo.
 const KIND = { video:'video', animation:'video', image:'image', 'digital-twin':'image', 'twin-npc':'image', audio:'audio', music:'audio', locucion:'audio', interactive:'interactive', xperiencia:'interactive' };
+function playlistAssetKind(it){ const kind=KIND[String(it&&(it.assetType||it.type)||'').trim().toLowerCase()]; return typeof kind==='string'?kind:'image'; }
 const qs = new URLSearchParams(location.search);
 const pairingReady = window.AdmiraPlayerPairing?.ready || Promise.resolve();
 function programScreen(){return window.AdmiraPlayerPairing?.source?.screen || scr.screen;}
@@ -458,7 +514,13 @@ const save = (k,v)=>{ try{ localStorage.setItem(k,v); }catch(_){} };
 const AUDIENCE_REMOTE = /^(remote|remota|bus)$/i.test(qs.get('audience')||'') || /^(1|on|true|yes)$/i.test(qs.get('va')||'');
 const AUDIENCE_API = String(qs.get('audience_api')||'https://mcp-tv.admira.store').replace(/\/+$/,'');
 const segSaved = JSON.parse(LS('adtv_seg','{}')||'{}');
+// ?ids=<a>,<b>,… (Carlos, 29-oct-2026 · misión DCL-fb1c7a60): piezas CONCRETAS del Stock para este
+// player, p. ej. la lista de 3 de cada Xperiencia del mapa de admiranext.com. Va por el mismo camino
+// que los assets de una regla de la matriz (seg.ids): resolveMatrixAssets trae las que no estén entre
+// las 300 recientes y el precache las baja. Si ninguna está, el player sigue con su ?tag= como siempre.
+const URL_IDS=[...new Set(String(qs.get('ids')||'').split(',').map(s=>s.trim()).filter(s=>/^[A-Za-z0-9-]{1,80}$/.test(s)))].slice(0,12);
 const seg = {
+  ids: URL_IDS.length ? URL_IDS.slice() : null,
   medio: qs.get('medio')||segSaved.medio||'all', audience: (AUDIENCE_REMOTE&&/^(remote|remota|bus)$/i.test(qs.get('audience')||''))?'all':(qs.get('audience')||segSaved.audience||'all'),
   category: qs.get('category')||segSaved.category||'all', age: qs.get('age')||segSaved.age||'all',
   slot: qs.get('slot')||segSaved.slot||'all', tag: (qs.get('tag')||segSaved.tag||'').toLowerCase().trim(),
@@ -518,7 +580,7 @@ if(qs.get('machine')) save('adtv_machine', scr.machine);
 // ('all') en vez de la suya, y el proof-of-play no se imputa. El id = screen sin '-mupi'.
 if(!scr.circuit && scr.screen){ scr.circuit = String(scr.screen).replace(/-mupi$/,''); save('adtv_circuit', scr.circuit); }
 let muted  = qs.has('muted') ? qs.get('muted') !== '0' : (LS('adtv_muted','1'))==='1';
-let volume = Math.max(0,Math.min(1,parseFloat(qs.get('volume')||LS('adtv_vol','1'))));
+let volume = (v=>{ let n=parseFloat(v); if(!Number.isFinite(n)) n=1; if(n>1) n=n/100; return Math.max(0,Math.min(1,n)); })(qs.get('volume')||LS('adtv_vol','1'));
 var AUDIO_METER=null;
 var _audioStateTimer=0;
 function playerAudioState(){
@@ -561,8 +623,17 @@ const URL_TAG=(qs.get('tag')||'').toLowerCase().trim();
 // remoto pisándola en bucle.
 const URL_SYNC = syncParam!=null;
 let _liveMode=false;  // modo pedido EN VIVO por el operador (cmd sincro/local/condicional/modo) — manda sobre pollMode
+// Equivalencias de etiquetas (7-oct-2026, limpieza del vocabulario del Stock): sinónimos en inglés y plurales
+// apuntan a UNA forma. Quien siga pidiendo «tech» o «gaming» (mando, matriz condicional, ?tag=) encuentra lo mismo.
+// La MISMA tabla vive en /parrilla/ y en functions/api/_playlist-live.js; tags-alias.test.mjs comprueba que coinciden.
+const TAG_ALIAS={music:"musica",muscia:"musica",technology:"tecnologia",tech:"tecnologia",business:"negocio",creativity:"creatividad",ai:"ia",gaming:"videojuego",videojuegos:"videojuego",robotics:"robotica",historias:"historia",bebida:"bebidas",canciones:"cancion",robot:"robots",comics:"comic",curiosidad:"curiosidades",oferta:"ofertas",artistas:"artista",pelicula:"peliculas",personaje:"personajes",herramienta:"herramientas"};
 const LIVE_TAG_KEY='adtv_live_tag:'+(scr.screen||scr.circuit||scr.machine||'unbound');
 const _storedLiveTag=canonicalPlayTag(LS(LIVE_TAG_KEY,''));
+// Cuándo se puso el tag en vivo: una orden NUEVA del panel /players (revisión posterior) manda sobre él.
+let _liveTagAt=+LS(LIVE_TAG_KEY+':at','0')||0;
+// Tag en vivo sin piezas → playlist normal y aviso al mando (sin borrar el tag).
+let _liveTagFallback=false, _liveTagEmpty='';
+let _liveTagRequested=_storedLiveTag;
 let _liveTag=!!_storedLiveTag;   // playlist alternativa puesta EN VIVO desde el mando
 if(_liveTag) seg.tag=_storedLiveTag;
 if(URL_TAG && modeParam==null && syncParam==null){ syncOn=false; playoutMode='local'; }
@@ -576,6 +647,7 @@ if(PREVIEW.on){ syncOn=false; playoutMode='local'; }
 save('adtv_sync_slot',String(syncSlotSec));
 save('adtv_mode',playoutMode);
 
+let importPriorityState=null, priorityList=null;
 let all=[], playlist=[], cur=-1, seenSig='', timer=null, barTimer=null, mediaEl=null, feedTimer=null, xplTimer=null;
 let customOrder=[]; try{ const o=JSON.parse(LS('adtv_order','[]')); if(Array.isArray(o)) customOrder=o; }catch(_){}
 // Contenidos añadidos por su número persistente de Stock desde el mando experto.
@@ -596,8 +668,19 @@ let pendingImport=null, _measuring=false, _statusT=null, _statusT2=null;
 let directOn=false; try{ if(localStorage.getItem('adtv_direct')) directOn=true; }catch(_){}
 if(syncOn&&directOn){ directOn=false; try{ localStorage.removeItem('adtv_direct'); }catch(_){} }
 let applyingXpl=false;
-let paused=false, usesAdv=false, advTotal=0, advElapsed=0, advStart=0;
+// Operator intent survives feed refreshes, watchdog reloads and delayed media callbacks.
+const PAUSE_INTENT_KEY='adtv_operator_pause:'+(scr.screen||scr.circuit||scr.machine||'unbound');
+let paused=LS(PAUSE_INTENT_KEY,'0')==='1', usesAdv=false, advTotal=0, advElapsed=0, advStart=0;
 let syncTimeOffset=0;
+// Common HTTPS four-timestamp clock. Wall-clock changes cannot move an acquired timeline.
+var _precisionClock=window.AdmiraPrecisionSync&&AdmiraPrecisionSync.createClock({
+  load:()=>JSON.parse(localStorage.getItem('adtv_precision_clock')||'null'),
+  save:value=>localStorage.setItem('adtv_precision_clock',JSON.stringify(value))
+});
+var _precisionServo=window.AdmiraPrecisionSync&&AdmiraPrecisionSync.createServo({strategy:qs.get('syncservo')||'auto'});
+const PRECISION_CLOCK_URL='https://brain.digitalavatar.ai/sync/clock';
+var _precisionRefreshTimer=null, _precisionBoundaryAt=0, _precisionRefreshing=false;
+var _precisionFrames=new WeakMap();
 // SINCRO: máster central (única autoridad). Si está cargado, manda sobre el cálculo
 // local → todas las pantallas en sync emiten EXACTAMENTE lo mismo (mismo orden+reloj).
 // dominio propio: LaLiga bloquea workers.dev en horas de fútbol, FLT-1633
@@ -612,20 +695,78 @@ function extendedItem(){
   const raw=_extendedAssignment.item;
   return Object.assign({},raw,{_num:raw.num,motor:'mural extendido',category:'extendido'});
 }
+// En DUAL H·V la tesela es la pantalla entera; si falta la versión de su orientación, la otra se
+// pinta con el marco editorial de siempre (blur-fill) en vez de estirarla.
+function _extendedFills(){ return !!(_extendedAssignment&&!(_extendedAssignment.tile&&_extendedAssignment.tile.fit==='editorial')); }
 function paintExtendedTile(){
-  const tile=_extendedAssignment&&_extendedAssignment.tile;
+  const tile=_extendedFills()&&_extendedAssignment.tile;
   stage.classList.toggle('extended-tile',!!tile);
   if(!tile) return;
   stage.style.setProperty('--wall-cols',String(tile.cols||1)); stage.style.setProperty('--wall-rows',String(tile.rows||1));
   stage.style.setProperty('--wall-col',String(tile.col||0)); stage.style.setProperty('--wall-row',String(tile.row||0));
+  const cols=Math.max(1,Number(tile.cols)||1), rows=Math.max(1,Number(tile.rows)||1);
+  const w=Number(tile.w)>0?Number(tile.w):1/cols, h=Number(tile.h)>0?Number(tile.h):1/rows;
+  const x=Number.isFinite(Number(tile.x))?Number(tile.x):(tile.col||0)/cols, y=Number.isFinite(Number(tile.y))?Number(tile.y):(tile.row||0)/rows;
+  stage.style.setProperty('--wall-sx',String(1/w)); stage.style.setProperty('--wall-sy',String(1/h));
+  stage.style.setProperty('--wall-x',String(x/w)); stage.style.setProperty('--wall-y',String(y/h));
 }
 function clearExtendedAssignment(){
   if(!_extendedAssignment) return false;
   _extendedAssignment=null; _extendedClockOffset=0; paintExtendedTile(); seenSig=''; return true;
 }
+var _mbaAutoCoordinator=null, _mbaPreparedRevision='';
+function applyMBAAutoSnapshot(snapshot,offset){
+  if(!syncOn||!snapshot) return;
+  const changed=!SYNC_REMOTE||SYNC_REMOTE.autoRevision!==snapshot.revision;
+  SYNC_REMOTE={items:snapshot.items,slotMs:20000,offset,epochMs:snapshot.epochMs,autoRevision:snapshot.revision};
+  _syncOwnPlaylist=true;
+  if(changed){ _syncSig='mba:'+snapshot.revision; rebuild(true); }
+}
+async function fetchMBAAutoState(){
+  const api=window.AdmiraMBAAutoSync;
+  if(!api||!api.isTargetScreen(scr.screen)||!syncOn) return false;
+  if(!_mbaAutoCoordinator) _mbaAutoCoordinator=api.create({
+    serverNow:()=>syncNow(),
+    onChange:applyMBAAutoSnapshot,
+    onClock:offset=>{ if(SYNC_REMOTE&&SYNC_REMOTE.autoRevision) SYNC_REMOTE.offset=offset; }
+  });
+  try{
+    const r=await fetch('https://brain.digitalavatar.ai/sync/mba/state?screen='+encodeURIComponent(scr.screen)+'&t='+Date.now(),{cache:'no-store'});
+    if(!r.ok) throw new Error('mba sync http '+r.status);
+    const packet=await r.json(), receivedAt=Date.now();
+    const active=_mbaAutoCoordinator.receive(packet,receivedAt);
+    applyMBAAutoSnapshot(active,_mbaAutoCoordinator.offset);
+    try{localStorage.setItem('adtv_mba_auto_state',JSON.stringify({packet,offset:_mbaAutoCoordinator.offset}));}catch(_){}
+    const pending=_mbaAutoCoordinator.pending;
+    if(pending&&pending.revision!==_mbaPreparedRevision){
+      _mbaPreparedRevision=pending.revision;
+      const changed=pending.items.filter(i=>!active.items.some(a=>a.id===i.id&&a.url===i.url));
+      // Download new assets ahead of the common activation; never mutate the active timeline.
+      Promise.resolve().then(async()=>{for(const item of changed){try{await fetchToCache(item);}catch(_){}}});
+    }
+    return true;
+  }catch(error){
+    if(_mbaAutoCoordinator.current){applyMBAAutoSnapshot(_mbaAutoCoordinator.current,_mbaAutoCoordinator.offset);return true;}
+    try{
+      const saved=JSON.parse(localStorage.getItem('adtv_mba_auto_state')||'null');
+      if(saved&&saved.packet&&Number.isFinite(saved.offset)){
+        saved.packet.serverNow=Date.now()+saved.offset;
+        const active=_mbaAutoCoordinator.receive(saved.packet,Date.now());
+        applyMBAAutoSnapshot(active,_mbaAutoCoordinator.offset);return true;
+      }
+    }catch(_){}
+    console.warn('[canal] MBA auto sincro no disponible; conserva la fuente anterior',String(error&&error.message||error));
+    return false;
+  }
+}
 async function fetchSyncState(){
+  if(typeof fetchMBAAutoState==='function'&&await fetchMBAAutoState()) return;
   try{
     const d=await fetch(SYNC_API+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(new Error('http '+r.status)));
+    // Measure when the clock arrives. Fetching the screen's theme below can take
+    // seconds; subtracting that later time would shift each screen differently.
+    const clockReceivedAt=Date.now();
+    const masterClockOffset=(d&&Number(d.serverNow)||clockReceivedAt)-clockReceivedAt;
     if(d&&Array.isArray(d.items)&&d.items.length){
       let items=d.items;
       // SINCRO POR KIOSKO (Carlos, 7-sep-2026: teléfonos físicos y kioskos digitales al fotograma,
@@ -666,16 +807,14 @@ async function fetchSyncState(){
       // en antena cada 30 s aunque el máster fuera idéntico (re-decode + parpadeo + un
       // pase falso de proof-of-play por sondeo). Ahora solo si el máster CAMBIÓ o si
       // veníamos sin máster (boot, re-encendido de sincro, o el toggle lo anuló).
-      // La duración forma parte del contrato de sincro. El worker conserva 20 s como
-      // respaldo, pero cada cápsula con metadatos gobierna su tramo completo. Mezclamos
-      // también el inventario técnico local: ya conoce la duración de los assets en disco
-      // aunque una playlist antigua todavía haya publicado `dur:0`.
-      items=items.map(i=>{ const tech=(typeof _cacheTech!=='undefined'&&_cacheTech.get)?_cacheTech.get(String(i.id)):null;
-        const dur=Number(i._dur||i.dur||(tech&&tech.duration))||0;
-        return Object.assign({},i,{_dur:dur>0?dur:0}); });
+      // Only published durations govern a shared timeline. A decoder/cache may learn
+      // a different value, but cannot move this screen's boundaries independently.
+      // Legacy sources without duration retain the master's common fallback slot.
+      items=items.map(i=>{const dur=Number(i._dur||i.dur)||0;
+        return Object.assign({},i,{_dur:dur>0?dur:0,_syncDurationLocked:true});});
       const sig=items.map(i=>i.id+':'+Math.round(Number(i._dur||i.dur)||0)).join(',')+'|'+(d.slotMs||20000)+'|'+leader;
       const hadRemote=!!SYNC_REMOTE;
-      SYNC_REMOTE={ items, slotMs:d.slotMs||20000, offset:(d.serverNow||Date.now())-Date.now() };   // el reloj del máster SIEMPRE fresco: no necesita rebuild
+      SYNC_REMOTE={ items, slotMs:d.slotMs||20000, offset:masterClockOffset };   // reloj medido antes de descargar el tema
       if(syncOn && (sig!==_syncSig || !hadRemote)){ _syncSig=sig; rebuild(true); }
       else if(syncOn){ try{ setLive('SINCRO '+(_syncOwnPlaylist?('KIOSKO '+scr.screen):'CANAL · máster global')+' · '+playlist.length+' en loop', playlist.length>0); }catch(_){} }   // tras un fallo con firma igual, el rótulo no puede seguir diciendo SIN MÁSTER
     }
@@ -700,8 +839,9 @@ function madridSlot(){ let h=12; try{ h=+new Date().toLocaleString('en-US',{hour
 function screenLbl(){ $('screenLbl').textContent = scr.name ? ('📍 '+scr.name+(scr.screen?(' · '+scr.screen):'')) : (scr.screen?('📍 '+scr.screen):''); const nc=$('nocirc'); if(nc) nc.classList.toggle('show', !scr.circuit); }
 function normTag(v){ return String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); }
 function canonicalAdmiraMode(v){ const m=normTag(v); if(['sync','sincro','sincronizado','admiratvsincro'].includes(m)) return 'sync'; if(['conditional','condicional','xpl','admiratvcondicional'].includes(m)) return 'conditional'; return 'local'; }
-function canonicalPlayTag(v){ const t=normTag(v).replace(/^#/,'').replace(/\s+/g,'-'); if(['music','musica','muscia'].includes(t)) return 'musica'; if(['tecnologia','technology','tech'].includes(t)) return 'tecnologia'; return t; }
-function tagNeedles(v){ const t=canonicalPlayTag(v); if(t==='musica') return ['musica','music','muscia']; if(t==='tecnologia') return ['tecnologia','technology','tech']; return [t]; }
+
+function canonicalPlayTag(v){ const t=normTag(v).replace(/^#/,'').replace(/\s+/g,'-'); return TAG_ALIAS[t]||t; }
+function tagNeedles(v){ const t=canonicalPlayTag(v); return [t].concat(Object.keys(TAG_ALIAS).filter(k=>TAG_ALIAS[k]===t)); }
 function matchesSeg(it,s){
   if(s.ids&&s.ids.length){ return s.ids.indexOf(it.id)>=0; }   // assets CONCRETOS elegidos en el CMS → solo esos
   const k=KIND[it.type];
@@ -812,9 +952,11 @@ function applyAudio(){
   // This acknowledges audio configuration, not successful autoplay or speaker output.
   try{ if(XTORE_PARENT)window.parent.postMessage({source:'admira-tv-canal',event:'audio-state',...localInfoRemoteAudio()},XTORE_PARENT); }catch(_){}
 }
+// Volumen en 0–1 o en % (12-nov-2026, Mac Mini: «volume 39» llegaba como 39 y se recortaba a 1 → 100 %).
+function normVolume(v,fallback){ let n=parseFloat(v); if(!Number.isFinite(n)) return fallback; if(n>1) n=n/100; return Math.max(0,Math.min(1,n)); }
 function setAudio(on, level){
   muted=!on;
-  if(on) volume=Math.max(0.1,Math.min(1,parseFloat(level)||volume||1));
+  if(on){ const n=normVolume(level,NaN); volume=Number.isFinite(n)&&n>0?Math.max(0.1,n):(volume||1); }
   applyAudio();
   if(on&&mediaEl&&mediaEl.play&&!paused&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{ try{ tap.classList.add('show'); }catch(_){} });
 }
@@ -826,7 +968,7 @@ function barFromAdv(){ const el=advElapsed+(paused?0:Date.now()-advStart); bar.s
 // en kiosko (el modo del player 24/7) y era el timer más frecuente del canal (8,3/s)
 // pintando lo invisible. El avance real del bucle (timer=setTimeout(next,ms)) NO se toca.
 function startBar(){ stopBar(); if(__adtvClean) return; barTimer=setInterval(barFromAdv,120); }
-function startAdv(ms){ usesAdv=true; advTotal=ms; advElapsed=0; advStart=Date.now(); clearTimeout(timer); timer=setTimeout(next,ms); startBar(); }
+function startAdv(ms){ usesAdv=true; advTotal=ms; advElapsed=0; advStart=Date.now(); clearTimeout(timer); timer=null; if(paused)return; timer=setTimeout(next,ms); startBar(); }
 // ── RANURA EDITORIAL (r58): segundos que OCUPA una pieza en la emisión local ──────
 // Una sola regla para reproducir, para el proof-of-play (/emit) y para lo que se
 // publica al mando (/signage/now y /control/playlist), así los tres cuentan lo mismo:
@@ -840,18 +982,76 @@ function startAdv(ms){ usesAdv=true; advTotal=ms; advElapsed=0; advStart=Date.no
 function editorialSec(it){
   const k=KIND[(it&&it.type)||'image']||'image';
   if(k==='video') return Math.max(0,Number(it&&it._dur)||0);
-  if(k==='audio'&&typeof xtoreMusicEnabled==='function'&&xtoreMusicEnabled())return Math.max(0,Number(it&&it._dur)||0);
+  if(k==='audio'&&(it?._fullMusic||typeof xtoreMusicEnabled==='function'&&xtoreMusicEnabled()))return Math.max(0,Number(it&&it._dur)||0);
   if(k==='image') return Math.max(2,Number(it._previewSec||cfg.imgSec)||0);
   if(k==='interactive') return Math.max(5,Number(it._previewSec||it._interSec||it.dur||it.seconds||cfg.interSec)||0);
   const slot=Math.max(3,Number(it._previewSec||cfg.audioSec)||0), real=Number(it._dur)||0;
   return (real>0&&real<slot)?Math.max(1,Math.ceil(real)):slot;
 }
-function syncNow(){ return Date.now()+(SYNC_REMOTE?SYNC_REMOTE.offset:syncTimeOffset); }   // reloj del máster central si está
+function armAudioAdvance(it){
+  const seconds=editorialSec(it);
+  // Local music advances on ended/error; elapsed wall time would cut buffering or pauses.
+  if(!syncOn&&it._fullMusic)return;
+  startAdv(syncOn?syncRemainingMs():seconds*1000);
+}
+function syncNow(){
+  if(typeof _precisionClock!=='undefined'&&_precisionClock&&_precisionClock.ready) return _precisionClock.now();
+  return Date.now()+(SYNC_REMOTE?SYNC_REMOTE.offset:syncTimeOffset);
+}
+function extendedSyncNow(){ return _precisionClock&&_precisionClock.ready?_precisionClock.now():Date.now()+_extendedClockOffset; }
+async function refreshPrecisionClock(){
+  if(!_precisionClock||_precisionRefreshing)return;
+  clearTimeout(_precisionRefreshTimer);
+  if(!syncOn&&!_extendedAssignment){_precisionRefreshTimer=setTimeout(refreshPrecisionClock,10000);return;}
+  _precisionRefreshing=true;
+  const ok=await _precisionClock.synchronize(window.fetch.bind(window),PRECISION_CLOCK_URL).catch(()=>false);
+  _precisionRefreshing=false;
+  _precisionRefreshTimer=setTimeout(refreshPrecisionClock,ok?300000:10000);
+}
+function precisionObserveVideo(video,token){
+  if(typeof video.requestVideoFrameCallback!=='function')return;
+  const frame=(at,metadata)=>{
+    if(token!==_playTok||mediaEl!==video)return;
+    _precisionFrames.set(video,{mediaTime:metadata.mediaTime,expectedDisplayTime:metadata.expectedDisplayTime});
+    video.requestVideoFrameCallback(frame);
+  };
+  video.requestVideoFrameCallback(frame);
+}
+function precisionSyncStatus(){
+  const clock=_precisionClock?_precisionClock.status():{ready:false,source:'legacy'};
+  const sample=_precisionServo?_precisionServo.status():{mode:'unavailable'};
+  const servo=sample.identity===_playTok?sample:{mode:'awaiting-media',identity:_playTok,driftMs:null,rate:1,seeks:0,totalSeeks:sample.totalSeeks||0,seekLatencyMs:null,seekInFlight:false};
+  const frame=mediaEl&&_precisionFrames.get(mediaEl),line=syncOn?syncTimeline():null;
+  const frameAge=frame?performance.now()-frame.expectedDisplayTime:null;
+  const frameDriftMs=frame&&line&&line.index===cur&&frameAge<1000?(frame.mediaTime*1000-line.elapsed+frameAge):null;
+  return {clock,servo,mediaToken:_playTok,mediaTime:mediaEl&&Number.isFinite(mediaEl.currentTime)?mediaEl.currentTime:null,
+    frameDriftMs,measuredAt:syncNow(),outputCalibration:'unmeasured'};
+}
+// A common clock drives video/audio; the measured WebKit adapter keeps rate fixed.
+function precisionSyncTick(){
+  if(!_precisionServo)return;
+  const eligible=(syncOn||!!_extendedAssignment)&&!paused&&!_standby&&!directOn&&!PREVIEW.on;
+  let targetSec=NaN;
+  if(eligible&&_extendedAssignment&&mediaEl&&mediaEl.duration>0)targetSec=(extendedSyncNow()/1000)%mediaEl.duration;
+  else if(eligible&&playlist.length){
+    const line=syncTimeline();
+    if(line.index!==cur&&SYNC_REMOTE){
+      // Reacquire after buffering/background suspension or a new clock lock, without
+      // advancing a paused operator or repeatedly remounting an in-flight async play().
+      if(performance.now()-_precisionBoundaryAt>1000){_precisionBoundaryAt=performance.now();play(line.index);}
+    }else targetSec=line.elapsed/1000;
+  }
+  const syncAsset=playlist[cur],publishedSec=Number(syncAsset&&(syncAsset._dur||syncAsset.dur))||0;
+  const assetKey=syncAsset&&publishedSec>0?JSON.stringify([String(syncAsset.id),syncAsset.url,Math.ceil(publishedSec)]):null;
+  _precisionServo.tick({media:mediaEl,enabled:eligible,targetSec,nowMs:performance.now(),assetKey,
+    identity:_playTok,circular:!!_extendedAssignment});
+}
 function syncFallbackSlotMs(){ return (SYNC_REMOTE&&SYNC_REMOTE.slotMs)?SYNC_REMOTE.slotMs:syncSlotSec*1000; }
 function syncItemDurationMs(it){
   if(!it) return syncFallbackSlotMs();
   const tech=(typeof _cacheTech!=='undefined'&&_cacheTech.get)?_cacheTech.get(String(it.id)):null;
   let sec=Number(it._dur||it.dur||(tech&&tech.duration)||it._previewSec||it.seconds)||0;
+  if(it._syncDurationLocked){const published=Number(it._dur||it.dur)||0;return published>0?Math.max(1000,Math.ceil(published)*1000):syncFallbackSlotMs();}
   const kind=KIND[it.type]||'image';
   if(sec<=0&&kind==='image') sec=Math.max(2,Number(cfg.imgSec)||0);
   if(sec<=0&&kind==='audio') sec=Math.max(3,Number(cfg.audioSec)||0);
@@ -861,10 +1061,102 @@ function syncItemDurationMs(it){
 }
 // Línea temporal variable pero determinista: todas las pantallas usan el mismo reloj,
 // orden y duración por pieza. Ya no se trocea un videoclip de 3 min en slots de 20 s.
+
+// Transporte del grupo sincronizado: el estado vive en /api/playout/group
+// (clave KV distinta a la clave principal de playout). El player solo CONSUME ese estado:
+// la orden de grupo la publican el relé de voz / mando (cookie o Bearer de servicio).
+let _groupTransport=null, _applyingGroupTransport=false, _groupTransportTimer=null;
+// PAUSA DE GRUPO AL FOTOGRAMA (12-nov-2026, Zona 0): antes cada player se paraba cuando SU sondeo
+// (1 s) leía la pausa → 880 ms entre pantallas (01 1:40.780 · 02 1:40.188 · 03 1:40.766 · 04 1:41.068 ·
+// 05 1:40.997). Ahora la pausa congela la posición que corresponde a pausedAt (hora del SERVIDOR, igual
+// para todos: clockMs(pausedAt+shift), sin depender del reloj de cada PC ni de cuándo llegó el sondeo),
+// y el play reanuda en el sitio alineado al reloj común, sin re-montar el <video>.
+let _groupFrozenRev=-1, _groupFreezePending=false;
+function groupMediaEl(){ const el=mediaEl; return el&&/^(VIDEO|AUDIO)$/.test(el.tagName)?el:null; }
+function groupSeekFrozen(el){
+  if(!el||!playlist.length) return;
+  const apply=()=>{
+    if(el!==mediaEl||!paused) return;
+    const line=syncTimeline(); if(line.index!==cur) return;
+    try{ el.pause(); }catch(_){}
+    const d=Number(el.duration); let sec=line.elapsed/1000;
+    if(d>0&&isFinite(d)) sec=Math.min(Math.max(0,d-0.02),sec);
+    try{ el.currentTime=sec; }catch(_){}
+  };
+  if(el.readyState>=1) apply(); else el.addEventListener('loadedmetadata',apply,{once:true});
+}
+function groupFreezeAtPausedAt(rev){
+  if(!playlist.length) return;            // sin playlist aún: el siguiente sondeo (1 s) lo reintenta
+  const line=syncTimeline();
+  if(line.index!==cur){
+    // La pieza de pausedAt no es la que está en pantalla (pausa justo en un corte, o arranque en
+    // pausa): se monta y se congela en cuanto tenga metadatos (onloadedmetadata → _groupFreezePending).
+    _groupFrozenRev=rev; _groupFreezePending=true; paused=false;
+    Promise.resolve(play(line.index)).then(()=>{ if(_groupFreezePending&&!groupMediaEl()){ _groupFreezePending=false; setPaused(true); } }).catch(()=>{});
+    return;
+  }
+  const el=groupMediaEl(); if(!el) return;
+  _groupFrozenRev=rev; groupSeekFrozen(el);
+}
+function groupResumeAligned(){
+  const el=groupMediaEl(), line=playlist.length?syncTimeline():null;
+  _groupFreezePending=false;
+  const inPlace=el&&el.tagName==='VIDEO'&&line&&line.index===cur&&!_standby&&!(typeof xtoreMusicEnabled==='function'&&xtoreMusicEnabled())&&el.readyState>=1&&el.duration>0&&isFinite(el.duration);
+  if(!inPlace){ _applyingGroupTransport=true; try{ setPaused(false); }finally{ _applyingGroupTransport=false; } return; }
+  paused=false; save(PAUSE_INTENT_KEY,'0');
+  document.body.classList.remove('paused'); $('pause').textContent='⏸'; el._admiraOperatorPaused=false;
+  try{ el.currentTime=Math.min(el.duration-0.02,syncElapsedMs()/1000); }catch(_){}
+  const p=el.play(); if(p&&p.catch) p.catch(()=>{ try{ el.muted=true; el.play().catch(()=>{}); }catch(_){} });
+  clearTimeout(timer); timer=setTimeout(next,syncRemainingMs());
+}
+// ¿El grupo está en pausa? Con órdenes en cola (next/pause/play sin duraciones) se resuelve con la
+// playlist de esta pantalla, igual que la línea de tiempo; si no, el campo del servidor.
+function groupWantsPause(state){
+  try{
+    if(playlist.length&&Array.isArray(state.events)&&state.events.length&&typeof AdmiraPlayoutGroup!=='undefined')
+      return AdmiraPlayoutGroup.resolveState(state,playlist.map(syncItemDurationMs)).pausedAt!=null;
+  }catch(_){}
+  return state.paused!=null?!!state.paused:state.pausedAt!=null;
+}
+function applyGroupTransportState(state){
+  if(!state||typeof state!=='object') return;
+  const rev=Number(state.revision)||0;
+  if(_groupTransport&&rev<_groupTransport.revision) return;
+  const same=_groupTransport&&_groupTransport.revision===rev&&_groupTransport.shiftMs===state.shiftMs&&_groupTransport.pausedAt===state.pausedAt&&
+    (_groupTransport.events||[]).length===(state.events||[]).length&&_groupTransport.paused===state.paused;
+  _groupTransport=state;
+  if(!syncOn) return;
+  const wantPaused=groupWantsPause(state);
+  if(wantPaused){
+    if(!paused&&!_groupFreezePending){ _applyingGroupTransport=true; try{ setPaused(true); }finally{ _applyingGroupTransport=false; } }
+    if(!same||_groupFrozenRev!==rev) groupFreezeAtPausedAt(rev);
+    return;
+  }
+  _groupFrozenRev=-1;
+  if(paused||_groupFreezePending){ groupResumeAligned(); return; }
+  if(!same){
+    try{ const idx=syncIndex(); if(idx!==cur) play(idx); }catch(_){}
+  }
+}
+async function pollGroupTransport(){
+  if(!syncOn) return;
+  try{
+    const d=await fetch('/api/playout/group?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null);
+    if(d&&d.ok&&d.state) applyGroupTransportState(d.state);
+  }catch(_){}
+}
+function ensureGroupTransportPoll(){
+  if(_groupTransportTimer) return;
+  _groupTransportTimer=setInterval(pollGroupTransport,1000);
+  pollGroupTransport();
+}
+
 function syncTimeline(){
   if(!playlist.length) return {index:0,duration:syncFallbackSlotMs(),elapsed:0,remaining:syncFallbackSlotMs(),total:syncFallbackSlotMs()};
   const durations=playlist.map(syncItemDurationMs), total=durations.reduce((sum,ms)=>sum+ms,0)||syncFallbackSlotMs();
-  const now=syncNow(), pos=((now%total)+total)%total;
+  const epoch=SYNC_REMOTE&&SYNC_REMOTE.epochMs||0;
+  const hasGroup=typeof AdmiraPlayoutGroup!=='undefined'&&AdmiraPlayoutGroup&&typeof _groupTransport!=='undefined'&&_groupTransport;
+  const now=hasGroup?AdmiraPlayoutGroup.clockMs(_groupTransport,syncNow(),durations,epoch):(syncNow()-epoch), pos=((now%total)+total)%total;
   let start=0,index=durations.length-1;
   for(let i=0;i<durations.length;i++){ if(pos<start+durations[i]){ index=i; break; } start+=durations[i]; }
   const duration=durations[index], elapsed=Math.max(0,pos-start);
@@ -882,7 +1174,7 @@ function syncFinishCurrent(){
   clearTimeout(timer); timer=setTimeout(next,Math.max(300,line.remaining));
 }
 // El máster lo dicta el worker (única autoridad) si está cargado; si no, cálculo local determinista.
-function syncMasterOrder(){ return (SYNC_REMOTE&&SYNC_REMOTE.items&&SYNC_REMOTE.items.length)?SYNC_REMOTE.items:defaultOrder(all.filter(it=>!it._grid)).slice(0,SYNC_MASTER_MAX); }
+function syncMasterOrder(){ return (SYNC_REMOTE&&SYNC_REMOTE.items&&SYNC_REMOTE.items.length)?SYNC_REMOTE.items:defaultOrder(all.filter(it=>!it._grid&&!esTinta(it))).slice(0,SYNC_MASTER_MAX); }
 function xplUrl(){
   const base=qs.get('xpl')||LS('adtv_xpl','https://xpl.xpaceos.com/admira-tv.json');
   try{ save('adtv_xpl',base); }catch(_){}
@@ -905,6 +1197,7 @@ function setAdmiraSync(on){
     fetchSyncState();                                     // espeja el máster central (única autoridad)
     if(syncStateTimer) clearInterval(syncStateTimer);
     syncStateTimer=setInterval(fetchSyncState,30000);
+    ensureGroupTransportPoll();
     rebuild(true);
     flashCli('🔗 admiraTVsincro · '+SYNC_MASTER);
   } else {
@@ -951,7 +1244,7 @@ function applyXplDirective(d){
     ['max','refreshSec','imgSec','audioSec'].forEach(k=>{ if(d[k]!=null){ const n=parseInt(d[k],10); if(n&&cfg[k]!==n){ cfg[k]=n; changed=true; } } });
     if(d.refresh!=null){ const n=parseInt(d.refresh,10); if(n&&cfg.refreshSec!==n){ cfg.refreshSec=n; changed=true; } }
     if(d.muted!=null){ muted=!!d.muted; applyAudio(); }
-    if(d.volume!=null){ volume=Math.max(0,Math.min(1,parseFloat(d.volume)||0)); muted=volume===0; applyAudio(); }
+    if(d.volume!=null){ volume=normVolume(d.volume,volume); muted=volume===0; applyAudio(); }
     if(changed){ save('adtv_seg',JSON.stringify(seg)); save('adtv_max',cfg.max); save('adtv_refresh',cfg.refreshSec); syncSegPanel(); seenSig=''; rebuild(true); }
     return changed;
   } finally { applyingXpl=false; }
@@ -979,6 +1272,7 @@ function thumbHtml(it){ const k=KIND[it.type]||'image';
   if(it.thumbnail) return '<img loading="lazy" decoding="async" src="'+it.thumbnail+'" alt="">';
   return k==='video'?'▶':k==='interactive'?'☝':'♪'; }
 function renderRail(){
+  orderImportQueue();
   if(__adtvClean) return;   // el rail está display:none!important en kiosko: regenerar su innerHTML era trabajo invisible (guard aquí: tiene 9 llamadores)
   const host=$('railItems'); if(!host) return;
   if(!playlist.length){ host.innerHTML=''; return; }
@@ -1012,13 +1306,251 @@ function setDisplayRotation(degrees){
     displayRotation=((Math.round(n/90)*90)%360+360)%360;
     save(DISPLAY_ROTATION_KEY,String(displayRotation));
   }
-  const mupi=$('mupi'); if(mupi) mupi.style.transform=displayRotation?'rotate('+displayRotation+'deg)':'';
-  try{ if(DEVICE_TELEMETRY&&DEVICE_TELEMETRY.display) DEVICE_TELEMETRY.display.rotation=displayRotation; }catch(_){}
+  // Lo que se pinta es el giro del operador MÁS el fallo inyectado de laboratorio (si lo hay).
+  const mupi=$('mupi'), turn=effectiveRotation(); if(mupi) mupi.style.transform=turn?'rotate('+turn+'deg)':'';
+  try{ if(DEVICE_TELEMETRY&&DEVICE_TELEMETRY.display){ DEVICE_TELEMETRY.display.rotation=displayRotation; Object.assign(DEVICE_TELEMETRY.display,measuredPaint()); } }catch(_){}
   try{ if(_nowItem) setTimeout(()=>_postNow(_nowItem),0); }catch(_){}
+  remeasurePaint();
   fitMupi();
   return displayRotation;
 }
 function applyDisplayRotation(delta){ return setDisplayRotation(displayRotation+(Number(delta)||0)); }
+// ── CREADOR DE INCIDENCIAS · fallo inyectado «formato girado» (DCL-34d5bbccb9cc227bb752a419) ──
+// El mando de laboratorio (fault-rotate / fault-clear por la cola /locations/cmd) gira la
+// emisión SIN tocar el giro del operador (displayRotation, rotation-N del mando): los dos
+// se suman al pintar y fault-clear devuelve exactamente lo que había. Salvaguardas:
+//  · el backend rechaza fault-* (403) salvo para players de laboratorio (virtual-lab-*, p. ej. virtual-lab-bugito);
+//  · aquí, además, la orden tiene que venir DIRIGIDA a esta pantalla: un broadcast del circuito no vale;
+//  · caduca sola a los FAULT_TTL_MS: un olvido no deja un player girado para siempre.
+// La telemetría NO lleva ninguna marca de prueba. Declara lo que se pinta, medido del DOM
+// (display.paintedRotation y display.painted), y el detector del Creador de incidencias lo
+// compara con la orientación que el plano espera de esa pantalla.
+const FAULT_KEY='adtv_fault:'+(scr.screen||scr.circuit||'unbound');
+const FAULT_TTL_MS=30*60000;
+// Bugito (DCL-5da4653d859552490fd5ae1d): fallos de superficie, ver «BUGITO · fallos de superficie».
+const SURFACE_FAULTS=['canvas','popup','half','title'];
+function faultCommand(raw){
+  const words=String(raw||'').trim().replace(/^\//,'').toLowerCase().split(/\s+/);
+  const cmd=words[0].replace(/^fault[:_]/,'fault-'), off=words[1]==='off';
+  if(cmd==='fault-clear') return {op:'clear'};
+  if(cmd.indexOf('fault-')===0&&SURFACE_FAULTS.includes(cmd.slice(6))) return off?{op:'remove',kind:cmd.slice(6)}:{op:cmd.slice(6)};
+  const m=/^fault-rotate(?:-(90|180|270))?$/.exec(cmd);
+  return m?(off?{op:'remove',kind:'rotate'}:{op:'rotate',angle:Number(m[1]||90)}):null;
+}
+function faultActive(f,now){
+  if(!f||typeof f!=='object'||f.type!=='rotate'||![90,180,270].includes(f.angle)) return null;
+  const at=Number(f.at), until=Number(f.until);
+  // Un `at` del futuro (reloj adelantado o registro manipulado) alargaría el fallo: se rechaza.
+  if(!Number.isFinite(at)||!Number.isFinite(until)||until<=now||at>now+60000||until-at>FAULT_TTL_MS) return null;
+  return {type:'rotate',angle:f.angle,at,until};
+}
+let injectedFault=(()=>{ try{ return faultActive(JSON.parse(LS(FAULT_KEY,'null')),Date.now()); }catch(_){ return null; } })();
+function faultRotation(){ return injectedFault&&injectedFault.until>Date.now()?injectedFault.angle:0; }
+function effectiveRotation(){ return (((typeof displayRotation==='number'?displayRotation:0)+faultRotation())%360+360)%360; }
+// Ángulo de un `transform` calculado (matrix/matrix3d de un rotate en Z), en cuartos de vuelta.
+function transformAngle(t){
+  const m=/^matrix(?:3d)?\(([^)]+)\)$/.exec(String(t||'').trim()); if(!m) return 0;
+  const v=m[1].split(',').map(Number), a=v[0], b=v[1];
+  if(!Number.isFinite(a)||!Number.isFinite(b)) return 0;
+  return ((Math.round(Math.atan2(b,a)*180/Math.PI/90)*90)%360+360)%360;
+}
+// Orientación de la composición respecto al panel físico: un cuarto de vuelta sobre un panel
+// apaisado pinta en vertical, y viceversa.
+function paintedOrientation(angle,panelW,panelH){ const quarter=(Number(angle)||0)%180!==0; return ((Number(panelW)||0)>=(Number(panelH)||0))!==quarter?'horizontal':'vertical'; }
+function measuredPaint(){
+  let angle=effectiveRotation();
+  try{ const mupi=$('mupi'); if(mupi){ const t=getComputedStyle(mupi).transform; angle=(!t||t==='none')?0:transformAngle(t); } }catch(_){}
+  // Un player virtual vive en una ventana o un iframe: su panel es esa ventana, no el monitor que la aloja
+  // (un iframe 16:9 en un móvil vertical pinta en horizontal aunque `screen` sea vertical).
+  const virtual=typeof VIRTUAL_PLAYER!=='undefined'&&VIRTUAL_PLAYER;
+  const w=virtual?innerWidth:((window.screen&&screen.width)||innerWidth), h=virtual?innerHeight:((window.screen&&screen.height)||innerHeight);
+  return {paintedRotation:angle, painted:paintedOrientation(angle,w,h), playbackPaused:typeof mediaEl!=='undefined'&&mediaEl&&typeof mediaEl.paused==='boolean'?mediaEl.paused:(typeof paused==='boolean'?paused:false), ...measuredSurface()};
+}
+const MEASURED_KEYS=['paintedRotation','painted','canvas','overlay','visible','chromeTop','playbackPaused'];
+// #mupi anima el giro (transition .35 s en web; el player macOS lo quita): mientras dura, el
+// transform calculado aún es el de antes. Se vuelve a MEDIR al terminar y, si cambió, se publica.
+function remeasurePaint(){
+  clearTimeout(remeasurePaint._t);
+  remeasurePaint._t=setTimeout(()=>{ try{
+    if(typeof DEVICE_TELEMETRY==='undefined'||!DEVICE_TELEMETRY||!DEVICE_TELEMETRY.display) return;
+    const m=measuredPaint(), d=DEVICE_TELEMETRY.display;
+    if(MEASURED_KEYS.every(k=>JSON.stringify(d[k])===JSON.stringify(m[k]))) return;
+    Object.assign(d,m); if(_nowItem) _postNow(_nowItem);
+  }catch(_){} },450);
+}
+function armFaultExpiry(){
+  clearTimeout(armFaultExpiry._t); const f=injectedFault; if(!f) return;
+  armFaultExpiry._t=setTimeout(()=>{ if(injectedFault===f){ setInjectedFault(null); flashCli('✓ fin de la prueba de laboratorio'); } },Math.max(1000,f.until-Date.now()));
+}
+function setInjectedFault(f){
+  injectedFault=f;
+  try{ if(f) save(FAULT_KEY,JSON.stringify(f)); else localStorage.removeItem(FAULT_KEY); }catch(_){}
+  armFaultExpiry();
+  setDisplayRotation(displayRotation);   // re-pinta, re-encuadra y publica la telemetría al momento
+}
+// ── BUGITO · fallos de superficie (DCL-5da4653d859552490fd5ae1d) ──────────────────────────
+// El banco de pruebas Bugito (admira.biz/bugito.html, ▤ Creador de incidencias) manda por la misma
+// cola, con las mismas salvaguardas que fault-rotate, tres fallos más que se pueden sumar entre sí:
+//  · fault-canvas «cambio de resolución»: el lienzo pasa a la proporción contraria a la del panel
+//                 (una pantalla horizontal emite en un lienzo vertical con bandas, y al revés);
+//  · fault-popup  «popup encima del contenido»: una ventana de aviso del sistema tapa la emisión;
+//  · fault-half   «pantalla a medio abrir»: el contenido sólo ocupa la mitad de arriba del lienzo.
+// Cada uno caduca solo a los FAULT_TTL_MS y fault-clear los retira todos (con el giro). La
+// telemetría NO dice qué fallo hay: declara lo que el player MIDE en el DOM —display.canvas
+// (caja del lienzo), display.visible (% del lienzo con contenido) y display.overlay (% de la
+// emisión tapado por capas ajenas al player)— y el detector lo compara con lo que espera el plano.
+const SURFACE_FAULT_KEY='adtv_fault_surface:'+(scr.screen||scr.circuit||'unbound');
+const SURFACE_LABEL={canvas:'cambio de resolución',popup:'popup encima',half:'pantalla a medio abrir',title:'barra de título encima'};
+function surfaceFaultsActive(raw,now){
+  const out={};
+  if(!raw||typeof raw!=='object'||Array.isArray(raw)) return out;
+  for(const k of SURFACE_FAULTS){
+    const f=raw[k]; if(!f||typeof f!=='object') continue;
+    const at=Number(f.at), until=Number(f.until);
+    // Como faultActive: un `at` del futuro (reloj adelantado o registro manipulado) alargaría el fallo.
+    if(Number.isFinite(at)&&Number.isFinite(until)&&until>now&&at<=now+60000&&until-at<=FAULT_TTL_MS) out[k]={at,until};
+  }
+  return out;
+}
+let surfaceFaults=(()=>{ try{ return surfaceFaultsActive(JSON.parse(LS(SURFACE_FAULT_KEY,'null')),Date.now()); }catch(_){ return {}; } })();
+function surfaceFaultOn(k){ try{ const f=surfaceFaults[k]; return !!(f&&f.until>Date.now()); }catch(_){ return false; } }
+// Rectángulo visible de un elemento (recortado a la ventana), en px CSS.
+function visibleRect(el){
+  const r=el.getBoundingClientRect(), vw=innerWidth, vh=innerHeight;
+  return {l:Math.max(0,r.left),t:Math.max(0,r.top),r:Math.min(vw,r.right),b:Math.min(vh,r.bottom)};
+}
+function rectArea(r){ return Math.max(0,r.r-r.l)*Math.max(0,r.b-r.t); }
+// % de la emisión tapado: rejilla de 32×18 puntos sobre lo que se ve de #stage; un punto está tapado
+// si lo que queda encima no es del player (fuera de #wrap: una ventana o capa ajena).
+function overlayPct(rect,hit,isPlayer){
+  const W=rect.r-rect.l, H=rect.b-rect.t; if(!(W>0&&H>0)) return 0;
+  let tapados=0, total=0;
+  for(let iy=0;iy<18;iy++) for(let ix=0;ix<32;ix++){
+    total++; const el=hit(rect.l+W*(ix+.5)/32, rect.t+H*(iy+.5)/18);
+    if(el&&!isPlayer(el)) tapados++;
+  }
+  return Math.round(100*tapados/total);
+}
+// Capas ajenas al player colgadas de <body> y a la vista (la ventana del sistema, un aviso…). Sin ninguna,
+// nada puede tapar la emisión (ALWAYS ON TOP oculta las demás): el % tapado es 0 sin hacer hit-testing.
+function capasAjenas(wrap){
+  const out=[], kids=(document.body&&document.body.children)||[];
+  for(let i=0;i<kids.length;i++){ const n=kids[i];
+    if(!n||n===wrap||/^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT|META)$/.test(n.tagName||'')) continue;
+    try{ const cs=getComputedStyle(n); if(cs.display==='none'||cs.visibility==='hidden') continue; }catch(_){}
+    out.push(n);
+  }
+  return out;
+}
+// Tamaño DESTINO del lienzo (el que fitMupi fija en el estilo de #mupi), en el sentido del panel: no depende
+// de la transición de .35 s ni del transform del giro, así que dos medidas seguidas no bailan.
+function lienzoDestino(mupi){
+  const w=parseFloat(mupi.style.width), h=parseFloat(mupi.style.height);
+  if(!(w>0&&h>0)) return null;
+  const quarter=(typeof effectiveRotation==='function'?effectiveRotation():0)%180!==0;
+  return quarter?{w:Math.round(h),h:Math.round(w)}:{w:Math.round(w),h:Math.round(h)};
+}
+// Measure a foreign full-width top band from hit-testing, without reading injection state.
+function measuredTopChrome(wrap){
+  if(!document.elementFromPoint) return null;
+  let height=0;
+  for(let y=2;y<Math.min(innerHeight*.15,120);y+=4){
+    let covered=0;
+    for(let x=0;x<9;x++){const el=document.elementFromPoint(innerWidth*(x+.5)/9,y);if(el&&el!==document.body&&el!==document.documentElement&&!wrap.contains(el))covered++;}
+    if(covered<8)break;
+    height=y+2;
+  }
+  return height;
+}
+function measuredSurface(){
+  if(typeof document==='undefined'||!document.body||!document.documentElement) return {};
+  try{
+    const mupi=$('mupi'), stage=$('stage'), wrap=$('wrap'); if(!mupi||!stage||!wrap) return {};
+    const out={chromeTop:0};
+    // visible: área de #stage dentro del lienzo, con medidas de maquetación (sin transform ni transición).
+    const mA=(mupi.offsetWidth||0)*(mupi.offsetHeight||0);
+    if(mA>0) out.visible=Math.round(100*Math.min(1,((stage.offsetWidth||0)*(stage.offsetHeight||0))/mA));
+    // canvas: sólo a pantalla completa (fit fill|cover); en editorial el marco sigue a cada pieza y no se declara.
+    if(document.documentElement.classList.contains('screen-fit')){ const c=lienzoDestino(mupi); if(c) out.canvas=c; }
+    // overlay: hit-testing (rejilla 32×18) sólo si hay alguna capa ajena a la vista.
+    const ajenas=capasAjenas(wrap);
+    if(!ajenas.length) out.overlay=0;
+    else if(document.elementFromPoint){
+      out.chromeTop=measuredTopChrome(wrap);
+      const m=visibleRect(mupi), st=visibleRect(stage);
+      const dentro={l:Math.max(m.l,st.l),t:Math.max(m.t,st.t),r:Math.min(m.r,st.r),b:Math.min(m.b,st.b)};
+      const root=document.documentElement, body=document.body;
+      out.overlay=overlayPct(dentro,(x,y)=>document.elementFromPoint(x,y),el=>el===root||el===body||wrap.contains(el));
+    }
+    return out;
+  }catch(_){ return {}; }
+}
+function paintSurfaceFaults(){
+  if(typeof document==='undefined'||!document.body) return;
+  try{
+    const mupi=$('mupi'); if(mupi&&mupi.classList) mupi.classList.toggle('fault-half',surfaceFaultOn('half'));
+    let pop=document.getElementById('faultPopup');
+    if(surfaceFaultOn('popup')){
+      if(!pop){
+        // Simula una ventana del SISTEMA (fuera del control del player): por eso se salta el vigilante
+        // ALWAYS ON TOP (data-adm-ok) y queda por encima de #wrap (2147483646). Lo que el player mide
+        // —el % tapado— es lo que vería un panel con un aviso del SO encima.
+        pop=document.createElement('div'); pop.id='faultPopup'; pop.setAttribute('data-adm-ok','1'); pop.setAttribute('role','alertdialog'); pop.setAttribute('aria-label','Aviso del sistema');
+        pop.innerHTML='<div class="fp-bar"><span>⚠ Aviso del sistema</span><span class="fp-x">✕</span></div>'+
+          '<div class="fp-body"><b>Actualización pendiente</b><p>Este equipo necesita reiniciarse para terminar de instalar las actualizaciones.</p></div>'+
+          '<div class="fp-btns"><span>Más tarde</span><span class="fp-pri">Reiniciar ahora</span></div>';
+        document.body.appendChild(pop);
+      }
+    } else if(pop) pop.remove();
+    let title=document.getElementById('faultTitlebar');
+    if(surfaceFaultOn('title')){
+      if(!title){title=document.createElement('div');title.id='faultTitlebar';title.setAttribute('data-adm-ok','1');title.setAttribute('role','banner');title.textContent='Admira Player — ventana de reproducción     −   □   ×';title.style.cssText='position:fixed;z-index:2147483647;left:0;top:0;width:100%;height:38px;box-sizing:border-box;background:#d7dce3;color:#18212c;font:15px system-ui;display:flex;align-items:center;padding:0 14px;pointer-events:auto';document.body.appendChild(title);}
+    }else if(title)title.remove();
+  }catch(_){}
+}
+function armSurfaceExpiry(){
+  clearTimeout(armSurfaceExpiry._t);
+  const ks=Object.keys(surfaceFaults); if(!ks.length) return;
+  const next=Math.min(...ks.map(k=>surfaceFaults[k].until));
+  armSurfaceExpiry._t=setTimeout(()=>{
+    const quedan=surfaceFaultsActive(surfaceFaults,Date.now());
+    if(Object.keys(quedan).length===ks.length){ armSurfaceExpiry(); return; }
+    setSurfaceFaults(quedan); if(!Object.keys(quedan).length) flashCli('✓ fin de la prueba de laboratorio');
+  },Math.max(1000,next-Date.now()));
+}
+function setSurfaceFaults(next){
+  surfaceFaults=surfaceFaultsActive(next,Date.now());
+  try{ if(Object.keys(surfaceFaults).length) save(SURFACE_FAULT_KEY,JSON.stringify(surfaceFaults)); else localStorage.removeItem(SURFACE_FAULT_KEY); }catch(_){}
+  armSurfaceExpiry();
+  paintSurfaceFaults();
+  try{ fitMupi._retry=0; fitMupi(); }catch(_){}
+  // Medida al momento (el popup ya está) y otra al terminar la transición del marco (.35 s).
+  try{ if(DEVICE_TELEMETRY&&DEVICE_TELEMETRY.display) Object.assign(DEVICE_TELEMETRY.display,measuredPaint()); }catch(_){}
+  try{ if(_nowItem) setTimeout(()=>_postNow(_nowItem),0); }catch(_){}
+  remeasurePaint();
+}
+function applyFaultCommand(fault,c){
+  // Nunca por broadcast del circuito: sólo la orden dirigida a ESTA pantalla.
+  const target=cmdScreenSlug(c&&c.screen);
+  if(!target||target!==cmdScreenSlug(scr.screen)) return 'failed';
+  if(fault.op==='clear'){ setInjectedFault(null); setSurfaceFaults({}); flashCli('✓ prueba de laboratorio retirada'); return 'executed'; }
+  // Recuperación independiente: «fault-<tipo> off» no altera los otros fallos ni sus caducidades.
+  if(fault.op==='remove'){
+    if(fault.kind==='rotate') setInjectedFault(null);
+    else if(SURFACE_FAULTS.includes(fault.kind)){
+      const next=Object.assign({},surfaceFaults); delete next[fault.kind]; setSurfaceFaults(next);
+    } else return 'failed';
+    flashCli('✓ prueba retirada · '+(SURFACE_LABEL[fault.kind]||'formato girado')); return 'executed';
+  }
+  if(SURFACE_FAULTS.includes(fault.op)){
+    const now=Date.now(); setSurfaceFaults(Object.assign({},surfaceFaults,{[fault.op]:{at:now,until:now+FAULT_TTL_MS}}));
+    flashCli('⚠ prueba de laboratorio · '+SURFACE_LABEL[fault.op]); return 'executed';
+  }
+  const now=Date.now(); setInjectedFault({type:'rotate',angle:fault.angle,at:now,until:now+FAULT_TTL_MS});
+  flashCli('⚠ prueba de laboratorio · giro '+fault.angle+'°'); return 'executed';
+}
+armFaultExpiry();
+armSurfaceExpiry(); paintSurfaceFaults();
 // ── RELLENAR (r59): el marco ocupa TODA la superficie del dispositivo ─────────────
 // «editorial» conserva el marco 9:16 del MUPI (una pieza horizontal se ve pequeña en
 // un teléfono girado 90°). «fill» reutiliza el contrato `screen-fit` del player físico:
@@ -1083,7 +1615,8 @@ function fitMupi(){ const mupi=$('mupi'), wrap=$('wrap'); if(!mupi||!wrap) retur
   fitMupi._retry=0;
   // `typeof` mantiene este bloque autocontenido para diagnósticos que ejecutan
   // fitMupi aislado; en la página completa displayRotation siempre existe.
-  const rotation=typeof displayRotation==='number'?displayRotation:0;
+  // effectiveRotation suma el fallo inyectado de laboratorio (Creador de incidencias).
+  const rotation=typeof effectiveRotation==='function'?effectiveRotation():(typeof displayRotation==='number'?displayRotation:0);
   const quarterTurn=rotation%180!==0;
   // Con un cuarto de giro el rectángulo SIN transformar intercambia sus lados y puede ser
   // más ANCHO que el viewport: la que debe caber es su caja girada. El tope `max-width:100vw`
@@ -1092,6 +1625,13 @@ function fitMupi(){ const mupi=$('mupi'), wrap=$('wrap'); if(!mupi||!wrap) retur
   // Y #wrap es flex: con flex-shrink 1 el marco girado (más ancho que el viewport) se
   // encogía a 440×440 en el iPhone aunque el inline dijera 833/956 px.
   mupi.style.maxWidth=quarterTurn?'none':''; mupi.style.maxHeight=quarterTurn?'none':''; mupi.style.flexShrink=quarterTurn?'0':'';
+  // Bugito · «cambio de resolución» (fault-canvas): el lienzo toma la proporción CONTRARIA a la del
+  // hueco disponible (un panel 16:9 emite en un lienzo 9:16 centrado, con bandas), en editorial y en fill.
+  if(typeof surfaceFaultOn==='function'&&surfaceFaultOn('canvas')){
+    const ar=aH/aW; let fh=aH, fw=fh*ar; if(fw>aW){ fw=aW; fh=fw/ar; }
+    mupi.style.height=Math.round(quarterTurn?fw:fh)+'px'; mupi.style.width=Math.round(quarterTurn?fh:fw)+'px'; mupi.style.aspectRatio='auto';
+    return;
+  }
   // `fit=screen` es un contrato explícito del player físico: el marco ocupa la
   // superficie completa y la propia media decide sus barras mediante contain.
   // Al girar 90/270°, el rectángulo SIN transformar intercambia sus lados para
@@ -1263,7 +1803,7 @@ function deviceTelemetryBase(){
   return {
     display:{ width:Math.round((screen.width||innerWidth)*dpr), height:Math.round((screen.height||innerHeight)*dpr),
       cssWidth:screen.width||innerWidth, cssHeight:screen.height||innerHeight, viewportWidth:innerWidth, viewportHeight:innerHeight,
-      devicePixelRatio:dpr, colorDepth:screen.colorDepth||0, orientation:(screen.orientation&&screen.orientation.type)||'', rotation:displayRotation, fit:(typeof displayFit==='string'?displayFit:'editorial') },
+      devicePixelRatio:dpr, colorDepth:screen.colorDepth||0, orientation:(screen.orientation&&screen.orientation.type)||'', rotation:displayRotation, fit:(typeof displayFit==='string'?displayFit:'editorial'), ...measuredPaint() },
     system:{ os, osVersion, platform, language:navigator.language||'', timezone:(Intl.DateTimeFormat().resolvedOptions().timeZone||'') },
     hardware:VIRTUAL_PLAYER?{dedicated:false}:{ cores:navigator.hardwareConcurrency||0, memoryGB:navigator.deviceMemory||0, touchPoints:navigator.maxTouchPoints||0,
       architecture:(navigator.userAgentData&&navigator.userAgentData.architecture)||'' },
@@ -1291,7 +1831,11 @@ window.addEventListener('offline',()=>refreshDeviceTelemetry(true));
 // Sin keepalive (r7): en WebKit de iOS 17 la cuota de 64 KiB de cuerpos keepalive no se libera
 // y, tras unos POST, todos los siguientes se rechazan en silencio → el iPad latía UNA vez por
 // carga y perdía proof-of-play. Estos envíos ocurren con la página viva: fetch normal.
-function _postNow(item){ if(XTORE_PARENT&&xtoreMusicEnabled())return; try{ if(item) item.audio=playerAudioState(); DEVICE_TELEMETRY.audio=playerAudioState(); fetch(NOW_API,{method:'POST',headers:{'Content-Type':'application/json'},
+function _postNow(item){ if(XTORE_PARENT&&xtoreMusicEnabled())return; try{ if(item){item.audio=playerAudioState();try{item.playlist=playlistInfo();}catch(_){}if(item.sinc&&item.sinc.on&&typeof precisionSyncStatus==='function')item.sinc.precision=precisionSyncStatus();} DEVICE_TELEMETRY.audio=playerAudioState();
+  // Lo pintado se MIDE justo antes de serializar: refreshDeviceTelemetry sustituye DEVICE_TELEMETRY tras
+  // esperar a storage.estimate y podía publicar la medida de antes de un giro (Creador de incidencias).
+  try{ if(DEVICE_TELEMETRY.display) Object.assign(DEVICE_TELEMETRY.display,measuredPaint()); }catch(_){}
+  fetch(NOW_API,{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({ screen:scr.screen, producer:TELEMETRY_PRODUCER, item, standby:false, role:'canal', version:window.ADMIRA_VERSION||'', device:DEVICE_TELEMETRY, health:guardHealth(),
     loc:scr.circuit||'', locName:scr.name||scr.circuit||'', machine:scr.machine||'' })}).catch(()=>{}); }catch(_){} }
 // ── GUARDIA DE EMISIÓN (06-09-2026, DCL-6cfb6dea, foco admira.tv · players Android/iOS) ─────────
@@ -1324,7 +1868,7 @@ function guardTick(){
   if(_standby||directOn||PREVIEW.on||paused){ g.lastProgressAt=now; g.lastPlayAt=now; return; }   // quieta A PROPÓSITO: no es un atasco
   // Full songs have no total slot deadline. A paused/blocked element waits for a
   // gesture; an actively playing element must still make progress through the file.
-  if(xtoreMusicEnabled()&&mediaEl&&['AUDIO','VIDEO'].includes(mediaEl.tagName)){
+  if((xtoreMusicEnabled()||mediaEl?._admiraFullMusic)&&mediaEl&&['AUDIO','VIDEO'].includes(mediaEl.tagName)){
     const pos=Number(mediaEl.currentTime)||0;
     if(mediaEl.paused||mediaEl.ended||pos!==g.lastPos){g.lastPos=pos;g.lastProgressAt=now;}
     else if(now-g.lastProgressAt>GUARD_STALL_S*1000){g.stalls++;guardRecover('audio atascado '+Math.round((now-g.lastProgressAt)/1000)+'s');return;}
@@ -1366,12 +1910,17 @@ function signageNowPush(it){
   // franja y de cuántas piezas es su bucle. Dos pantallas sincronizadas de verdad
   // dicen el MISMO idx; si dicen distinto, o el reloj o el bucle no coinciden.
   const sinc = { on:(syncOn||!!_extendedAssignment)?1:0, modo:_extendedAssignment?'extended':playoutMode };
-  if(syncOn){ try{ sinc.idx=syncIndex(); sinc.slot=Math.round(syncSlotMs()/1000); sinc.n=playlist.length; }catch(_){} }
+  if(syncOn){ try{ sinc.idx=syncIndex(); sinc.slot=Math.round(syncSlotMs()/1000); sinc.n=playlist.length; if(SYNC_REMOTE&&SYNC_REMOTE.autoRevision){sinc.revision=SYNC_REMOTE.autoRevision;sinc.group='mba-admira-tv';} }catch(_){} }
   if(_extendedAssignment&&_extendedAssignment.tile){ sinc.tile=_extendedAssignment.tile; sinc.revision=_extendedAssignment.revision||0; }
+  if(syncOn||_extendedAssignment)sinc.precision=precisionSyncStatus();
+  if(it._scheduledAt&&_precisionClock?.ready){
+    sinc.scheduled={startAt:it._scheduledAt,uncertaintyMs:_precisionClock.status().uncertaintyMs};
+  }
   const effectiveDuration=syncOn?Math.round(syncSlotMs()/1000):editorialSec(it);
   const effectiveStartedAt=syncOn?(now-Math.round(syncElapsedMs())):now;
+  const measuredStart=it._scheduledAt&&_precisionClock?.ready?Math.round(_precisionClock.now()):effectiveStartedAt;
   const item={ id:it.id, url:it.url, type:it.type||'image', ar:(mupiAR||itemAR(it)||(9/16)),
-    title:(it.title||it.prompt||'').slice(0,80), dur:effectiveDuration, startedAt:effectiveStartedAt, ts:now, aud:_lastAud, audio:playerAudioState(), sinc };
+    title:(it.title||it.prompt||'').slice(0,80), poster:(()=>{ const p=String(it.poster||it.thumbnail||it.thumb||((it.type==='image'||it.type==='animation')?it.url:'')||''); return /^https:\/\//.test(p)?p.slice(0,500):''; })(), dur:effectiveDuration, startedAt:measuredStart, ts:now, aud:_lastAud, audio:playerAudioState(), sinc };
   const cambiaPieza = !_nowItem || String(_nowItem.id)!==String(item.id);
   _nowItem=item; _postNow(item);
   // Foto y título salen JUNTOS. El título viaja en este beat y cambia al instante; la
@@ -1379,7 +1928,7 @@ function signageNowPush(it){
   // enseñaba la pieza anterior con el título de la nueva. Aquí es donde se sabe que
   // la pieza cambió de verdad, así que aquí se pide la captura.
   if(cambiaPieza){ try{ shotSoon(); }catch(_){} }
-  if(!_nowKeep) _nowKeep=setInterval(()=>{ if(!_nowItem) return; _nowItem.ts=Date.now(); _postNow(_nowItem); }, 60000);
+  if(!_nowKeep) _nowKeep=setInterval(()=>{ if(_nowItem){ _nowItem.ts=Date.now(); if(syncOn||_extendedAssignment)_nowItem.sinc.precision=precisionSyncStatus(); _postNow(_nowItem); } else if(DEFAULT_DRAFT.managedEmpty) _postNow(null); }, 60000);
 }
 // ── STANDBY / BLACKOUT remoto: apaga la pantalla (negro + pausa) SIN cerrar la app.
 // Persistente: si la pantalla reinicia estando en standby, arranca apagada hasta que
@@ -1394,9 +1943,10 @@ function standbyOn(on){
   on=!!on; _standby=on; save('adtv_standby', on?'1':'0');
   let ov=document.getElementById('standby-ov');
   if(on){
-    if(!ov){ ov=document.createElement('div'); ov.id='standby-ov';
+    if(typeof coffeeTransitions!=='undefined')coffeeTransitions.clear();
+    if(!ov){ ov=document.createElement('div'); ov.id='standby-ov'; ov.setAttribute('data-adm-ok','1');
       ov.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#000;'; document.body.appendChild(ov); }
-    setPaused(true); _nowItem=null;               // deja de espejar el asset
+    setPaused(true,{transient:true}); _nowItem=null;               // deja de espejar el asset (pausa de standby: no es intención del operador)
     _postStandby(); if(!_sbKeep) _sbKeep=setInterval(_postStandby, 60000);
     setLive('STANDBY · pantalla apagada', false);
   } else {
@@ -1411,8 +1961,9 @@ function standbyOn(on){
 // Solo POSTea cuando cambia la FIRMA (ids en orden) → apenas gasta writes de KV.
 // dominio propio: LaLiga bloquea workers.dev en horas de fútbol, FLT-1633
 const PLAYLIST_API='https://brain.digitalavatar.ai/control/playlist';
-let _plSig='';
+let _plSig=null;
 function signagePlaylistPush(){
+  orderImportQueue();
   if(XTORE_PARENT&&xtoreMusicEnabled())return;
   if(PREVIEW.on||!scr.screen) return;   // el previo de borrador jamás contamina el mando
   // (una playlist VACÍA sí se publica: el mando debe reflejar el segmento vacío,
@@ -1431,7 +1982,7 @@ function signagePlaylistPush(){
   if(sig===_plSig) return;
   _plSig=sig;
   try{ fetch(PLAYLIST_API,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({ screen:scr.screen, items })}).catch(()=>{ _plSig=''; }); }catch(_){ _plSig=''; }   // si falla, reintenta en el próximo rebuild
+    body:JSON.stringify({ screen:scr.screen, items })}).catch(()=>{ _plSig=null; }); }catch(_){ _plSig=null; }   // si falla, reintenta en el próximo rebuild
 }
 
 // Audiencia por cámara → /signage/now (clearchannel la muestra bajo impr/day y CPM).
@@ -1544,6 +2095,14 @@ const CORTAFUEGOS_MIN=6;   // por debajo de esto la pantalla se quedaría casi m
 let _cortafuegos=0;        // >0 piezas apartadas · -1 no se pudo aplicar · 0 no aplica
 let _porDefecto='';        // qué mandó: 'tag' · 'motor' · '' (nada, hay parrilla o filtro)
 const tieneTagDefault=it=>(it&&Array.isArray(it.tags)?it.tags:[]).some(t=>String(t).toLowerCase().trim()===TAG_DEFAULT);
+// TINTA ELECTRÓNICA fuera del feed DOOH — regla explícita, no un apaño por procedencia.
+// Las piezas etiquetadas «eink» (o «eink-<pantalla>») están hechas para paneles de
+// tinta de 4 colores y 480x800: en una pantalla de vídeo son un cartel pobre. Antes se
+// apartaban publicándolas con un motor «site capsule» para que cayeran en MOTOR_REFERENCIA,
+// que solo actúa sin nada decidido y se rinde con menos de CORTAFUEGOS_MIN piezas.
+// Esta regla vale siempre para la rotación del Stock y la sincro; solo entran si el
+// operador las pide por su etiqueta o por su nº (#ID), que son decisiones expresas.
+const esTinta=it=>(it&&Array.isArray(it.tags)?it.tags:[]).some(t=>/^#?eink(-|$)/.test(String(t).toLowerCase().trim()));
 let gridInjected=[], gridExactMode=false;
 let _gridSig='·';   // firma de la última parrilla aplicada ('·' = imposible → el primer loadGrid siempre aplica)
 function gridBadge(txt){ let b=$('gridBadge'); if(!b){ b=document.createElement('div'); b.id='gridBadge'; b.style.cssText='position:absolute;top:8px;right:8px;z-index:40;background:rgba(22,16,4,.82);border:1px solid rgba(255,200,90,.45);color:#ffd866;border-radius:999px;padding:4px 11px;font:12px ui-monospace,Menlo,monospace;backdrop-filter:blur(4px)'; ($('mupi')||document.body).appendChild(b); } b.style.display=txt?'block':'none'; b.textContent=txt; }
@@ -1555,7 +2114,7 @@ async function loadGrid(){ await pairingReady; if(!scr.screen) return;
     // programados ocupan ESA ranura, no la de la pantalla. Un vídeo sigue yendo hasta su final.
     const _gsec=Math.max(2,Math.min(120,Number(d.config&&d.config.slotSeconds)||10));
     if(cur) for(const s of cur.slots){ if((s.kind==='own'||s.kind==='paid') && s.creative && s.creative.url && !seen.has(s.bookingId)){ seen.add(s.bookingId);
-      out.push({ id:'grid:'+s.bookingId, url:s.creative.url, type:(s.creative.type==='audio'?'audio':s.creative.type==='video'?'video':'image'), title:s.title||s.advertiser||'Parrilla', motor:'parrilla', category:'parrilla', _previewSec:_gsec, _grid:true, _gridKind:s.kind, _playlistId:s.playlistId||'', _position:Number.isFinite(s.position)?s.position:null, _lane:s.lane||'', createdAt:'9'+Date.now() }); } }
+      out.push({ id:'grid:'+s.bookingId, url:s.creative.url, type:playlistAssetKind(s.creative), title:s.title||s.advertiser||'Parrilla', motor:'parrilla', category:'parrilla', _previewSec:_gsec, _grid:true, _gridKind:s.kind, _playlistId:s.playlistId||'', _position:Number.isFinite(s.position)?s.position:null, _lane:s.lane||'', createdAt:'9'+Date.now() }); } }
     gridExactMode=out.length>0 && out.every(x=>x._playlistId==='municipal-50-50');
     if(gridExactMode) out.sort((a,b)=>(a._position??9999)-(b._position??9999));
     gridInjected=out;
@@ -1564,7 +2123,7 @@ async function loadGrid(){ await pairingReady; if(!scr.screen) return;
     // cada 60 s aunque /grid/day devolviera lo mismo todo el día. La franja resuelta entra
     // en la firma solo con slot 'auto' (los cruces de las 12/16/21h de Madrid deben seguir
     // re-segmentando); el push del camino de skip es no-op salvo reintento r45 pendiente.
-    const _gsig=out.map(x=>x.id+'~'+x.url+'~'+(x._position??'')+'~'+(x._previewSec||'')).join('|')+'|'+(seg.slot==='auto'?madridSlot():'');
+    const _gsig=out.map(x=>x.id+'~'+x.url+'~'+x.type+'~'+(x._position??'')+'~'+(x._previewSec||'')).join('|')+'|'+(seg.slot==='auto'?madridSlot():'');
     if(_gsig===_gridSig){ try{ signagePlaylistPush(); }catch(_){} return; }
     _gridSig=_gsig;
     all=all.filter(a=>!a._grid).concat(gridInjected); rebuild(false);
@@ -1583,7 +2142,7 @@ async function loadRundownPreview(){
   try{
     const d=await fetch(GRID_API+'/grid/draft?screen='+encodeURIComponent(scrId)+'&playlist='+encodeURIComponent(pl)+'&_='+Date.now(),{cache:'no-store'}).then(r=>r.json());
     const draft=d&&d.draft, raw=(draft&&Array.isArray(draft.items))?draft.items:[];
-    const mapped=raw.map((it,ix)=>{ const t=String(it.assetType||it.type||'').toLowerCase(); const type=(t==='video'||t==='animation')?'video':(t==='audio'||t==='music'||t==='locucion')?'audio':'image'; return { id:'preview:'+ix+':'+(it.id||''), url:it.asset||it.url||'', type, title:it.title||('Slot '+(ix+1)), motor:'borrador', category:'borrador', _lane:it.lane||'', _position:ix, _num:ix+1, _preview:true, _previewSec:Math.max(2,+it.seconds||10), createdAt:'9'+String(1000+ix) }; }).filter(x=>x.url);
+    const mapped=raw.map((it,ix)=>{ const type=playlistAssetKind(it); return { id:'preview:'+ix+':'+(it.id||''), url:it.asset||it.url||'', type, title:it.title||('Slot '+(ix+1)), motor:'borrador', category:'borrador', _lane:it.lane||'', _position:ix, _num:ix+1, _preview:true, _previewSec:Math.max(2,+it.seconds||10), createdAt:'9'+String(1000+ix) }; }).filter(x=>x.url);
     if(!mapped.length){ previewFallback(raw.length?'borrador sin assets reproducibles':'sin borrador remoto para esta pantalla'); return; }
     PREVIEW.items=mapped; all=mapped.slice();
     const t=draft&&+draft.updatedAt?new Date(+draft.updatedAt):null;
@@ -1604,7 +2163,7 @@ function previewFallback(msg){
 // a ser la programación base del player: orden exacto, duración editorial y
 // caché disco-primero. Sincro, extendido, parrilla horaria y un tag remoto siguen
 // teniendo precedencia explícita; una lista vacía conserva el fallback seguro.
-const DEFAULT_DRAFT={items:[],signature:'',ready:false,assigned:false};
+const DEFAULT_DRAFT={items:[],signature:'',ready:false,assigned:false,managedEmpty:false,music:false};
 let _xtoreMusicBase=true, _xtoreMusicItem=null;
 function xtoreMusicItems(items,catalog=[]){
   const known=new Map(catalog.map(it=>[String(it.id),it]));
@@ -1712,21 +2271,37 @@ function xtoreMusicKeydown(event){
   if(!xtoreMusicEnabled()||!['Enter',' '].includes(event.key))return;
   event.preventDefault();if(!event.repeat)xtoreMusicTap();
 }
+// En pausa del operador y sin nada montado: decirlo en vez de dejar «Consultando la playlist…».
+function pausedNotice(){ try{ if(paused&&!_standby&&!stage.querySelector('video,img,audio,iframe')) stage.innerHTML='<div class="empty">⏸ En pausa · ▶ desde el mando para reanudar</div>'; }catch(_){} }
 async function loadDefaultDraft(){
   await pairingReady;
   const screen=String(programScreen()||programCircuit()||'').trim();if(!screen||PREVIEW.on)return;
+  // Playlists vivas (7-oct-2026): al pedir su playlist la pantalla dice de qué circuito es, qué tamaño tiene y en qué
+  // idioma está; con eso el servidor le deduce las etiquetas (circuito, proyecto, orientación, idioma) y le manda
+  // las piezas de las playlists vivas que le toquen. Nadie etiqueta pantallas a mano.
+  let defaultDraftHints='';
+  try{const c=String(programCircuit()||'').trim(),l=String((typeof navigator!=='undefined'&&navigator.language)||'').slice(0,2),w=typeof innerWidth==='number'?innerWidth:0,h=typeof innerHeight==='number'?innerHeight:0;
+    const q=typeof qs!=='undefined'&&qs&&typeof qs.get==='function'?qs:null,pj=q&&q.get('project')||'',xp=q&&(q.get('xpace')||q.get('xpacio')||q.get('loc'))||'',io=q&&(q.get('iot')||q.get('idiot'))||'';
+    defaultDraftHints=(c&&c!==screen?'&circuit='+encodeURIComponent(c):'')+(pj?'&project='+encodeURIComponent(pj):'')+(xp?'&xpace='+encodeURIComponent(xp):'')+(io?'&iot='+encodeURIComponent(io):'')+'&w='+w+'&h='+h+(l?'&lang='+encodeURIComponent(l):'');}catch(_){}
   try{
-    const d=XTORE_PARENT?await xtorePublicRead('playlist'):await fetch('/api/playlist?screen='+encodeURIComponent(screen)+'&_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null);
-    if(xtoreMusicEnabled()&&(d?.ok!==true||!Array.isArray(d?.draft?.items)))throw new Error('Playlist unavailable');
+    const d=XTORE_PARENT?await xtorePublicRead('playlist'):await fetch('/api/playlist?screen='+encodeURIComponent(screen)+defaultDraftHints+'&_='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null);
+    if(d?.ok!==true||!Array.isArray(d?.draft?.items))throw new Error('Playlist unavailable');
     let raw=d&&d.draft&&Array.isArray(d.draft.items)?d.draft.items:[];
-    if(xtoreMusicEnabled()){DEFAULT_DRAFT.ready=true;DEFAULT_DRAFT.assigned=raw.length>0;}
+    // Piezas dirigidas a esta pantalla por hashtag (su nombre único o el de su centro): se añaden a lo que tenga.
+    if(d&&Array.isArray(d.auto)&&d.auto.length){const ya=new Set(raw.map(it=>String(it.stockId||it.id||'')));raw=raw.concat(d.auto.filter(it=>!ya.has(String(it.stockId||it.id||''))));}
+    DEFAULT_DRAFT.managedEmpty=d?.draft?.managedEmpty===true;
+    DEFAULT_DRAFT.name=String(d?.draft?.name||d?.draft?.playlist?.name||'').slice(0,80);
+    DEFAULT_DRAFT.music=d?.draft?.managed===true&&d?.draft?.channelKind==='music';
+    if(DEFAULT_DRAFT.managedEmpty)raw=[];
+    const firstValidRead=!DEFAULT_DRAFT.ready;
+    DEFAULT_DRAFT.ready=true;DEFAULT_DRAFT.assigned=raw.length>0||DEFAULT_DRAFT.managedEmpty;
     if(xtoreMusicEnabled())raw=xtoreMusicItems(raw,all);
-    const mapped=raw.map((it,ix)=>{const t=String(it.assetType||it.type||'').toLowerCase(),type=(t==='video'||t==='animation')?'video':(t==='audio'||t==='music'||t==='locucion')?'audio':'image';return{id:'default:'+String(it.stockId||it.id||ix),url:it.asset||it.url||'',type,title:it.title||('Contenido '+(ix+1)),motor:'parrilla-default',category:'por-defecto',_default:true,_position:ix,_previewSec:Math.max(2,+it.seconds||10),createdAt:'8'+String(1000+ix)}}).filter(x=>x.url);
-    const signature=(xtoreMusicEnabled()?(DEFAULT_DRAFT.assigned?'assigned:':'stock:'):'')+mapped.map(x=>x.id+'|'+x.type+'|'+x.url+'|'+x._previewSec).join('~');
-    if(signature===DEFAULT_DRAFT.signature){if(xtoreMusicEnabled()&&!playlist.length)rebuild(false);return;}
-    DEFAULT_DRAFT.items=mapped;DEFAULT_DRAFT.signature=signature;rebuild(false);
+    const mapped=raw.map((it,ix)=>{const type=playlistAssetKind(it);return{id:'default:'+String(it.stockId||it.id||ix),url:it.asset||it.url||'',type,_srcId:String(it.id||it.stockId||''),auth:String(it.auth||''),title:it.title||('Contenido '+(ix+1)),motor:'parrilla-default',category:'por-defecto',_default:true,_fullMusic:DEFAULT_DRAFT.music,_position:ix,_previewSec:Math.max(2,+it.seconds||10),createdAt:'8'+String(1000+ix)}}).filter(x=>x.url);
+    const signature=(DEFAULT_DRAFT.music?'music:':'')+(DEFAULT_DRAFT.managedEmpty?'managed-empty:':'')+(xtoreMusicEnabled()?(DEFAULT_DRAFT.assigned?'assigned:':'stock:'):'')+mapped.map(x=>x.id+'|'+x.type+'|'+x.url+'|'+x._previewSec).join('~');
+    if(signature===DEFAULT_DRAFT.signature){if(firstValidRead||xtoreMusicEnabled()&&!playlist.length)rebuild(false);pausedNotice();return;}
+    DEFAULT_DRAFT.items=mapped;DEFAULT_DRAFT.signature=signature;rebuild(false);pausedNotice();
   }catch(_){
-    if(xtoreMusicEnabled()&&!DEFAULT_DRAFT.ready){
+    if(!DEFAULT_DRAFT.ready){
       stage.innerHTML='<div class="empty">No se pudo consultar la playlist. Reintentando…</div>';
       nowEl.textContent='Playlist pendiente de consulta';
       emitFrameState({id:'playlist-default'},'playlist-unavailable');
@@ -1870,13 +2445,50 @@ async function runTechnicalAnalysis(){
   if(_techBusy) return; _techBusy=true;
   try{ while(_techQ.length){ const it=_techQ.shift(),id=String(it&&it.id||''); _techQueued.delete(id); try{ const tech=await analyzeCachedContent(it); if(tech){
       _cacheTech.set(id,tech);
-      if(tech.duration>0){ const sec=Math.ceil(tech.duration); it._dur=sec;
-        for(const p of playlist){ if(String(p&&p.id||'')===id) p._dur=sec; }
-        for(const p of all){ if(String(p&&p.id||'')===id) p._dur=sec; }
+      if(tech.duration>0){ const sec=Math.ceil(tech.duration); if(!it._syncDurationLocked) it._dur=sec;
+        for(const p of playlist){ if(String(p&&p.id||'')===id&&!p._syncDurationLocked) p._dur=sec; }
+        for(const p of all){ if(String(p&&p.id||'')===id&&!p._syncDurationLocked) p._dur=sec; }
       }
       saveCacheTech(); _cacheSig=''; cacheReport(); signagePlaylistPush();
     } }catch(_){} await new Promise(r=>setTimeout(r,80)); } }
   finally{ _techBusy=false; }
+}
+
+function importChannelItem(item){
+  return {id:item.stockId,stockId:item.stockId,url:item.asset,type:item.assetType,title:item.title,
+    tags:item.tags||[],_exact:true,_previewSec:item.seconds,importPriority:item.priority};
+}
+function orderImportQueue(){
+  if(!importPriorityState || priorityList===playlist || PREVIEW.on)return;
+  const previous=playlist[cur]?.id;
+  playlist=AdmiraImportPriority.ordered(playlist,importPriorityState,importChannelItem);
+  priorityList=playlist;
+  if(previous)cur=playlist.findIndex(x=>x.id===previous);
+}
+function receiveImportPriority(screen,state){
+  if(state.emergency){
+    // Leave the ordinary scheduler completely, including live iframes and background audio.
+    ++_playTok;clearTimeout(timer);
+    document.querySelectorAll('audio,video').forEach(el=>{el.muted=true;el.pause();});
+    document.querySelectorAll('iframe').forEach(el=>el.remove());
+    document.documentElement.style.visibility='hidden';
+    const dest=new URL('/emergencia/',location.origin);
+    dest.searchParams.set('screen',screen);
+    dest.searchParams.set('back',location.pathname+location.search+location.hash);
+    location.replace(dest.href);return;
+  }
+  if(!state.front.length&&!state.tail.length&&!importPriorityState)return;
+  importPriorityState=state;priorityList=null;
+  // Keep the server-assigned queue if a live playlist rebuilds between polls.
+  orderImportQueue();
+  renderRail();signagePlaylistPush();schedulePrecache();
+  const first=state.front[0],receipt='adtv_priority_played:'+screen;
+  if(first&&LS(receipt,'')!==first.event&&!_standby){
+    if(directOn)exitDirect();
+    if(paused)setPaused(false);
+    const item=importChannelItem(first),forced=beginForcedTagPlayback(item.id);
+    markForcedTagPlaying(forced,item);save(receipt,first.event);play(0,item);
+  }else if(cur<0&&playlist.length&&!paused&&!_standby)play(0);
 }
 let _asapItemId=null;   // #ID solicitado: no saltar a otra pieza lista mientras ésta baja
 let _forcedTagPlayback=null, _forcedTagSeq=0;
@@ -1893,9 +2505,12 @@ function releaseForcedTagPlayback(state){
   if(!ownsForcedTagPlayback(state)) return false;
   _forcedTagPlayback=null; Promise.resolve().then(()=>pollMode()).catch(()=>{}); return true;
 }
+function stopForcedLoop(){ if(_forcedTagPlayback&&_forcedTagPlayback.loop){ _forcedTagPlayback.loop=false; _forcedTagPlayback.item=null; } }
 function finishForcedTagPlayback(){
   const state=_forcedTagPlayback;
   if(!state||state.phase!=='playing') return false;
+  // loop<N>: la pieza forzada se repite hasta que llegue otra orden (stopForcedLoop la suelta).
+  if(state.loop&&state.item&&!_standby){ play(0,state.item); return true; }
   _forcedTagPlayback=null; _asapItemId=null;
   // Al acabar la cápsula completa seguimos el loop local sin congelar el último
   // frame. El sondeo inmediato devuelve después el gobierno a sincro/condicional
@@ -1904,6 +2519,17 @@ function finishForcedTagPlayback(){
   if(!_standby&&playlist.length) play((forcedIndex>=0?forcedIndex:cur)+1);
   Promise.resolve().then(()=>pollMode()).catch(()=>{});
   return true;
+}
+// PLAYLIST EN ANTENA (Carlos, 12-nov-2026): nombre, total REAL y cuántas piezas hay en disco.
+// El «1 de 50» salía de cfg.max (adtv_max, 50 por defecto): el loop recorta el pool a 50 piezas.
+let _plPool=0, _plSource='';
+function playlistSegments(){ return playlist.slice(0,400).map(it=>!it?'r':(_ready.has(it.id)||it._fromCache)?'g':_dl.has(it.id)?'y':cacheable(it)?'r':'o'); }
+function playlistInfo(){
+  const segs=playlistSegments();
+  const name=_extendedAssignment?(_extendedAssignment.dual?'Dual H·V':'Mural extendido'):PREVIEW.on?'Previo de borrador':syncOn?('Sincro'+(SYNC_GROUP_MASTER?' · '+SYNC_GROUP_MASTER:'')):(_plSource||'Stock');
+  return { name, total:Math.max(playlist.length,_plPool||0), loop:playlist.length, cap:cfg.max, feedCap:all.length>=300,
+    ready:segs.filter(c=>c==='g').length, downloading:segs.filter(c=>c==='y').length, online:segs.filter(c=>c==='o').length,
+    index:cur, segs:segs.join(''), requestedTag:_liveTag&&!_liveTagEmpty?_liveTagRequested:'', tagEmpty:(_liveTag&&_liveTagEmpty)||'' };
 }
 async function cacheOpen(){ if(_cache!==null) return _cache; try{ _cache=await caches.open(CACHE_NAME); }catch(_){ _cache=false; } return _cache; }
 // Un interactivo NO se precachea: no es un asset, es una página que se abre. Bajarla
@@ -2119,7 +2745,7 @@ function resolveMatrixAssets(ids){
     let found=0;
     for(const id of missing){ const it=full.find(x=>x&&String(x.id)===id&&x.url&&MEDIA.includes(x.type)); if(!it) continue;
       const copy=Object.assign({},it,{_num:it.num,_matrix:true}); _matrixExtra.set(id,copy); found++; }
-    if(found&&mergeMatrixExtras()){ precacheIds(ids); if(playoutMode==='conditional'){ seenSig=''; rebuild(false); } }
+    if(found&&mergeMatrixExtras()){ precacheIds(ids); if(playoutMode==='conditional'||URL_IDS.length){ seenSig=''; rebuild(false); } }
     return found>0;
   }).catch(()=>false).finally(()=>{ _matrixResolving=null; });
   return _matrixResolving;
@@ -2199,14 +2825,28 @@ function cacheBadge(){ if(qs.get('cachehud')!=='1') return;
 }
 
 function mediaAdvance(token,ended=false){
-  if(token!==_playTok)return;
+  if(token!==_playTok||paused)return;
   if(typeof localInfoRepeatAdvance==='function'&&localInfoRepeatAdvance(ended))return;
   if(ended&&syncOn)syncFinishCurrent();else next();
 }
+// A policy-denied video has not had a decoding opportunity yet. Count the
+// decoding window from actual playback and accept a rendered frame callback.
+function videoDecodeGuardWait(v, started, frames, now){
+  if(v._admiraOperatorPaused) return 750;
+  if(frames>0 || v._admiraDecodedFrameSeen) return -1;
+  if(!v.error && v.paused && v._admiraAutoplayBlocked && now-started<15000) return 750;
+  const began=v._admiraPlaybackBeganAt || started;
+  if(!v.error && now-began<3500) return Math.max(100,3500-(now-began));
+  return 0;
+}
+const coffeeTransitions=window.AdmiraSeamlessVideo?window.AdmiraSeamlessVideo.create(stage):{clear(){}};
+function coffeeItem(it){return !!it&&String(it.id||'').startsWith('starbucks-gdg51-seven-20261015-r');}
 async function play(i, forced){
-  if(_standby) return;
+  orderImportQueue();
+  if(_standby||paused) return;
   guardPlayStarted();               // guardia de emisión: empieza a contar el turno              // en standby no se reproduce nada (ni audio detrás del negro)
   const _tok=++_playTok;
+  if(activeScheduledStockFrame) clearActiveScheduledStockFrame();
   if(xtoreMusicEnabled())xtoreMusicRelease();
   clearTimeout(timer); stopBar(); bar.style.width='0'; mediaEl=null; usesAdv=false;
   paused=false; document.body.classList.remove('paused'); $('pause').textContent='⏸';
@@ -2228,7 +2868,7 @@ async function play(i, forced){
   // Excepciones (documentadas): sync de canal (saltar rompe el índice sincronizado → se
   // mantiene el fallback online), /play<N> forzado (orden manual del operador) y los items
   // NO cacheables (embeds/iframe/link → se emiten online como siempre).
-  let _csrc=await cachedSrc(it); if(_tok!==_playTok) return;
+  let _csrc=await cachedSrc(it); if(_tok!==_playTok||paused) return;
   // Pieza pedida por #ID desde el mando que AÚN está bajando: jamás se emite online,
   // tampoco con ?stream=1 (la app iOS arranca así). Con stream el bucle llegaba a ella
   // por su posición (va delante) y la estrenaba a medio descargar. Se salta hasta que
@@ -2239,7 +2879,7 @@ async function play(i, forced){
     return;
   }
   if(!STREAM_OK && !xtoreMusicEnabled() && !syncOn && !forced && cacheable(it) && !_csrc){
-    const found=await firstCachedFrom(cur); if(_tok!==_playTok) return;
+    const found=await firstCachedFrom(cur); if(_tok!==_playTok||paused) return;
     if(found){ if(found.idx!==cur){ cur=found.idx; it=playlist[cur]; } _csrc=found.src; }
     // CONTINUIDAD (r52): si hay emisión viva en pantalla, el placeholder de
     // descarga NO la corta — la pieza actual sigue (en loop) hasta que el
@@ -2251,7 +2891,7 @@ async function play(i, forced){
   if(_warmWaiting){ _warmWaiting=false; dlLine(null); }   // fin del switch en caliente
   _coldWaiting=false;   // llegamos aquí = hay algo que emitir
   const k=KIND[it.type]||'image';
-  mupiAR=_extendedAssignment?(window.innerWidth/Math.max(1,window.innerHeight)):itemAR(it); fitMupi();   // el mural llena la tesela; el resto conserva el AR editorial
+  mupiAR=_extendedFills()?(window.innerWidth/Math.max(1,window.innerHeight)):itemAR(it); fitMupi();   // el mural llena la tesela; el resto conserva el AR editorial
   emitFrameState(it);
   const title=(it.title||it.prompt||'sin título').replace(/\n/g,' ').slice(0,64);
   nowEl.textContent='▶ '+title;
@@ -2266,29 +2906,39 @@ async function play(i, forced){
   // imagen para que el latido y el proof-of-play se publiquen igual que con cualquier pieza).
   let VSRC=SRC, codecCard=false;
   if(k==='video'&&!AV1_OK&&(codecNeedsFallback(it)||/\/stock\/[^\/?#]+\/asset\.mp4/i.test(String(it.url||'')))){
-    const alt=await h264VariantFor(it); if(_tok!==_playTok) return;
+    const alt=await h264VariantFor(it); if(_tok!==_playTok||paused) return;
     if(alt){ VSRC=alt; it._fromCache=false; }
     else if(codecNeedsFallback(it)){ codecCard=true; try{ guardState().lastReason='codec:card'; }catch(_){} }
   }
   // Keep the previous surface while probing the optional codec variant.
+  if(DEFAULT_DRAFT.music&&!xtoreMusicEnabled())xtoreMusicRelease();
+  const seamless=!!window.AdmiraSeamlessVideo&&coffeeItem(it)&&k==='video'&&!codecCard;
+  if(seamless)coffeeTransitions.freeze();else coffeeTransitions.clear();
   stage.innerHTML='';
+  if(seamless)coffeeTransitions.attach();
   const CARD_SRC=codecCard?(it.thumbnail||it.thumb||it.poster||('data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920"><rect width="100%" height="100%" fill="#000"/><text x="50%" y="48%" fill="#cfe9f5" font-family="-apple-system,system-ui,sans-serif" font-size="56" font-weight="600" text-anchor="middle">'+String(title).replace(/[<>&]/g,' ')+'</text><text x="50%" y="55%" fill="#7aa" font-family="ui-monospace,monospace" font-size="24" text-anchor="middle">// esta pantalla no decodifica este vídeo (AV1)</text></svg>'))):'';
   if(k==='video'&&!codecCard){
-    const v=document.createElement('video');
+    const warmKey=String(it.id)+'|'+it.url;
+    const v=(seamless&&coffeeTransitions.take(warmKey))||document.createElement('video');
     try{ v.crossOrigin='anonymous'; }catch(_){}   // permite capturar el frame en canvas SI el asset trae CORS; si no, se reintenta sin él (onerror) → la emisión SIEMPRE se ve
     let _coRetry=false;
-    v.src=VSRC; v.autoplay=true; v.playsInline=true; v.preload='auto';
+    if(v.src!==VSRC)v.src=VSRC; v.autoplay=true; v.playsInline=true; v.preload='auto';
     if(xtoreMusicEnabled())xtoreMusicPrepareStart(v,it,_tok);
     // Oculto hasta que el vídeo PINTE frames: así nunca se ve el botón de play nativo
     // del navegador (Samsung Internet/WebView) en el hueco de carga entre contenidos.
     v.style.opacity='0';
     const _reveal=()=>{ try{ v.style.opacity='1'; }catch(_){} };
-    v.addEventListener('playing', _reveal, {once:true}); setTimeout(_reveal, 1200);
+    if(!seamless){v.addEventListener('playing', _reveal, {once:true}); setTimeout(_reveal, 1200);}
+    v.addEventListener('playing',()=>{ v._admiraPlaybackBeganAt=Date.now(); },{once:true});
+    // WebKit's aggregate counter can lag behind the first visible frame.
+    if(!seamless&&typeof v.requestVideoFrameCallback==='function'){
+      v.requestVideoFrameCallback(()=>{ v._admiraDecodedFrameSeen=true; });
+    }
     if(XTORE_PARENT)v.addEventListener('playing',()=>{if(_tok===_playTok){v._xtoreAutoplayBlocked=false;v._xtorePlaybackStarted=true;emitFrameState(it,'playing');}},{once:true});
-    v.onloadedmetadata=()=>{ if(_tok!==_playTok) return;
+    v.onloadedmetadata=()=>{ if(_tok!==_playTok||paused) return;
       if(!v.videoWidth&&!v.videoHeight&&!AV1_OK&&!_codecBad.has(String(it.id))&&VSRC===SRC){ codecBadMark(it,'sin-pista-video'); play(cur,it); return; }
       if(v.duration&&isFinite(v.duration)){
-      it._dur=Math.ceil(v.duration);
+      if(!it._syncDurationLocked) it._dur=Math.ceil(v.duration);
       // Devuelve la duración descubierta al máster. Antes sólo se corregía /signage/now:
       // la playlist seguía en dur:0 y el temporizador sincro mantenía el corte de 20 s.
       try{ signagePlaylistPush(); }catch(_){}
@@ -2297,29 +2947,40 @@ async function play(i, forced){
         if(syncOn){ _nowItem.startedAt=Date.now()-Math.round(syncElapsedMs()); _nowItem.sinc.idx=syncIndex(); _nowItem.sinc.slot=Math.round(syncSlotMs()/1000); }
         _nowItem.ts=Date.now(); _postNow(_nowItem);
       }
-      if(v.videoWidth&&v.videoHeight){ it._dim={w:v.videoWidth,h:v.videoHeight}; mupiAR=_extendedAssignment?(window.innerWidth/Math.max(1,window.innerHeight)):(v.videoWidth/v.videoHeight); fitMupi(); emitFrameState(it,xtoreMusicEnabled()?(v._xtoreAutoplayBlocked?'audio-blocked':v._xtorePlaybackStarted?'playing':'selected'):'selected'); }
-      if(_extendedAssignment&&v.duration>1){ try{ v.currentTime=Math.min(v.duration-0.25,((Date.now()+_extendedClockOffset)/1000)%v.duration); }catch(_){} }
+      if(v.videoWidth&&v.videoHeight){ it._dim={w:v.videoWidth,h:v.videoHeight}; mupiAR=_extendedFills()?(window.innerWidth/Math.max(1,window.innerHeight)):(v.videoWidth/v.videoHeight); fitMupi(); emitFrameState(it,xtoreMusicEnabled()?(v._xtoreAutoplayBlocked?'audio-blocked':v._xtorePlaybackStarted?'playing':'selected'):'selected'); }
+      if(_extendedAssignment&&v.duration>1){ try{ v.currentTime=Math.min(v.duration-0.02,(extendedSyncNow()/1000)%v.duration); }catch(_){} }
       else if(syncOn&&v.duration>1){
         const target=syncIndex();
         // Si una duración nueva cambia el punto de la línea temporal, convergemos al
         // índice correcto. Si seguimos en la misma pieza, rearmamos con su final real.
         if(target!==cur){ play(target); return; }
-        try{ v.currentTime=Math.min(v.duration-0.25,(syncElapsedMs()/1000)%v.duration); }catch(_){}
+        try{ v.currentTime=Math.min(v.duration-0.02,syncElapsedMs()/1000); }catch(_){}
         clearTimeout(timer); timer=setTimeout(next,syncRemainingMs());
+        // Pausa de grupo que cayó en otra pieza: ya está montada en la posición de pausedAt → se congela.
+        if(_groupFreezePending){ _groupFreezePending=false; setPaused(true); groupSeekFrozen(v); }
       }
       localInfoRender();
     }
       if(xtoreMusicApplyStart(v,it,_tok))xtoreMusicPlayAudio(v,it,_tok);
     };
     v.onended=()=>mediaAdvance(_tok,true);
-    v.onerror=()=>{ if(_tok!==_playTok)return; const ec=v.error&&v.error.code; if((ec===4||ec===3)&&!_codecBad.has(String(it.id))&&VSRC===SRC){ codecBadMark(it,'err'+ec); play(cur,it); return; }   // códec no soportado → respaldo (variante H.264 o portada), sin romper la sincro
+    v.onerror=()=>{ if(_tok!==_playTok||paused)return; const ec=v.error&&v.error.code; if((ec===4||ec===3)&&!_codecBad.has(String(it.id))&&VSRC===SRC){ codecBadMark(it,'err'+ec); play(cur,it); return; }   // códec no soportado → respaldo (variante H.264 o portada), sin romper la sincro
       if(!_coRetry && v.crossOrigin){ _coRetry=true; try{ v.removeAttribute('crossorigin'); if(xtoreMusicEnabled())xtoreMusicPrepareStart(v,it,_tok); v.load(); if(xtoreMusicEnabled())xtoreMusicPlayAudio(v,it,_tok);else v.play().catch(()=>{}); }catch(_){} return; }   // asset sin CORS: reintenta sin crossorigin (orta la emisión)
       setTimeout(()=>mediaAdvance(_tok),600); };
     v.ontimeupdate=()=>{ if(v.duration&&!paused) bar.style.width=(v.currentTime/v.duration*100)+'%'; };
-    mediaEl=v; applyAudio(); stage.appendChild(v);
+    v.addEventListener('play',()=>{if(paused)v.pause();});
+    mediaEl=v; applyAudio(); stage.appendChild(v); precisionObserveVideo(v,_tok);
+    if(seamless){
+      coffeeTransitions.reveal(v,()=>_tok===_playTok&&!_standby&&!paused,()=>syncOn?Math.min(v.duration-.25,(syncElapsedMs()/1000)%v.duration):v.currentTime);
+      // Adopted warm videos have already fired their metadata event.
+      if(v.readyState>=1){v.onloadedmetadata();if(_tok!==_playTok||paused)return;}
+      const following=playlist[(cur+1)%playlist.length];
+      if(coffeeItem(following)&&(KIND[following.type]||'image')==='video')cachedSrc(following).then(src=>{if(_tok===_playTok&&!_standby&&!paused)coffeeTransitions.prepare(String(following.id)+'|'+following.url,src||following.url);});
+    }
     if(xtoreMusicEnabled())xtoreMusicPlayAudio(v,it,_tok);
     else v.play().then(()=>tap.classList.remove('show')).catch(()=>{
       // autoarranque bloqueado → reintenta en mute (señalética: nunca un botón de play al público)
+      if(paused)return;
       try{ v.muted=true; v.play().then(()=>tap.classList.remove('show')).catch(()=>tap.classList.add('show')); }catch(_){ tap.classList.add('show'); }
     });
     if(syncOn) timer=setTimeout(next,syncRemainingMs());
@@ -2331,11 +2992,14 @@ async function play(i, forced){
     let decodeStarted=Date.now();
     function checkDecoded(){
       if(_tok!==_playTok || !mediaEl || mediaEl!==v) return;
+      if(paused){setTimeout(checkDecoded,750);return;}
       // An autoplay permission block is not a decoding failure. Keep this piece
       // and its sound button until the user gesture, as with audio-only music.
       if(xtoreMusicEnabled()&&v.paused&&!v.error){decodeStarted=Date.now();setTimeout(checkDecoded,750);return;}
       let frames=0; try{ frames=(v.getVideoPlaybackQuality?v.getVideoPlaybackQuality().totalVideoFrames:(v.webkitDecodedFrameCount||0))||0; }catch(_){}
-      if(frames>0 || (XTORE_PARENT&&v.videoWidth>0&&v.currentTime>0&&v.readyState>=2)) return;
+      const decodeWait=videoDecodeGuardWait(v,decodeStarted,frames,Date.now());
+      if(decodeWait<0 || (XTORE_PARENT&&v.videoWidth>0&&v.currentTime>0&&v.readyState>=2)) return;
+      if(decodeWait>0){setTimeout(checkDecoded,decodeWait);return;}
       if(xtoreMusicEnabled()&&!v.error&&Date.now()-decodeStarted<3500){setTimeout(checkDecoded,750);return;}
       // Online Xtore may still be buffering. Allow up to 15 s for actual
       // media data before falling back; do not diagnose a codec from latency.
@@ -2358,9 +3022,9 @@ async function play(i, forced){
     im.alt=title; if(it.type==='twin-npc') im.className='pixel';
     im.onload=()=>{ if(_tok!==_playTok||!im.isConnected||!im.naturalWidth||!im.naturalHeight) return;
       it._dim={w:im.naturalWidth,h:im.naturalHeight}; mupiAR=im.naturalWidth/im.naturalHeight; fitMupi();
-      if(_extendedAssignment){ mupiAR=window.innerWidth/Math.max(1,window.innerHeight); fitMupi(); }
+      if(_extendedFills()){ mupiAR=window.innerWidth/Math.max(1,window.innerHeight); fitMupi(); }
       emitFrameState(it,XTORE_PARENT?'playing':'selected'); localInfoRender(); };
-    im.onerror=()=>{ if(_tok!==_playTok)return; if(!_coRetryI && im.crossOrigin){ _coRetryI=true; try{ im.removeAttribute('crossorigin'); im.src=codecCard?CARD_SRC:SRC; }catch(_){} return; }   // asset sin CORS: recarga sin crossorigin (la emisión SIEMPRE se ve)
+    im.onerror=()=>{ if(_tok!==_playTok||paused)return; if(!_coRetryI && im.crossOrigin){ _coRetryI=true; try{ im.removeAttribute('crossorigin'); im.src=codecCard?CARD_SRC:SRC; }catch(_){} return; }   // asset sin CORS: recarga sin crossorigin (la emisión SIEMPRE se ve)
       setTimeout(()=>mediaAdvance(_tok),600); };
     im.src=codecCard?CARD_SRC:SRC; stage.appendChild(im); startAdv(syncOn?syncRemainingMs():editorialSec(it)*1000);
   } else if(k==='interactive'){
@@ -2371,50 +3035,51 @@ async function play(i, forced){
     // deja tocar y a los `dur` segundos sigue el bucle. Se emite SIEMPRE online
     // (no es cacheable) y cada pase estrena el iframe, así que el interactivo
     // empieza en su atracción y ningún transeúnte hereda la elección del anterior.
-    const f=document.createElement('iframe');
-    f.src=it.url;
-    f.style.cssText='width:100%;height:100%;border:0;display:block;background:#000';
-    f.setAttribute('allow','autoplay; encrypted-media; fullscreen');
-    f.setAttribute('allowfullscreen','');
-    // La Xperiencia es contenido propio del stock, pero sigue siendo un documento
-    // ajeno dentro de la antena: puede correr y sonar, jamás navegar la pantalla
-    // ni abrir ventanas encima de la emisión.
-    const interTags=Array.isArray(it.tags)?it.tags:String(it.tags||'').split(/[,+\s]+/);
-    const isPayment=interTags.some(t=>normTag(t)==='payment');
-    f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms'+(isPayment?' allow-popups allow-popups-to-escape-sandbox':''));
+    const prepared=it._scheduledFrame;
+    delete it._scheduledFrame;
+    const f=prepared||stockInteractiveFrame(it);
+    if(prepared){
+      // Mantener el iframe conectado al mismo padre evita una recarga en Chromium 130.
+      activeScheduledStockFrame=f;
+      f.style.visibility='visible';
+      f.style.pointerEvents='auto';
+      f.inert=false;
+    }
     f.onerror=()=>setTimeout(()=>mediaAdvance(_tok),600);
     if(XTORE_PARENT)f.addEventListener('load',()=>{if(_tok===_playTok)emitFrameState(it,'document-loaded');},{once:true});
-    stage.appendChild(f);
+    if(!prepared) stage.appendChild(f);
     // Reloj provisional: en cuanto la pieza anuncie su duración, applyXperienciaDuration
     // lo rearma con la suya. `_interSec` recuerda lo que dijo en un pase anterior.
     startAdv(syncOn?syncRemainingMs():editorialSec(it)*1000);
   } else {
     stage.innerHTML='<div class="audio-card"><div class="ico">♫</div><div class="wave">'
       +Array.from({length:9},(_,i)=>'<i style="animation-delay:'+(i*0.09)+'s"></i>').join('')+'</div><strong>'+(xtoreMusicEnabled()?title.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'):title)+'</strong></div>';
-    const a=document.createElement('audio'); a.src=SRC; a.autoplay=true; a.preload='auto'; a.onerror=()=>setTimeout(()=>mediaAdvance(_tok),600); a.onended=()=>mediaAdvance(_tok,true);
+    const a=document.createElement('audio'); a._admiraFullMusic=!!it._fullMusic; a.src=SRC; a.autoplay=true; a.preload='auto'; a.onerror=()=>setTimeout(()=>mediaAdvance(_tok),600); a.onended=()=>mediaAdvance(_tok,true);
     if(xtoreMusicEnabled())xtoreMusicPrepareStart(a,it,_tok);
     if(XTORE_PARENT)a.addEventListener('playing',()=>{if(_tok===_playTok)emitFrameState(it,'playing');},{once:true});
     // Longitud real del fichero → _dur (como el vídeo): la ranura editorial se recorta a
     // ella, el mando recibe la duración verdadera y el proof-of-play no apunta de más.
     a.onloadedmetadata=()=>{ if(_tok!==_playTok||!a.duration||!isFinite(a.duration)) return;
-      const before=editorialSec(it); it._dur=Math.ceil(a.duration);
+      const before=editorialSec(it); if(!it._syncDurationLocked) it._dur=Math.ceil(a.duration);
       try{ signagePlaylistPush(); }catch(_){}
       if(_nowItem&&String(_nowItem.id)===String(it.id)){ _nowItem.dur=syncOn?Math.round(syncSlotMs()/1000):editorialSec(it); _nowItem.ts=Date.now(); _postNow(_nowItem); }
-      if(!syncOn&&usesAdv&&editorialSec(it)!==before) startAdv(editorialSec(it)*1000);   // cuña más corta que la ranura: la barra y el corte siguen al fichero
+      if(!syncOn&&usesAdv&&editorialSec(it)!==before) armAudioAdvance(it);
+      if(syncOn&&!paused){const target=syncIndex();if(target!==cur){play(target);return;}try{a.currentTime=Math.min(a.duration-.02,syncElapsedMs()/1000);}catch(_){}armAudioAdvance(it);}
       localInfoRender();
       if(xtoreMusicApplyStart(a,it,_tok))xtoreMusicPlayAudio(a,it,_tok);
     };
+    a.addEventListener('play',()=>{if(paused)a.pause();});
     mediaEl=a; applyAudio(); stage.querySelector('.audio-card').appendChild(a);
     if(xtoreMusicEnabled())xtoreMusicPlayAudio(a,it,_tok);
     else {a.play().then(()=>tap.classList.remove('show')).catch(()=>{ if(!muted) tap.classList.add('show'); });
-      startAdv(syncOn?syncRemainingMs():editorialSec(it)*1000);}
+      armAudioAdvance(it);}
   }
   // El previo NUNCA reporta a la antena real (ni proof-of-play ni espejo en vivo).
   if(!PREVIEW.on){ try{ emitRecord(it); }catch(_){} try{ signageNowPush(it); }catch(_){} }
 }
 // antes de cada nuevo contenido, revisa si hay novedades en stock (nuevas
 // importaciones o tags/categorías editados) — con throttle para no saturar.
-function next(){ if(directOn) return; if(kioskReloadIfDue()) return; if(finishForcedTagPlayback()) return; if(PREVIEW.on){ play(cur+1); return; }
+function next(){ if(paused||directOn) return; if(kioskReloadIfDue()) return; if(finishForcedTagPlayback()) return; if(PREVIEW.on){ play(cur+1); return; }
   // NOVEDAD AL AIRE: mientras dure su turno la pieza nueva se repite sola; al
   // agotarse, freshEnd() deja cur EN ella para que el loop siga por la siguiente
   // (o arranca otra novedad que hubiera entrado mientras).
@@ -2426,7 +3091,7 @@ function next(){ if(directOn) return; if(kioskReloadIfDue()) return; if(finishFo
   // la baja latencia es doctrina: import pendiente (✓ de Telegram) y novedad al aire (r53).
   { const _ivl=(pendingImport||freshOn())?5000:Math.max(10,+cfg.refreshSec||30)*1000;
     if(Date.now()-_lastFeed>_ivl){ try{ loadFeed(false); }catch(_){} } } if(syncOn){ play(syncIndex()); return; } play(cur+1); }
-function prev(){ if(directOn) return; if(syncOn){ play(syncIndex()); return; } play(cur-1); }
+function prev(){ if(paused||directOn) return; if(syncOn){ play(syncIndex()); return; } play(cur-1); }
 // ── AUTOACTUALIZACIÓN EN KIOSKO (r60) ────────────────────────────────────────────
 // Un player en emisión (embed/clean) no tiene a nadie que pulse «⟳ VERSIÓN NUEVA»: el
 // botón del avisador compartido salía en pantallas públicas (su clase .admira-stale pasa
@@ -2459,10 +3124,24 @@ if(__adtvClean){
   try{ const st=document.createElement('style'); st.textContent='.admira-stale{display:none!important}'; document.head.appendChild(st); }catch(_){}
 }
 
+// opt.transient: la pausa la impone el STANDBY, no el operador → no se guarda como intención.
+// (12-nov-2026: macmini-1/3 pasaron por standby en «sencillo» y al relanzarlas en autónomo
+// arrancaban con la pausa guardada: «Consultando la playlist…» para siempre).
 function setPaused(p){
-  paused=p; document.body.classList.toggle('paused',p); $('pause').textContent=p?'▶':'⏸';
-  if(p){ if(mediaEl&&mediaEl.pause) mediaEl.pause(); if(usesAdv){ advElapsed+=Date.now()-advStart; clearTimeout(timer); timer=null; } stopBar(); }
-  else { if(syncOn){ play(syncIndex()); return; } if(mediaEl&&mediaEl.play&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{}); if(usesAdv){ advStart=Date.now(); clearTimeout(timer); timer=setTimeout(next,Math.max(0,advTotal-advElapsed)); startBar(); } }
+  const wasPaused=paused, opt=arguments[1];
+  paused=!!p; if(!(opt&&opt.transient)) save(PAUSE_INTENT_KEY,paused?'1':'0');
+  document.body.classList.toggle('paused',paused); $('pause').textContent=paused?'▶':'⏸';
+  if(mediaEl)mediaEl._admiraOperatorPaused=paused;
+  if(paused){
+    if(mediaEl&&mediaEl.pause)mediaEl.pause();
+    if(usesAdv&&!wasPaused)advElapsed+=Date.now()-advStart;
+    clearTimeout(timer);timer=null;stopBar();
+  } else {
+    if(syncOn){play(syncIndex());return;}
+    if(!mediaEl&&playlist.length){play(cur>=0?cur:0);return;}
+    if(mediaEl&&mediaEl.play&&!mediaEl._xtoreStartPending)mediaEl.play().catch(()=>{});
+    if(usesAdv){advStart=Date.now();clearTimeout(timer);timer=setTimeout(next,Math.max(0,advTotal-advElapsed));startBar();}
+  }
 }
 
 // PLAY REMOTO = intención de ARRANCAR, no solo de quitar una pausa. En iPhone el
@@ -2521,6 +3200,20 @@ function defaultOrder(arr){
   });
 }
 function rebuild(restart){
+  _plPool=0; _plSource='';
+  // Mural extendido / Custom · Dual H·V: la asignación del panel no depende de la playlist propia
+  // (12-nov-2026: las verticales del Mac Mini se quedaban en «Consultando la playlist…» con el dual ya enviado).
+  if(String(programScreen()||programCircuit()||'').trim()&&!PREVIEW.on&&!DEFAULT_DRAFT.ready&&!(_extendedAssignment&&_extendedAssignment.item)){
+    stage.innerHTML='<div class="empty">Consultando la playlist de esta pantalla…</div>';nowEl.textContent='Playlist pendiente de consulta';return;
+  }
+  if(DEFAULT_DRAFT.managedEmpty){
+    ++_playTok;clearTimeout(timer);stopBar();usesAdv=false;xtoreMusicRelease();playlist=[];cur=-1;
+    // La API admite item:null: presencia viva sin una emisión ni standby inventados.
+    _nowItem=null;_postNow(null);
+    if(!_nowKeep)_nowKeep=setInterval(()=>{if(_nowItem){_nowItem.ts=Date.now();_postNow(_nowItem);}else if(DEFAULT_DRAFT.managedEmpty)_postNow(null);},60000);
+    stage.innerHTML='<div class="empty">Playlist vacía · añade contenidos desde el mando de este establecimiento</div>';nowEl.textContent='Playlist vacía';
+    try{renderChan();renderRail();signagePlaylistPush();}catch(_){}return;
+  }
   if(xtoreMusicEnabled()){xtoreMusicRebuild();return;}
   // Un rebuild CON restart es una orden explícita (cambio de segmento, tag del
   // mando, /reload…): manda más que la novedad, así que se le corta el turno.
@@ -2531,7 +3224,7 @@ function rebuild(restart){
     const item=extendedItem(), previous=playlist[cur]&&String(playlist[cur].id||'');
     playlist=item?[item]:[]; paintExtendedTile();
     if($('segCount')) $('segCount').textContent='tesela '+((_extendedAssignment.tile&&_extendedAssignment.tile.index||0)+1)+'/'+((_extendedAssignment.tile&&_extendedAssignment.tile.total)||1)+' · mural extendido';
-    setLive('EXTENDIDO · '+((_extendedAssignment.tile&&_extendedAssignment.tile.cols)||1)+'×'+((_extendedAssignment.tile&&_extendedAssignment.tile.rows)||1),!!item);
+    setLive(_extendedAssignment.dual?('DUAL H·V · '+(_extendedAssignment.orientation==='portrait'?'VERTICAL':'HORIZONTAL')):('EXTENDIDO · '+((_extendedAssignment.tile&&_extendedAssignment.tile.cols)||1)+'×'+((_extendedAssignment.tile&&_extendedAssignment.tile.rows)||1)),!!item);
     try{ renderChan(); }catch(_){} renderRail(); try{ schedulePrecache(); }catch(_){}
     if(item&&(restart||cur<0||previous!==String(item.id))){ cur=-1; play(0); }
     return;
@@ -2550,21 +3243,31 @@ function rebuild(restart){
   // es una PLAYLIST ALTERNATIVA completa. Neutraliza medio/categoría/audiencia,
   // excluye parrilla/RTB y contenidos añadidos por #ID, y conserva únicamente las
   // piezas cuyo tag canónico coincide. Persiste hasta que el operador mande tag-.
-  if(_liveTag&&seg.tag){
+  if(_liveTag&&seg.tag){   // durante el respaldo seg.tag va vacío: no re-entra
     const liveCurrentId=playlist[cur]&&String(playlist[cur].id||'');
     const alternativeSeg={medio:'all',audience:'all',category:'all',age:'all',slot:'all',tag:seg.tag,format:'',ids:[]};
     playlist=defaultOrder(all.filter(it=>it&&!it._grid&&matchesSeg(it,alternativeSeg)));
+    _plSource='#'+canonicalPlayTag(seg.tag);
     cur=liveCurrentId?playlist.findIndex(it=>String(it&&it.id||'')===liveCurrentId):-1;
     $('segCount').textContent=playlist.length+' en playlist alternativa #'+canonicalPlayTag(seg.tag);
     setLive('PLAYLIST ALTERNATIVA #'+canonicalPlayTag(seg.tag)+' · '+playlist.length+' en loop',playlist.length>0);
     renderChan(); renderRail(); try{ signagePlaylistPush(); }catch(_){} try{ schedulePrecache(); }catch(_){}
-    if(!playlist.length){ stage.innerHTML='<div class="empty">// ningún contenido con #'+canonicalPlayTag(seg.tag)+'</div>'; nowEl.textContent='// playlist alternativa vacía'; }
-    else if(restart||cur<0||!stage.querySelector('video,img,audio')) play(cur>=0?cur:0);
+    if(!playlist.length){
+      // Tag sin piezas: el tag se CONSERVA (es decisión del operador), pero la pantalla no se queda en negro:
+      // emite su playlist normal y el mando avisa «#tag no tiene contenidos» (playlistInfo().tagEmpty).
+      const keep=seg.tag; _liveTagEmpty=canonicalPlayTag(keep); _liveTagFallback=true; seg.tag='';
+      try{ rebuild(restart); }finally{ seg.tag=keep; _liveTagFallback=false; }
+      nowEl.textContent='#'+_liveTagEmpty+' no tiene contenidos · playlist normal';
+      return;
+    }
+    _liveTagEmpty='';
+    if(restart||cur<0||!stage.querySelector('video,img,audio')) play(cur>=0?cur:0);
     return;
   }
+  if(!_liveTagFallback) _liveTagEmpty='';
   if(DEFAULT_DRAFT.items.length&&!syncOn&&!gridInjected.length&&(!XTORE_PARENT||_condPlaylist)){
     const previous=playlist[cur]&&String(playlist[cur].id||'');
-    playlist=DEFAULT_DRAFT.items.slice();cur=previous?playlist.findIndex(it=>String(it.id||'')===previous):-1;
+    playlist=DEFAULT_DRAFT.items.slice();_plSource=DEFAULT_DRAFT.name||'Por defecto';_plPool=playlist.length;cur=previous?playlist.findIndex(it=>String(it.id||'')===previous):-1;
     $('segCount').textContent=playlist.length+' en Por defecto';
     setLive('POR DEFECTO · '+playlist.length+' en loop',true);renderChan();renderRail();
     try{signagePlaylistPush()}catch(_){}try{schedulePrecache()}catch(_){}
@@ -2594,26 +3297,30 @@ function rebuild(restart){
   //   4. el catálogo entero                    → solo si lo anterior dejaría la pantalla muda
   // La cuarta existe por doctrina DOOH: una pantalla en negro es peor que una
   // pantalla con algo inesperado, y esa regla no la rompe ninguna de las otras.
-  let base = all;
+  // La tinta electrónica no entra en esta rotación (ver esTinta): ni #default la mete.
+  const dooh = all.filter(it=>!esTinta(it));
+  let base = dooh;
   _cortafuegos = 0; _porDefecto = '';
   if(sinDecidir){
-    const marcadas = all.filter(tieneTagDefault);
-    if(marcadas.length){ base = marcadas; _porDefecto = 'tag'; _cortafuegos = all.length - marcadas.length; }
+    const marcadas = dooh.filter(tieneTagDefault);
+    if(marcadas.length){ base = marcadas; _porDefecto = 'tag'; _cortafuegos = dooh.length - marcadas.length; }
     else {
-      const emitibles = all.filter(it=>!MOTOR_REFERENCIA.test(String(it.motor||'')));
-      if(emitibles.length >= CORTAFUEGOS_MIN){ base = emitibles; _porDefecto = 'motor'; _cortafuegos = all.length - emitibles.length; }
+      const emitibles = dooh.filter(it=>!MOTOR_REFERENCIA.test(String(it.motor||'')));
+      if(emitibles.length >= CORTAFUEGOS_MIN){ base = emitibles; _porDefecto = 'motor'; _cortafuegos = dooh.length - emitibles.length; }
       else { _cortafuegos = -1; }
     }
   }
-  playlist=syncOn ? syncMasterOrder() : base.filter(matches).slice(0,Math.max(1,cfg.max));
+  { const pool=syncOn?null:base.filter(matches); _plPool=pool?pool.length:0;
+    _plSource=seg.tag?('#'+seg.tag):_porDefecto==='tag'?'Stock · #default':_porDefecto==='motor'?'Stock · emitibles':'Stock completo';
+    playlist=syncOn ? syncMasterOrder() : pool.slice(0,Math.max(1,cfg.max)); }
   // r63 · RED DE SEGURIDAD del condicional: si la regla de la matriz apunta a assets que
   // no existen (aún) en el pool, la pantalla NO se queda en negro: cae al carrusel completo
   // del feed (segmento sin ids) y lo dice en el rótulo. La regla vuelve a mandar en cuanto
   // resolveMatrixAssets incorpora la pieza (rebuild) o el CMS corrige la matriz.
   _condFallback=false;
-  if(!syncOn && playoutMode==='conditional' && seg.ids && seg.ids.length && !playlist.length){
+  if(!syncOn && (playoutMode==='conditional'||URL_IDS.length) && seg.ids && seg.ids.length && !playlist.length){
     const sinIds=Object.assign({},seg,{ids:null});
-    playlist=base.filter(it=>matchesSeg(it,sinIds)).slice(0,Math.max(1,cfg.max)); _condFallback=true;
+    { const pool=base.filter(it=>matchesSeg(it,sinIds)); _plPool=pool.length; _plSource='Condicional · carrusel'; playlist=pool.slice(0,Math.max(1,cfg.max)); } _condFallback=true;
     try{ resolveMatrixAssets(seg.ids); }catch(_){}
   }
   if(syncOn){
@@ -2624,7 +3331,7 @@ function rebuild(restart){
     // El rótulo dice DE DÓNDE sale la playlist: «KIOSKO <screen>» (su tema, el mismo que emite el
     // gemelo) o «MÁSTER GLOBAL» (sin tema publicado). Antes ambos decían «SINCRO CANAL» y el iPad de
     // Jardinets podía llevar un día emitiendo otra cosa sin que nadie lo viera (10-sep-2026).
-    setLive(SYNC_REMOTE ? ('SINCRO '+(_syncOwnPlaylist?('KIOSKO '+scr.screen):'CANAL · máster global')+' · '+playlist.length+' en loop')
+    setLive(SYNC_REMOTE ? ('SINCRO '+(SYNC_REMOTE.autoRevision?'MBA · automático':_syncOwnPlaylist?('KIOSKO '+scr.screen):'CANAL · máster global')+' · '+playlist.length+' en loop')
                         : ('SINCRO SIN MÁSTER · '+playlist.length+' en loop · orden propio'),
             playlist.length>0 && !!SYNC_REMOTE);
     renderChan();
@@ -2712,10 +3419,12 @@ async function loadFeed(showStatus){ _lastFeed=Date.now(); const _t0=Date.now();
   // número PERSISTENTE de cada asset (lo asigna el worker y va en el meta/stock). Para /play<N>.
   all.forEach(it=>{ it._num=it.num; });
   try{ mergeMatrixExtras(); }catch(_){}   // r63: los assets de la matriz fuera del feed siguen en el pool
+  try{ if(taggedContentNums.length) ensureTaggedExtras().catch(()=>{}); }catch(_){}   // #ID etiquetados antiguos tras recargar
+  try{ if(URL_IDS.length) resolveMatrixAssets(URL_IDS); }catch(_){}   // ?ids= fuera de las 300 recientes
   saveCatalog();   // persiste el último catálogo bueno para arranque offline
   guardState().source='live';
   // etiquetas de formato/aspecto/resolución desde la caché de dimensiones (instantáneo).
-  for(const it of all){ const dd=dimCache[it.id]; if(dd){ applyFmt(it,dd); if(dd.dur>0) it._dur=Math.ceil(dd.dur); it._fmtDone=true; } }
+  for(const it of all){ const dd=dimCache[it.id]; if(dd){ applyFmt(it,dd); if(dd.dur>0&&!it._syncDurationLocked) it._dur=Math.ceil(dd.dur); it._fmtDone=true; } }
   // la firma incluye tags+categoría: si editas el metadato de un vídeo, se detecta y reordena.
   const sig=all.map(v=>v.id+'~'+((v.tags||[]).join('.'))+'~'+(v.category||'')+(xtoreMusicEnabled()?'~'+v.type+'~'+v.url+'~'+v.createdAt:'')).join(',')+'|'+JSON.stringify(seg)+'|'+cfg.max+'|'+playoutMode;
   const isNew=(sig!==seenSig);
@@ -2791,7 +3500,10 @@ async function queueTaggedContent(num){
   // El tag/num puede haberse puesto hace segundos en Pixeria: no esperamos al
   // refresco periódico. Primero traemos el Stock vivo y sólo entonces resolvemos #ID.
   await loadFeed(false);
-  const it=all.find(x=>String(x&&x._num!=null?x._num:(x&&x.num))===wanted);
+  let it=all.find(x=>String(x&&x._num!=null?x._num:(x&&x.num))===wanted);
+  // #ID fuera de las 300 recientes del feed (12-nov-2026: #667 en el Mac Mini): se resuelve contra el índice
+  // completo del Stock y entra en el pool como extra persistente (mergeMatrixExtras lo re-inyecta en cada refresco).
+  if(!it){ const ext=await stockItemByNum(Number(wanted)); if(ext){ _matrixExtra.set(String(ext.id),ext); mergeMatrixExtras(); it=all.find(x=>String(x&&x.id)===String(ext.id))||ext; } }
   if(!it){ releaseForcedTagPlayback(forcedState); flashCli('✗ contenido #'+wanted+' no encontrado'); return 'ignored'; }
   if(!ownsForcedTagPlayback(forcedState)) return 'ignored';
   forcedState.id=String(it.id||'');
@@ -2831,6 +3543,13 @@ async function gotoPlaylistIndex(n){
 // Índice COMPLETO del Stock (stock.admira.store/stock/index.json, ~930 piezas) sólo cuando un
 // /play<N> apunta fuera del feed de 300; cacheado 10 min. Mismo índice que usa el gemelo.
 let _stockFull=null,_stockFullAt=0;
+async function ensureTaggedExtras(){
+  const have=new Set(all.map(it=>String(it&&it._num!=null?it._num:(it&&it.num))));
+  let added=false;
+  for(const n of taggedContentNums){ if(have.has(String(n))) continue; const it=await stockItemByNum(Number(n)); if(it&&!_matrixExtra.has(String(it.id))){ _matrixExtra.set(String(it.id),it); added=true; } }
+  if(added&&mergeMatrixExtras()){ seenSig=''; rebuild(false); }
+  return added;
+}
 async function stockFullIndex(){
   if(!_stockFull||Date.now()-_stockFullAt>600000){
     const r=await fetch('https://stock.admira.store/stock/index.json?t='+Date.now(),{cache:'no-store'});
@@ -2838,16 +3557,129 @@ async function stockFullIndex(){
   }
   return _stockFull;
 }
+function isStockHtmlCapsule(it){
+  if(it.type!=='capsula'||it.mime!=='text/html'||!/^[A-Za-z0-9][A-Za-z0-9-]{2,59}$/.test(String(it.id||''))) return false;
+  if(!Array.isArray(it.tags)||!it.tags.some(tag=>String(tag).trim().replace(/^#+/,'').toLowerCase()==='portaventuranext')) return false;
+  try{
+    const u=new URL(it.url);
+    return u.origin==='https://stock.admira.store'&&!u.username&&!u.password&&!u.hash
+      &&u.pathname==='/stock/'+it.id+'/asset.bin'&&(!u.search||/^\?v=[0-9]{1,12}$/.test(u.search));
+  }catch(_){return false;}
+}
 async function stockItemByNum(pn){
   try{
     const full=await stockFullIndex();
-    const it=full.find(x=>x&&Number(x.num)===pn&&x.url&&MEDIA.includes(x.type)); if(!it) return null;
-    const copy=Object.assign({},it); copy._num=pn; copy.num=pn; return copy;
+    const it=full.find(x=>x&&Number(x.num)===pn&&x.url); if(!it) return null;
+    const presentation=isStockHtmlCapsule(it);
+    if(!presentation&&!MEDIA.includes(it.type)) return null;
+    return {...it,_num:pn,num:pn,...(presentation?{type:'interactive',_stockPresentation:true}:{})};
   }catch(_){ return null; }
 }
-async function forcePlayNow(it,label){
+const stockInteractiveStyle='width:100%;height:100%;border:0;display:block;background:#000';
+// ── ELEMENTO URL CON BLOQUEO (20-nov-2026, Carlos: «incluir urls para que se abran en el player … por ejemplo
+// admiranext.com/analytics con un token si tiene bloqueo»). Una web de admiranext.com con login no se puede abrir con
+// la cookie de sesión dentro de este iframe (contexto de terceros: SameSite=Strict y el WebView de la TCL no acepta
+// cookies de terceros). El canal pide a /api/kiosko/pase un pase de un solo uso para ESA pieza de SU playlist y el
+// iframe abre la dirección de canje: admiranext.com da una sesión de kiosco de solo lectura de 15 min para esa ruta.
+// Ningún token vive en la playlist ni en el repo. `auth:"none"` en la pieza lo desactiva.
+function kioskoNecesario(it){
+  if(!it||String(it.auth||'').toLowerCase()==='none') return false;
+  if(String(it.auth||'').toLowerCase()==='admiranext') return true;
+  try{ const u=new URL(it.url); return u.protocol==='https:'&&/^(www\.)?admiranext\.com$/i.test(u.hostname); }catch(_){ return false; }
+}
+function kioskoAviso(f,txt){ try{ f.removeAttribute('src'); f.srcdoc='<body style="margin:0;display:grid;place-items:center;height:100vh;background:#000;color:#999;font:24px system-ui">🔒 '+String(txt).replace(/[<>&]/g,'')+'</body>'; }catch(_){} }
+async function kioskoSrc(it){
+  const r=await fetch('/api/kiosko/pase',{method:'POST',cache:'no-store',credentials:'same-origin',headers:{'content-type':'application/json'},
+    body:JSON.stringify({screen:String(programScreen()||''),item:String(it._srcId||''),url:String(it.url||'')}),signal:AbortSignal.timeout(8000)});
+  const d=await r.json().catch(()=>null);
+  if(!r.ok||!d||!d.ok||!/^https:\/\/www\.admiranext\.com\/kiosko\/entrar\?pase=/.test(String(d.src||''))) throw new Error((d&&d.error)||('HTTP '+r.status));
+  return d.src;
+}
+function stockInteractiveFrame(it){
+  const f=document.createElement('iframe');
+  f.style.cssText=stockInteractiveStyle;
+  f.setAttribute('allow','autoplay; encrypted-media; fullscreen');
+  f.setAttribute('allowfullscreen','');
+  // Sólo las Xperiencias normales permiten formularios y las de pago sus ventanas.
+  const tags=Array.isArray(it.tags)?it.tags:String(it.tags||'').split(/[,+\s]+/);
+  const isPayment=tags.some(t=>normTag(t)==='payment');
+  f.setAttribute('sandbox',it._stockPresentation?'allow-scripts':'allow-scripts allow-same-origin allow-forms'+(isPayment?' allow-popups allow-popups-to-escape-sandbox':''));
+  if(kioskoNecesario(it)){
+    // El pase se pide en cada pase de la pieza (un solo uso, 120 s): nunca se guarda ni se cachea.
+    kioskoSrc(it).then(src=>{ f.src=src; }).catch(e=>{
+      // Pieza fuera de las rutas de kiosco o sin playlist publicada: se abre tal cual (web pública).
+      if(String(e&&e.message)==='no_en_playlist') f.src=it.url; else kioskoAviso(f,'Página protegida: sin pase de kiosco ('+String(e&&e.message||'error').slice(0,40)+')');
+    });
+    return f;
+  }
+  f.src=it.url;
+  return f;
+}
+
+let scheduledStock=null, lastStockStart=0, activeScheduledStockFrame=null;
+function clearActiveScheduledStockFrame(){
+  activeScheduledStockFrame?.remove();
+  activeScheduledStockFrame=null;
+}
+function cancelScheduledStock(){
+  if(!scheduledStock) return;
+  clearTimeout(scheduledStock.timer);
+  if(scheduledStock.frame) scheduledStock.frame.remove();
+  scheduledStock=null;
+}
+
+function cancelsScheduledStock(cmd){
+  return /^(?:play(?:\d+)?|loop\d+|pause|resume|toggle-pause|next|prev|first|last|reload|hardreload|recargar|reiniciar|actualizar|standby|blackout|stop|apagar|parar|off|(?:goto|content|tag)-.*)$/.test(cmd);
+}
+
+async function scheduleStockPlayback(cmd){
+  const match=/^playat-([1-9]\d{0,5})-(\d{13})$/.exec(cmd);
+  if(!match||!_precisionClock) return 'failed';
+  const at=Number(match[2]), number=Number(match[1]);
+  if(at<=lastStockStart||at<=Number(scheduledStock?.at||0)) return 'failed';
+  cancelScheduledStock();
+  const pending={at,frame:null,loaded:false,timer:null};
+  scheduledStock=pending;
+  const clock=_precisionClock.status();
+  const validClock=clock.ready&&clock.ageMs<300000&&clock.uncertaintyMs!=null&&clock.uncertaintyMs<=250;
+  const [it,locked]=await Promise.all([stockItemByNum(number),validClock||_precisionClock.synchronize(window.fetch.bind(window),PRECISION_CLOCK_URL).catch(()=>false)]);
+  if(scheduledStock!==pending) return 'failed';
+  const remaining=at-_precisionClock.now();
+  const uncertainty=_precisionClock.status().uncertaintyMs;
+  if(!it||!locked||!Number.isFinite(uncertainty)||uncertainty>250||remaining<0||remaining>30000){
+    cancelScheduledStock();
+    return 'failed';
+  }
+  if(it._stockPresentation){
+    const frame=pending.frame=stockInteractiveFrame(it);
+    frame.style.cssText=stockInteractiveStyle+';position:absolute;inset:0;visibility:hidden;pointer-events:none';
+    frame.setAttribute('allow',"autoplay 'none'; fullscreen");
+    frame.inert=true;
+    frame.addEventListener('load',()=>{pending.loaded=true;},{once:true});
+    stage.after(frame);
+  }
+  const start=()=>{
+    if(scheduledStock!==pending) return;
+    const left=at-_precisionClock.now();
+    if(left>2){pending.timer=setTimeout(start,left);return;}
+    if(_standby||paused||left < -500||(pending.frame&&!pending.loaded)){
+      cancelScheduledStock();
+      return;
+    }
+    lastStockStart=at;
+    scheduledStock=null;
+    it._scheduledAt=at;
+    if(pending.frame) it._scheduledFrame=pending.frame;
+    forcePlayNow(it,'playat'+number).catch(()=>{if(pending.frame) pending.frame.remove();});
+  };
+  pending.timer=setTimeout(start,remaining);
+  return 'executed';
+}
+
+async function forcePlayNow(it,label,loop){
   if(!it) return 'ignored';
   const forcedState=beginForcedTagPlayback(label||('play:'+String(it.id||'')));
+  if(loop){ forcedState.loop=true; forcedState.item=it; }
   disableAdmiraSync();
   if(directOn){ directOn=false; try{ localStorage.removeItem('adtv_direct'); }catch(_){} }
   try{ if(playoutMode!=='local') setAdmiraMode('local'); }catch(_){}
@@ -2894,7 +3726,7 @@ function forceAudience(r){
   try{ const F=window.__xplForce; emitAudienceState(F?(F.gender||AUD_KIND_LANE[F.kind]||F.kind):'neutral', F&&F.gender?F.gender:'u', !!F, F?F.kind:'none'); }catch(_){}
   return msg;
 }
-function runCli(raw){ const v=String(raw||'').trim(); if(!v) return;
+function runCli(raw){ const v=String(raw||'').trim(); if(!v) return; stopForcedLoop();
   const cmd=v.replace(/^\//,'').split(/\s+/)[0].toLowerCase();
   const rest=v.replace(/^\s*\/?\S+\s*/,'').trim();
   // Misma ruta que el Remote experto, también disponible en la consola local
@@ -2985,9 +3817,12 @@ function runCli(raw){ const v=String(raw||'').trim(); if(!v) return;
   if(cmd==='reset'||cmd==='clear'){ disableAdmiraSync(); Object.assign(seg,segBase()); save('adtv_seg',JSON.stringify(seg)); syncSegPanel(); seenSig=''; rebuild(true); flashCli('✓ filtros reset'); return; }
   // /play<N> o /play <N> → reproduce el asset con número de importación N, POR ENCIMA
   // de cualquier filtro (forzado). #1 = el más antiguo, #N = el último importado.
-  let pn=null;
+  let pn=null, loopPn=false;
   if(cmd==='play'){ pn=parseInt(v.replace(/^\s*\/?play\s*/i,'').trim(),10); }
   else if(/^play\d+$/.test(cmd)){ pn=parseInt(cmd.slice(4),10); }
+  // loop<N> (Stream Deck de AdmiraNeXT01, 15-nov-2026): como play<N>, pero la pieza se REPITE al terminar en vez de
+  // devolver la pantalla a su programación. Sale del bucle con cualquier otra orden (otro play/loop, next, tag, reload…).
+  else if(/^loop\d+$/.test(cmd)){ pn=parseInt(cmd.slice(4),10); loopPn=true; }
   if(pn!=null){
     if(isNaN(pn)){ flashCli('uso: /play<N>  (1-'+all.length+')'); return; }
     // r8 (08-09-2026): el feed del canal (INDEX = últimas 300 del Stock) no llega a las piezas
@@ -2999,7 +3834,7 @@ function runCli(raw){ const v=String(raw||'').trim(); if(!v) return;
       // r7: en una pantalla SINCRONIZADA play(0,target) arrancaba la pieza y el tick de sincro
       // la devolvía al índice del máster en el mismo segundo. Misma ventana forzada que goto-N,
       // y se emite YA en línea (sin esperar la descarga).
-      forcePlayNow(target,'play'+pn).catch(()=>{});
+      forcePlayNow(target,(loopPn?'loop':'play')+pn,loopPn).catch(()=>{});
       flashCli('▶ asset #'+pn+' · '+String(target.title||target.prompt||'').slice(0,24));
     };
     const local=all.find(it=>it&&it._num===pn)||playlist.find(it=>it&&(it._num===pn||Number(it.num)===pn));
@@ -3400,6 +4235,9 @@ function localInfoHumanTitle(it,meta){
   const fallback=meta?testName(meta):'';
   return fallback&&!/^#?\d+$/.test(fallback)?fallback:'Contenido sin título';
 }
+function parkPlayerIdentities(){
+  return VIRTUAL_PLAYER || PREVIEW.on ? [] : [scr.machine, scr.screen, scr.name, programScreen()];
+}
 function localInfoRender(){
   const box=$('localInfo'); if(!box||box.hidden) return;
   localInfoRemoteRender();
@@ -3412,18 +4250,30 @@ function localInfoRender(){
     a.className='li-k'; a.textContent=k; b.className='li-v'+(cls?(' '+cls):''); b.textContent=v||'—';
     grid.appendChild(a); grid.appendChild(b); };
   const samePos=it&&playlist.length&&playlist[cur]&&String(playlist[cur].id)===String(it.id);
-  const disk=localInfoDisk(it), pos=samePos?(cur+1)+' de '+playlist.length:'— de —';
+  const pli=playlistInfo();
+  const disk=localInfoDisk(it), pos=samePos?(cur+1)+' de '+pli.total+(pli.total>pli.loop?' · loop de '+pli.loop:''):'— de '+pli.total;
   $('li-position').textContent=pos;
   const dur=(mediaEl&&isFinite(mediaEl.duration)&&mediaEl.duration>0)?mediaEl.duration:(it&&it._dur)||0;
   const elapsed=(mediaEl&&isFinite(mediaEl.currentTime))?mediaEl.currentTime:0;
   const dim=it&&it._dim, vw=mediaEl&&mediaEl.videoWidth, vh=mediaEl&&mediaEl.videoHeight;
   const resolution=(vw&&vh)?vw+' × '+vh:(dim&&dim.w&&dim.h?dim.w+' × '+dim.h:'—');
+  window.AdmiraParkPlayerInfo?.render(parkPlayerIdentities(), row);
+  row('playlist',pli.name+' · '+pli.total+(pli.feedCap?'+':'')+' contenidos'+(pli.total>pli.loop?' (loop de '+pli.loop+', tope '+pli.cap+')':''));
+  row('descargados',pli.ready+' de '+pli.loop+(pli.downloading?' · '+pli.downloading+' bajando':'')+(pli.online?' · '+pli.online+' en línea':''),pli.ready>=pli.loop-pli.online?'ok':'warn');
+  try{ const bar=$('li-plbar'); if(bar) bar.innerHTML=[...pli.segs].map((c,i)=>'<i class="'+c+(i===cur?' cur':'')+'"></i>').join(''); }catch(_){}
   row('estado local',disk.text,disk.cls);
   row('tipo',it?(it.type||KIND[it.type]||'—'):'—');
   row('posición',pos);
   row('progreso',dur?localInfoClock(elapsed)+' / '+localInfoClock(dur):'—');
   const audio=playerAudioState();
   row('audio',audio.muted?'SILENCIADO':'ACTIVO · '+audio.volume+'%'+(audio.analyzed?' · señal '+audio.level+'%':''),audio.muted?'bad':'ok');
+  if(syncOn||_extendedAssignment){
+    const fine=precisionSyncStatus(),c=fine.clock,s=fine.servo;
+    row('reloj sincro',c.ready?c.source+' · RTT '+Math.round(c.rttMs||0)+' ms · ±'+Math.ceil(c.uncertaintyMs||0)+' ms estimados':'adquiriendo reloj fino',c.ready?'ok':'bad');
+    row('desfase del medio',s.driftMs==null?'sin muestra':Math.round(s.driftMs)+' ms · '+s.mode+' · '+s.rate.toFixed(3)+'×');
+    row('ajustes por pieza',s.seeks+' saltos'+(s.seekLatencyMs==null?'':' · seek '+Math.round(s.seekLatencyMs)+' ms')+(s.seekInFlight?' · esperando seek':''));
+    row('salida de audio','latencia acústica sin medir');
+  }
   row('resolución',resolution);
   row('tamaño',meta?testSize(meta,localInfoRender):'—');
   row('origen',meta?(meta.motor||meta.category||'stock'):'—');
@@ -3728,7 +4578,7 @@ async function measurePass(){ if(xtoreMusicEnabled()||_measuring) return;
   const todo=all.filter(it=>{ const k=KIND[it.type]; return (k==='video'||k==='image')&&!it._fmtDone; }); if(!todo.length) return;
   _measuring=true; let i=0, changed=false;
   async function wk(){ while(i<todo.length){ const it=todo[i++]; let dim=dimCache[it.id];
-    if(!dim){ dim=await measureMedia(it); if(dim) dimCache[it.id]=dim; } it._fmtDone=true; if(dim){ applyFmt(it,dim); if(dim.dur>0) it._dur=Math.ceil(dim.dur); changed=true; } } }
+    if(!dim){ dim=await measureMedia(it); if(dim) dimCache[it.id]=dim; } it._fmtDone=true; if(dim){ applyFmt(it,dim); if(dim.dur>0&&!it._syncDurationLocked) it._dur=Math.ceil(dim.dur); changed=true; } } }
   await Promise.all([wk(),wk(),wk(),wk()]); _measuring=false;
   if(changed){ try{ save('adtv_dims',JSON.stringify(dimCache)); }catch(_){} seenSig=''; renderChan(); renderRail();
     try{ signagePlaylistPush(); }catch(_){}
@@ -3758,6 +4608,8 @@ function enterDirect(url){
   let host=''; try{ host=new URL(u).hostname.replace(/^www\./,''); }catch(_){}
   const emb=directEmbed(u);
   mupiAR=16/9; fitMupi();   // el directo suele ser horizontal; si es vídeo, lo afinamos al medir
+  cancelScheduledStock();
+  clearActiveScheduledStockFrame();
   stage.innerHTML='';
   if(emb.type==='video'){
     const v=document.createElement('video'); v.src=emb.src; v.autoplay=true; v.loop=true; v.playsInline=true; v.muted=muted; v.volume=volume;
@@ -3807,6 +4659,7 @@ function tagCounts(){ const c={}; const s=Object.assign({},seg,{tag:''});
 function formatCounts(){ const c={}; const s=Object.assign({},seg,{format:''});
   for(const it of all){ if(!matchesSeg(it,s)) continue; for(const t of (it.tags||[])){ const k=String(t).toLowerCase().trim(); if(k&&FMT_ALL.has(k)) c[k]=(c[k]||0)+1; } } return c; }
 function renderChan(){
+  orderImportQueue();
   const el=$('chan'); if(!el) return;
   if(__adtvClean) return;   // #chan está display:none!important en kiosko
   const counts=tagCounts();
@@ -4177,7 +5030,8 @@ const XPLCanal = (function(){
     try{ flashCli('◆ segmentación cámara→contenido activa'); }catch(_){}
   }
   function stop(){ if(timer){ clearInterval(timer); timer=null; } if(mtimer){ clearInterval(mtimer); mtimer=null; }
-    lastSig=''; if(typeof seg==='object'&&seg.ids){ seg.ids=null; } }   // no dejar local/sync filtrado a assets
+    // No dejar local/sync filtrado a assets de una regla; las piezas fijadas con ?ids= siguen mandando.
+    lastSig=''; if(typeof seg==='object'&&seg.ids){ seg.ids=URL_IDS.length?URL_IDS.slice():null; } }
 
   return { start, stop, tick, refreshMatrix:fetchMatrix, get world(){ return world; }, get want(){ return want; }, get engine(){ return engine; } };
 })();
@@ -4293,8 +5147,15 @@ if(PREVIEW.on){
   try{ window.addEventListener('online', ()=>{ try{ loadFeed(true); }catch(_){} }); }catch(_){}
   // Si la pantalla quedó en STANDBY antes de reiniciar, arranca apagada hasta recibir 'resume'
   // (un corte de luz en un kiosko no debe reencender la pantalla que el operador apagó).
+  // ?standby=1|0 (lanzador del Mac Mini, 12-nov-2026): en «sencillo» las laterales arrancan apagadas; el mando las enciende.
+  try{ const q=qs.get('standby'); if(q==='1'||q==='0') save('adtv_standby',q); if(q==='0'&&paused){ paused=false; save(PAUSE_INTENT_KEY,'0'); } }catch(_){}   // ?standby=0 = el lanzador quiere emisión: ni standby ni pausa heredada
   try{ if(LS('adtv_standby','0')==='1') standbyOn(true); }catch(_){}
   wireCam(); loadGrid(); setInterval(loadGrid, 60000);
+  pairingReady.then(()=>{
+    const screen=String(programScreen()||'').trim();
+    if(!PREVIEW.on && /^[a-z0-9][a-z0-9-]{1,79}$/.test(screen))
+      AdmiraImportPriority.watch({screen,onChange:state=>receiveImportPriority(screen,state)});
+  });
   loadDefaultDraft(); setInterval(loadDefaultDraft, 30000);
   startPositionBeat();   // equipos móviles (robot/taxi/bus): latido de posición
   // pseudo-streaming: pre-descarga la playlist a disco y reporta el estado al worker
@@ -4319,20 +5180,28 @@ if(PREVIEW.on){
 // *.workers.dev y estos players están en España (api.admira.store proxea al mismo worker).
 const MODE_API='https://api.admira.store/locations/mode';
 const PLAYOUT_ASSIGNMENT_API='/api/playout';
-let _playoutRevision=-1;
+let _playoutRevision=-1, _playoutPowerRev=-1;
+// DUAL H·V: misma pieza en sus dos versiones (adaptador de admira.studio). ?orient=portrait|landscape manda;
+// si no, la forma de la ventana. Sin su versión, usa la otra con marco editorial (fit:'editorial').
+function screenOrientation(){ const o=String(qs.get('orient')||'').toLowerCase();
+  if(o==='portrait'||o==='vertical') return 'portrait'; if(o==='landscape'||o==='horizontal') return 'landscape';
+  return window.innerHeight>window.innerWidth?'portrait':'landscape'; }
+function dualAssignment(d){
+  const want=screenOrientation(), other=want==='portrait'?'landscape':'portrait', own=d.variants[want];
+  const item=own||d.variants[other]; if(!item) return d;
+  return Object.assign({},d,{item, orientation:want, tile:Object.assign({},d.tile,{fit:own?'fill':'editorial', orientation:want})});
+}
 function applyPlayoutAssignment(d){
   if(!d||!d.configured) return false;   // contrato nuevo aún sin configurar: conserva el modo histórico
   const rev=Number(d.revision)||0, mode=String(d.mode||'autonomous');
+  // Encendido ordenado por el panel (p.ej. Mac Mini «sencillo»: laterales apagadas): una vez por revisión.
+  if(d.power&&rev!==_playoutPowerRev){ _playoutPowerRev=rev;
+    try{ if(d.power==='off'&&!_standby) standbyOn(true); else if(d.power==='on'&&_standby) standbyOn(false); else if(d.power==='on'&&paused) setPaused(false); }catch(_){} }   // «on» del panel = emitir: también quita una pausa heredada
+  if(d.dual&&d.variants) d=dualAssignment(d);
   if(mode==='extended'&&d.item&&d.tile){
     const signature=rev+'|'+d.item.id+'|'+d.tile.index;
     if(_extendedAssignment&&_extendedAssignment._signature===signature){
-      // Cada sondeo corrige deriva real sin reiniciar el clip. Compara sobre el
-      // círculo de la duración para no saltar falsamente cerca del final.
-      if(mediaEl&&mediaEl.tagName==='VIDEO'&&mediaEl.duration>1){
-        const target=((Date.now()+_extendedClockOffset)/1000)%mediaEl.duration;
-        const raw=Math.abs(mediaEl.currentTime-target), drift=Math.min(raw,mediaEl.duration-raw);
-        if(drift>.7) try{ mediaEl.currentTime=target; }catch(_){}
-      }
+      // Position is continuously corrected by the common 250 ms servo.
       return true;
     }
     // Extended es una orden completa: apaga los motores que podrían reconstruir
@@ -4342,13 +5211,15 @@ function applyPlayoutAssignment(d){
     if(xplTimer){ clearInterval(xplTimer); xplTimer=null; } if(window.XPLCanal) window.XPLCanal.stop();
     _extendedClockOffset=Number(d.serverNow||Date.now())-Date.now();
     _extendedAssignment=Object.assign({},d,{_signature:signature}); _playoutRevision=rev; seenSig=''; cur=-1; rebuild(true);
-    flashCli('▦ extendido · tesela '+(d.tile.index+1)+'/'+d.tile.total); return true;
+    flashCli(d.dual?('◧ dual H·V · versión '+(d.orientation==='portrait'?'vertical':'horizontal')):('▦ extendido · tesela '+(d.tile.index+1)+'/'+d.tile.total)); return true;
   }
   const leftExtended=clearExtendedAssignment();
   if(mode==='synchronized'){
     const leader=String(d.group&&d.group.leader||'');
     if(leader!==SYNC_GROUP_MASTER){ SYNC_GROUP_MASTER=leader; _syncSig=''; SYNC_REMOTE=null; fetchSyncState(); }
     if(!syncOn||playoutMode!=='sync'||leftExtended) setAdmiraSync(true);
+    if(d.groupTransport) applyGroupTransportState(d.groupTransport);
+    ensureGroupTransportPoll();
   }else if(syncOn||playoutMode!=='local'||leftExtended){
     // Si la sincro la puso el modo remoto del circuito (pantalla sin orquestación), se respeta.
     if(!(_autonomousPlan&&_autonomousRemoteSync)){ SYNC_GROUP_MASTER=''; setAdmiraMode('local'); }
@@ -4365,10 +5236,18 @@ async function pollMode(){
   if(!scr.circuit) return;   // sólo equipos registrados (con circuito/id)
   // Un modo bloqueado por la integración, URL_TAG o tag EN VIVO = decisión
   // explícita del operador: esta pantalla no obedece cambios de modo remotos.
-  if(MODE_LOCK||URL_TAG||URL_SYNC||AUDIENCE_REMOTE||_liveTag||_liveMode||_forcedTagPlayback) return;
+  if(MODE_LOCK||URL_TAG||URL_SYNC||AUDIENCE_REMOTE||_liveMode||_forcedTagPlayback) return;
   try{
     const plan=await fetch(PLAYOUT_ASSIGNMENT_API+'?screen='+encodeURIComponent(scr.screen||scr.circuit)+'&t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null);
     if(_forcedTagPlayback) return; // la orden pudo entrar mientras esperaba la red
+    // Tag en vivo del mando: manda… hasta que el panel /players da una orden de grupo POSTERIOR a esa pantalla
+    // (12-nov-2026: un #topgun olvidado dejaba el Mac Mini en negro con el Custom · Dual H·V ya enviado).
+    if(_liveTag){
+      const newer=plan&&plan.configured&&String(plan.mode||'autonomous')!=='autonomous'&&Number(plan.revision)>_liveTagAt;
+      if(!newer) return;
+      _liveTag=false; save(LIVE_TAG_KEY,''); save(LIVE_TAG_KEY+':at','0'); seg.tag=''; save('adtv_seg',JSON.stringify(seg)); try{ syncSegPanel(); }catch(_){} seenSig='';
+      flashCli('🎛 tag en vivo retirado · manda el panel Players');
+    }
     // «autonomous» = esta pantalla NO está en ninguna orquestación (grupo sincro/extendido de
     // otros equipos). Antes se aplicaba como LOCAL forzado y el modo remoto de su circuito ya
     // no se consultaba: un kiosko con su propia playlist de sincro nunca podía entrar en sincro
@@ -4388,6 +5267,12 @@ async function pollMode(){
   }catch(_){}
 }
 pollMode(); setInterval(pollMode, 12000);
+// Cursor oculto en reposo: cualquier movimiento lo enseña 2 s.
+(function(){ let t=0; const root=document.documentElement;
+  const idle=()=>root.classList.add('cursor-idle');
+  const wake=()=>{ root.classList.remove('cursor-idle'); clearTimeout(t); t=setTimeout(idle,2000); };
+  ['mousemove','pointermove','mousedown','touchstart'].forEach(e=>window.addEventListener(e,wake,{passive:true}));
+  t=setTimeout(idle,2000); })();
 
 // ── CONTROL REMOTO POR COMANDOS: el CMS encola (next/prev/audio/volume…) y este
 //   player los ejecuta con su propio runCli. Ignora el backlog al arrancar.
@@ -4445,6 +5330,16 @@ async function flushCmdAckOutbox(){
 }
 async function executeQueuedCommand(c){
   const raw=String(c&&c.cmd||''), cmd=raw.replace(/^\//,'').split(/\s+/)[0].toLowerCase();
+  if(cmd.startsWith('playat-')) return scheduleStockPlayback(cmd);
+  if(cancelsScheduledStock(cmd)) cancelScheduledStock();
+  // El panel /players acaba de guardar: relee la asignación YA y acusa (cuenta atrás por pantalla).
+  if(cmd==='playout-sync'){ try{ await pollMode(); }catch(_){ return 'failed'; } return 'executed'; }
+  // SHOW SYNC: reloj de sala con hora de servidor + título + posición en ms (sólo lectura, no toca la emisión).
+  if(/^show-?sync/.test(cmd)){
+    const ss=typeof window!=='undefined'?window.ADM_SHOWSYNC:null, want=ss&&window.AdmiraShowSync?AdmiraShowSync.commandState(cmd,ss.on):null;
+    if(typeof want!=='boolean') return 'failed';
+    ss.set(want); flashCli(want?'⏱ show-sync ON':'⏱ show-sync OFF'); return 'executed';
+  }
   if(['standby','blackout','apagar','stop','parar','off'].includes(cmd)){
     standbyOn(true); flashCli('⏻ standby (apagada)'); return 'executed';
   }
@@ -4452,6 +5347,12 @@ async function executeQueuedCommand(c){
     try{ await remoteStartPlayback(); flashCli('▶ reanudada'); return 'executed'; }
     catch(_){ try{ tap.classList.add('show'); }catch(__){} return 'failed'; }
   }
+  // Playback commands must use the confirmed player dispatcher, not runCli:
+  // runCli has no plain pause/play command and previously acknowledged a no-op.
+  if(['pause','play','next','prev','first','last','mute','unmute','vol-up','vol-down','toggle-pause'].includes(cmd)) return applyCtrlCmd(cmd);
+  // Creador de incidencias: fallo inyectado de laboratorio (fault-rotate[-90|-180|-270] / fault-clear).
+  const fault=faultCommand(raw);
+  if(fault) return applyFaultCommand(fault,c);
   const tagged=/^content-(\d{1,6})$/.exec(cmd);
   if(tagged) return queueTaggedContent(tagged[1]);
   if(cmd==='content-clear') return clearTaggedContent();
@@ -4533,6 +5434,28 @@ function armPollCmd(){ clearTimeout(__cmdTimer); __cmdTimer=setTimeout(async()=>
 function cmdWake(){ __cmdIdleN=0; clearTimeout(__cmdTimer); Promise.resolve(pollCmd()).catch(()=>{}).then(armPollCmd); }
 pollCmd(); armPollCmd();
 
+// ── SHOW SYNC (12-nov-2026) · reloj de sala para validar la sincro a ojo en todas las pantallas.
+//   showsync-on / showsync-off / showsync-toggle por /locations/cmd (igual en mac/win/linux/ios/android)
+//   o ?showsync=1. Hora del servidor (/api/playout → serverNow) corregida por RTT, re-medida cada 30 s.
+//   Capa con pointer-events:none fuera de #wrap: no la cuenta el medidor de capas que tapan.
+const ADM_SHOWSYNC=(function(){
+  if(!window.AdmiraShowSync) return null;
+  try{
+    const base=/^https?:$/.test(location.protocol)?'':'https://www.admira.tv';
+    const ov=AdmiraShowSync.createOverlay({
+      fetchServerNow:async()=>{ const r=await fetch(base+'/api/playout?screen='+encodeURIComponent(scr.screen||scr.circuit||'showsync')+'&showsync=1&t='+Date.now(),{cache:'no-store'});
+        if(!r.ok) throw new Error('http '+r.status); const d=await r.json(); return Number(d&&d.serverNow); },
+      getState:()=>{ const it=(cur>=0&&playlist[cur])||_nowItem||null, el=mediaEl;
+        const pos=el&&/^(VIDEO|AUDIO)$/.test(el.tagName)?Number(el.currentTime)*1000:NaN;
+        return { screen:scr.screen||scr.circuit||'', title:(it&&it.title)||(_nowItem&&_nowItem.title)||'',
+          positionMs:pos, mode:_extendedAssignment?'extended':(syncOn?'sync':playoutMode) }; }
+    });
+    const start=()=>{ if(ov.initial(location.search)) ov.set(true); };
+    if(document.body) start(); else document.addEventListener('DOMContentLoaded',start,{once:true});
+    window.ADM_SHOWSYNC=ov; return ov;
+  }catch(_){ return null; }
+})();
+
 // ── MANDO REMOTO POR PANTALLA (adcelerate/mando): cola de control por SCREEN.
 //   Una pantalla enrolada usa SU credencial (no ADMIN_TOKEN), ligada server-side
 //   a machine↔screen. El alta se abre con ?enroll=<reto de 10 min>; el token se
@@ -4573,6 +5496,7 @@ function ackCtrl(c,result){
   fetch(CTRL_BASE+'/ack',{method:'POST',cache:'no-store',headers:ctrlDeviceHeaders(true),body:JSON.stringify({screen:scr.screen,commandId:String(c.id),result:result||'executed'})}).catch(()=>{});
 }
 async function applyCtrlCmd(cmd){
+  if(/^(next|prev|first|last|goto-|tag-)/.test(String(cmd||''))) stopForcedLoop();
   switch(cmd){
     case 'next':  testNav('next'); return 'executed';
     case 'prev':  testNav('prev'); return 'executed';
@@ -4580,6 +5504,11 @@ async function applyCtrlCmd(cmd){
     case 'last':  testNav('last'); return 'executed';
     case 'pause': setPaused(true); return 'executed';
     case 'play':  return remoteStartPlayback();
+    // standby/resume desde /remotecontrol/ (cola de brain, 9-oct-2026): lo mismo que por /locations/cmd.
+    case 'standby': standbyOn(true); flashCli('⏻ standby (apagada)'); return 'executed';
+    case 'resume':
+      try{ await remoteStartPlayback(); flashCli('▶ reanudada'); return 'executed'; }
+      catch(_){ try{ tap.classList.add('show'); }catch(__){} return 'failed'; }
     case 'toggle-pause':
       if(_standby||paused) return remoteStartPlayback();
       setPaused(true); return 'executed';
@@ -4638,7 +5567,7 @@ async function applyCtrlCmd(cmd){
       if(aud){ flashCli(forceAudience(aud[1])); return 'executed'; }
       const t=/^tag-([a-z0-9_,+-]*)$/.exec(cmd);
       if(t){
-        if(t[1]){ await loadFeed(false); _liveTag=true; save(LIVE_TAG_KEY,canonicalPlayTag(t[1])); try{ if(playoutMode!=='local') setAdmiraMode('local'); }catch(_){}
+        if(t[1]){ await loadFeed(false); _liveTag=true; _liveTagRequested=t[1]; save(LIVE_TAG_KEY,canonicalPlayTag(t[1])); _liveTagAt=Date.now(); save(LIVE_TAG_KEY+':at',String(_liveTagAt)); try{ if(playoutMode!=='local') setAdmiraMode('local'); }catch(_){}
           const n=applyPlayTag(t[1]); flashCli('🎛 tag '+t[1]+' · '+n+' assets'); return n>0?'executed':'failed'; }
         else { _liveTag=false; save(LIVE_TAG_KEY,''); seg.tag=''; save('adtv_seg',JSON.stringify(seg)); syncSegPanel(); seenSig=''; rebuild(true); flashCli('🎛 tag quitado'); }
         return 'executed'; }
@@ -4772,6 +5701,7 @@ async function shotTick(forceInfo){
     cv.width=W; cv.height=H;   // asignar SIEMPRE: resetea bitmap y origin-clean (des-tinta el canvas si un asset sin CORS lo tiñó el tick anterior)
     const cx=cv.getContext('2d'); if(!cx) return false;
     cx.drawImage(el,0,0,W,H);
+    if(forceInfo) await window.AdmiraParkPlayerInfo?.refresh(parkPlayerIdentities());
     if(forceInfo||!$('localInfo').hidden) _shotDrawLocalInfo(cx,W,H);
     let data;
     try{ data=cv.toDataURL('image/jpeg',0.5); }
@@ -4808,11 +5738,19 @@ function shotSoon(){
 }
 window.shotSoon=shotSoon;
 
+
+// Phone laboratory: keep measured state fresh during pauses; no extra traffic for other players.
+if(scr.screen==='virtual-lab-admirito-fold') setInterval(()=>{try{if(_nowItem)_postNow(_nowItem);}catch(_){}},10000);
+
 // si arrancamos ya en sincro (persistido/URL), engancha el máster central
+setTimeout(refreshPrecisionClock,0);
+setInterval(precisionSyncTick,250);
+window.addEventListener('online',()=>{clearTimeout(_precisionRefreshTimer);refreshPrecisionClock();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(_precisionRefreshTimer);refreshPrecisionClock();precisionSyncTick();}});
 if(syncOn){ fetchSyncState(); if(syncStateTimer) clearInterval(syncStateTimer); syncStateTimer=setInterval(fetchSyncState,30000); }
 // directo persistente (sobrevive recarga) o por URL ?direct=
 const _dr=qs.get('direct')||LS('adtv_direct',''); if(_dr) enterDirect(_dr);
 </script>
-  <script src="/assets/admira-version-watch.js?v=07.10.2026.r2.0928" defer></script>
+  <script src="/assets/admira-version-watch.js?v=22.10.2026.r2.1134" defer></script>
 </body>
 </html>

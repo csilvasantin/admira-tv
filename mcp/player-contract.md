@@ -34,13 +34,24 @@ Identidad nativa:
 | Qué | Dónde |
 |---|---|
 | Censo de la flota (última señal, versión web, ubicación) | `GET https://api.admira.store/signage/screens` |
-| Qué emite ahora una pantalla, sincro, standby, telemetría (`device.display.fit`, `rotation`, `software.webRelease`) | `GET https://api.admira.store/signage/now?screen=<pantalla>` |
+| Qué emite ahora una pantalla, sincro, standby, telemetría (`device.display.fit`, `rotation`, `paintedRotation`, `painted`, `canvas`, `overlay`, `visible`, `software.webRelease`) | `GET https://api.admira.store/signage/now?screen=<pantalla>` |
 | Inventario de disco: `ready[]`, `total`, `downloading[{id,pct}]` | `GET https://api.admira.store/screen/cache?screen=<pantalla>` |
 | Playlist programada del kiosko (FUENTE) | `GET https://brain.digitalavatar.ai/control/playlist?screen=<pantalla>-tema` |
 | Espejo de lo que emite (con duraciones reales descubiertas) | `GET https://brain.digitalavatar.ai/control/playlist?screen=<pantalla>` |
 | Orquestación (autonomous / synchronized / extended) | `GET https://admira.tv/api/playout?screen=<pantalla>` |
 | Modo remoto del circuito (local / sync / conditional) | `GET https://api.admira.store/locations/mode?id=<circuito>` |
 | Emparejamiento con un player virtual | `GET https://admira.tv/api/virtual-players?device=<pantalla>` |
+
+Telemetría de lo que se pinta (`device.display`, desde el Creador de incidencias):
+
+- `rotation` (0·90·180·270): giro del **operador** (`rotation-N`), el que pinta el selector del mando.
+- `fit` (`editorial`·`fill`·`cover`): ajuste del marco (`fit-*`).
+- `paintedRotation` (0·90·180·270): giro **medido** del transform de `#mupi`; incluye un fallo inyectado.
+- `painted` (`horizontal`·`vertical`): orientación de la composición respecto al panel físico, medida igual.
+  No hay marca de prueba: el detector compara `painted` con la orientación que el plano espera.
+- `canvas` (`{w,h}`, px CSS): caja **medida** del lienzo sobre el panel (Bugito · «cambio de resolución»).
+- `overlay` (0–100): % de la emisión tapado por capas ajenas al player, medido por hit-testing (Bugito · «popup encima»).
+- `visible` (0–100): % del lienzo donde se ve el contenido (Bugito · «pantalla a medio abrir»).
 
 Cadencias (desde el 07-09): `now` caduca a los 5 min y se reescribe como mucho cada 4 si no cambia
 la pieza; el inventario de caché caduca a los 10 min y se reescribe cada 7 si no cambia. Un POST que
@@ -72,6 +83,8 @@ la orden por hecha.
 | `play<num>` | Emite la pieza `#num` por encima de la playlist (lo usa el gemelo CanalKiosk, por circuito). |
 | `info-show` · `info-hide` | Ficha «Contenido en antena» (con captura para el mando). |
 | `hardreload` | Recarga la página del player (coge el release publicado). |
+| `fault-rotate` (`-90`·`-180`·`-270`) · `fault-clear` | **Sólo laboratorio** (Creador de incidencias, DCL-34d5bbccb9cc227bb752a419): fallo inyectado «formato girado», que se suma al giro del operador sin tocarlo; `fault-clear` lo retira y caduca solo a los 30 min. El backend responde **403** salvo para players `virtual-lab-*` y con la cola de la propia pantalla (`id` = `screen`); el player sólo lo ejecuta dirigido a él (un broadcast acusa `failed`). |
+| `fault-canvas` · `fault-popup` · `fault-half` | **Sólo laboratorio** (Bugito, DCL-5da4653d859552490fd5ae1d): cambio de resolución (lienzo de proporción contraria), aviso del sistema encima y pantalla a medio abrir. Mismas salvaguardas y caducidad que `fault-rotate`; se suman entre sí y `fault-clear` los retira todos. |
 
 ## 4. Duración de cada pieza (la misma cifra en antena, proof-of-play y mando)
 
@@ -92,6 +105,9 @@ la orden por hecha.
 
 - La playlist de un kiosko vive en `control/playlist?screen=<pantalla>-tema`. La publica
   `tools/publica-playlists-kioskos.py` (Stock filtrado por tema; 40 piezas; conserva `num`).
+  Escribir un `-tema` exige la clave `CONTROL_PLAYLIST_KEY` del worker (`X-Control-Key` o
+  `Authorization: Bearer`). El script la lee del entorno o de la bóveda, nunca del repo. Leer no
+  la necesita, y el espejo `<pantalla>` que publica el player sigue abierto.
   Un teléfono con `circuit` cuyo modo remoto es `sync` y sin orquestación entra en sincro con su tema.
 - El gemelo (`/adcelerate/demo/best/`) mapea cada sitio a su pantalla real (`SITE_SCREEN`,
   `SITE_CIRCUIT`). Cuando cambia el perfil dominante de la audiencia manda `play<num>` al circuito.
@@ -111,3 +127,25 @@ la orden por hecha.
 - El mando muestra «0 de N descargados» en todas las pantallas cuando el worker responde
   `throttled:"budget"`; no es del player.
 - El botón «VERSIÓN NUEVA» del avisador compartido no debe verse en una pantalla pública: el canal ya lo oculta en emisión.
+
+## Arranque y recuperación / Startup and recovery · 2026-10-08
+
+ES: El canal inicializa las equivalencias de etiquetas antes de restaurar la etiqueta guardada de la pantalla, incluso cuando está vacía. Corrige `Cannot access 'TAG_ALIAS' before initialization`, que abortaba el arranque del iframe condicional de `xtore-virtual-zapatillas` antes de confirmar el puente y cargar su playlist. Una instancia ya detenida requiere «Reanudar bucle Admira.tv» en el analizador o recargar el canal. No se borran etiquetas, encuadres ni historial; no cambia el contrato de órdenes ni requiere nuevas herramientas MCP.
+
+EN: The channel initializes tag aliases before restoring the screen's saved tag, including an empty tag. This fixes `Cannot access 'TAG_ALIAS' before initialization`, which aborted the `xtore-virtual-zapatillas` conditional iframe before the bridge handshake and playlist load. An already stopped instance needs “Resume Admira.tv loop” in the analyzer or a channel reload. Saved tags, framing and history are preserved; the command contract and MCP tools are unchanged.
+
+## macOS · Arranque silenciado / Muted startup
+
+AdmiraSignageMac 1.7.1 reintenta una vez el vídeo silenciado del canal rechazado con NotAllowedError mediante la API nativa. No necesita clic; conserva pausa/standby/mute y no cambia energía ni permisos. Native player 1.7.1 starts policy-blocked muted channel video once through the native API; no click is required and pause/standby/mute, power settings and permissions are retained.
+
+Guía / Guide: https://admira.tv/docs/macos-muted-autoplay.md. `player_info {platform:"macos",section:"all"}` conserva su esquema y publica versión, instalación y comportamiento vigentes / retains its schema and publishes current release, install and behavior.
+
+ES: El canal mide el timeout de decodificación desde `playing` y acepta un fotograma presentado como prueba; no confunde el arranque nativo tardío con un códec defectuoso.
+
+EN: The channel measures decoding timeout from `playing` and accepts a presented frame as proof; delayed native startup is not mistaken for a broken codec.
+
+ES/EN: macOS 1.7.5 · seis players V–H–V a pantalla completa, foco central y Esc por grupo: https://admira.tv/docs/macos-display.md
+
+ES/EN: kioskGroup + focusOwner (solo central / center only); escapeHook explícito para cierre entre Macs / explicit trusted hook for cross-Mac exit. Guía y tutorial CLI / CLI guide: https://admira.tv/docs/macos-display.md
+
+ES/EN: Reloj medido antes de descargar tema / clock measured before theme download. diagnostics=1: prueba local de vídeo, sin envío / local read-only video proof, no upload; apagado por defecto / off by default.

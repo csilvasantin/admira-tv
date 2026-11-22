@@ -7,7 +7,8 @@
   <meta name="description" content="Editor de parrilla municipal y publicitaria de Admira.tv.">
   <meta name="theme-color" content="#070a10">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <script>if(!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){document.write('<script src="/auth-gate.js?v=07.10.2026.r2.0928"><\/script>')}</script>
+  <script>if(!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){document.write('<script src="/auth-gate.js?v=22.10.2026.r2.1134"><\/script>')}</script>
+  <script src="/admira-contexto.js?v=22.10.2026.r2.1134"></script>
   <script src="https://www.clearchannel.tv/locations.js?v=14.07.2026.r17"></script>
   <style>
     :root{--bg:#070a10;--panel:#0e141d;--panel2:#121b28;--line:#223049;--ink:#d9e4f2;--dim:#8999ae;--green:#3df08a;--blue:#7aa2ff;--amber:#ffbd59;--red:#ff6262}
@@ -54,6 +55,16 @@
 .pl-tagadd button{padding:9px 15px;border:1px solid #334966;border-radius:10px;background:#0d1a2a;color:var(--ink);
   font:800 12px ui-monospace,monospace;cursor:pointer;flex:none}
 .pl-tagadd button:hover{border-color:var(--green);color:var(--green)}
+#plCircuitoAlta{flex-wrap:wrap;align-items:end}
+#plCircuitoAlta>input{flex:1 1 240px;width:auto}
+#plCircuitoAlta label{display:grid;gap:6px;flex:1 1 180px;font-size:12px;color:var(--dim)}
+#plCircuitoAlta label[hidden],#plCircuitoUsoAyuda[hidden]{display:none}
+#plCircuitoAlta select{padding:10px 12px;border:1px solid #334966;border-radius:10px;background:#09111c;color:var(--ink);font:inherit}
+.pl-field[hidden]{display:none}
+.pl-stock-tools{display:flex;gap:8px;flex-wrap:wrap}
+.pl-stock-tools input{flex:1 1 220px;min-width:0}
+.pl-stock-tools input,.pl-stock-tools select{padding:9px 12px;border:1px solid #334966;border-radius:10px;background:#09111c;color:var(--ink)}
+.pl-stock-more{justify-self:start;padding:8px 12px;border:1px solid #334966;border-radius:9px;background:#0d1a2a;color:var(--ink);cursor:pointer}
 .pl-list{max-height:210px;overflow:auto;display:grid;gap:5px;padding:9px;border:1px solid #263a54;
   border-radius:11px;background:#08101a}
 .pl-row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:8px;cursor:pointer;min-width:0}
@@ -81,23 +92,65 @@
 .pl-item button.pl-del:hover{border-color:#63333b;color:#ffb2b7}
 @media(max-width:850px){.pl-grid{grid-template-columns:minmax(0,1fr)}.pl-create{margin-left:0;width:100%}}.eyebrow{margin:0 0 5px;color:var(--green);font:700 11px ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase}.intro h1{margin:0;font-size:clamp(28px,4vw,46px);letter-spacing:-.045em;line-height:.96}.intro h1 span{display:block}.balance{padding:12px 14px;display:grid;gap:7px;align-content:center}.balance-top{display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}.balance-top strong{font-size:24px;min-width:0}.balance-top span{color:var(--dim);font:12px ui-monospace,monospace;min-width:0;overflow-wrap:anywhere}.ratio-slider{height:28px;display:grid;grid-template-columns:28px minmax(0,1fr) 28px;gap:7px;align-items:center}.ratio-track{position:relative;height:26px;display:flex;align-items:center}.ratio-adjust{width:28px;height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:#101a28;color:var(--ink);font:700 17px/1 ui-monospace,monospace;cursor:pointer}.ratio-adjust:hover{border-color:var(--amber);color:var(--amber)}.bar{position:absolute;left:0;right:0;height:12px;border-radius:999px;overflow:hidden;background:#080b11;border:1px solid var(--line);display:flex;pointer-events:none}.bar span{height:100%;transition:width .15s}.bar .mun{background:linear-gradient(90deg,#2cbf73,var(--green))}.bar .ad{background:linear-gradient(90deg,#597fd8,var(--blue))}.ratio-slider input{position:absolute;inset:0;width:100%;height:26px;margin:0;appearance:none;-webkit-appearance:none;background:transparent;cursor:ew-resize}.ratio-slider input::-webkit-slider-runnable-track{height:12px;background:transparent}.ratio-slider input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:26px;margin-top:-7px;border:2px solid #fff;border-radius:7px;background:#dfe9f8;box-shadow:0 0 0 3px #08101bcc,0 2px 8px #0008}.ratio-slider input::-moz-range-track{height:12px;background:transparent}.ratio-slider input::-moz-range-thumb{width:15px;height:22px;border:2px solid #fff;border-radius:7px;background:#dfe9f8;box-shadow:0 0 0 3px #08101bcc}.ratio-slider input:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:999px}.legend{display:flex;justify-content:space-between;gap:12px;font-size:12px}.legend b{min-width:0;overflow-wrap:anywhere}.legend b:first-child{color:#9bffca}.legend b:last-child{color:#b5c8ff;text-align:right}.balance.ok{border-color:#2b7050}.balance.bad{border-color:#73532b}.balance-msg{font-size:11px;color:var(--dim)}
     .layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr);gap:18px}.editor,.preview{padding:18px;min-width:0}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.section-head h2{margin:0;font-size:17px}.section-head span{font:11px ui-monospace,monospace;color:var(--dim)}
-    .rundown{display:flex;flex-direction:column;gap:8px}.slot{position:relative;display:grid;grid-template-columns:34px 42px 92px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:9px 10px;background:#0a1018;border:1px solid var(--line);border-radius:12px;transition:transform .14s,border-color .14s,opacity .14s;cursor:grab}.slot:active{cursor:grabbing}.slot.dragging{opacity:.35;transform:scale(.99)}.slot.over{border-color:var(--green);box-shadow:0 0 0 1px #3df08a55}.slot.live-pixeria{border-color:#637fda;box-shadow:inset 3px 0 0 var(--blue)}.slot.selected{outline:1px solid #ffbd5966;outline-offset:1px}.slot.is-playing{outline:none}.slot-progress{position:absolute;inset:-2px;width:calc(100% + 4px);height:calc(100% + 4px);z-index:9;overflow:visible;pointer-events:none;opacity:0}.slot.is-playing .slot-progress{opacity:1}.slot-progress-track,.slot-progress-value{fill:none;vector-effect:non-scaling-stroke;stroke-width:3}.slot-progress-track{stroke:#ffbd5930}.slot-progress-value{stroke:var(--amber);stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;filter:drop-shadow(0 0 4px #ffbd59);transition:stroke-dashoffset .05s linear}.slot.live-pixeria .slot-progress-value{stroke:var(--blue);filter:drop-shadow(0 0 5px #7aa2ff)}.slot.live-pixeria .slot-progress-track{stroke:#7aa2ff35}.slot.live-pixeria .slot-copy small{color:#aabfff}.grip{font-size:19px;color:#60718a;text-align:center}.num{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font:700 12px ui-monospace,monospace;background:#131d2b}.slot-thumb{position:relative;width:92px;height:58px;padding:0;overflow:hidden;border:1px solid #31435f;border-radius:8px;background:#02050a;cursor:zoom-in}.slot-thumb:hover{border-color:var(--blue);box-shadow:0 0 12px #7aa2ff44}.slot-thumb img,.slot-thumb video{width:100%;height:100%;display:block;object-fit:cover;background:#02050a}.slot-thumb.portrait video,.slot-thumb.portrait img{object-fit:contain}.slot-thumb-play{position:absolute;left:5px;bottom:4px;width:21px;height:21px;display:grid;place-items:center;border-radius:5px;background:#3df08ae6;color:#03100a;font-size:10px;box-shadow:0 2px 8px #0009;pointer-events:none}.slot-copy{min-width:0}.slot-copy strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slot-copy small{display:block;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}.lane{font:700 10px ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase;padding:4px 8px;border-radius:999px;border:1px solid}.slot[data-lane="municipal"] .lane{color:#9bffca;border-color:#286548;background:#173426}.slot[data-lane="publicidad"] .lane{color:#b5c8ff;border-color:#38518d;background:#17264b}.duration{display:flex;align-items:center;gap:4px;color:var(--dim);font:11px ui-monospace,monospace}.duration input{width:48px;background:#080c13;border:1px solid var(--line);border-radius:7px;color:var(--ink);padding:5px 4px;text-align:center}.moves{display:flex;gap:3px}.moves button{width:27px;height:27px;border:1px solid var(--line);background:#111a27;color:var(--dim);border-radius:7px;cursor:pointer}.moves button:hover{color:#fff;border-color:var(--blue)}
+    .rundown{display:flex;flex-direction:column;gap:8px;container-type:inline-size}.slot{position:relative;display:grid;grid-template-columns:34px 42px 92px minmax(0,1fr) auto auto;align-items:center;align-content:start;flex-shrink:0;gap:10px;padding:9px 10px;background:#0a1018;border:1px solid var(--line);border-radius:12px;transition:transform .14s,border-color .14s,opacity .14s;cursor:grab}.slot:active{cursor:grabbing}.slot.dragging{opacity:.35;transform:scale(.99)}.slot.over{border-color:var(--green);box-shadow:0 0 0 1px #3df08a55}.slot.live-pixeria{border-color:#637fda;box-shadow:inset 3px 0 0 var(--blue)}.slot.selected{outline:1px solid #ffbd5966;outline-offset:1px}.slot.is-playing{outline:none}.slot-progress{position:absolute;inset:-2px;width:calc(100% + 4px);height:calc(100% + 4px);z-index:9;overflow:visible;pointer-events:none;opacity:0}.slot.is-playing .slot-progress{opacity:1}.slot-progress-track,.slot-progress-value{fill:none;vector-effect:non-scaling-stroke;stroke-width:3}.slot-progress-track{stroke:#ffbd5930}.slot-progress-value{stroke:var(--amber);stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;filter:drop-shadow(0 0 4px #ffbd59);transition:stroke-dashoffset .05s linear}.slot.live-pixeria .slot-progress-value{stroke:var(--blue);filter:drop-shadow(0 0 5px #7aa2ff)}.slot.live-pixeria .slot-progress-track{stroke:#7aa2ff35}.slot.live-pixeria .slot-copy small{color:#aabfff}.grip{font-size:19px;color:#60718a;text-align:center}.num{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font:700 12px ui-monospace,monospace;background:#131d2b}.slot-thumb{position:relative;width:92px;height:58px;padding:0;overflow:hidden;border:1px solid #31435f;border-radius:8px;background:#02050a;cursor:zoom-in}.slot-thumb:hover{border-color:var(--blue);box-shadow:0 0 12px #7aa2ff44}.slot-thumb img,.slot-thumb video{width:100%;height:100%;display:block;object-fit:cover;background:#02050a}.slot-thumb.portrait video,.slot-thumb.portrait img{object-fit:contain}.slot-thumb .slot-cover{position:absolute;inset:0}.slot-thumb-play{position:absolute;left:5px;bottom:4px;width:21px;height:21px;display:grid;place-items:center;border-radius:5px;background:#3df08ae6;color:#03100a;font-size:10px;box-shadow:0 2px 8px #0009;pointer-events:none}.slot-copy{min-width:0}.slot-copy strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slot-copy small{display:block;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}.lane{font:700 10px ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase;padding:4px 8px;border-radius:999px;border:1px solid}.slot[data-lane="municipal"] .lane{color:#9bffca;border-color:#286548;background:#173426}.slot[data-lane="publicidad"] .lane{color:#b5c8ff;border-color:#38518d;background:#17264b}.duration{display:flex;align-items:center;gap:4px;color:var(--dim);font:11px ui-monospace,monospace}.duration input{width:48px;background:#080c13;border:1px solid var(--line);border-radius:7px;color:var(--ink);padding:5px 4px;text-align:center}.moves{display:flex;gap:3px}.moves button{width:27px;height:27px;border:1px solid var(--line);background:#111a27;color:var(--dim);border-radius:7px;cursor:pointer}.moves button:hover{color:#fff;border-color:var(--blue)}
     .slot-title-row{display:flex;align-items:center;gap:6px;min-width:0}.slot-title-row strong{min-width:0;flex:1}.slot-title-edit{flex:none;width:25px;height:25px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--dim);cursor:pointer}.slot:hover .slot-title-edit,.slot-title-edit:focus-visible{border-color:var(--line);color:var(--amber);background:#121c2a}.slot-title-input{width:100%;min-width:0;border:1px solid var(--amber);border-radius:7px;background:#070b12;color:var(--ink);padding:6px 8px;font-weight:700;outline:none;box-shadow:0 0 0 2px #ffbd5925}
-    .preview-screen{aspect-ratio:9/16;max-height:470px;margin:auto;border-radius:15px;border:7px solid #1b2432;background:#030509;overflow:hidden;position:relative;box-shadow:0 18px 40px #0009}.preview-screen img,.preview-screen video{width:100%;height:100%;object-fit:contain;display:block;background:#030509}.preview-screen [hidden]{display:none}.preview-screen .counter{position:absolute;top:9px;right:9px;background:#000b;border:1px solid #ffffff33;border-radius:999px;padding:4px 8px;font:11px ui-monospace,monospace}.preview-caption{text-align:center;margin-top:10px}.preview-caption strong{display:block}.preview-caption span{color:var(--dim);font-size:12px}.preview-controls{display:flex;justify-content:center;gap:8px;margin-top:12px}.btn{border:1px solid var(--line);background:#121c2a;color:var(--ink);border-radius:9px;padding:8px 12px;font-weight:700;cursor:pointer}.btn:hover{border-color:var(--blue)}.btn.primary{background:var(--green);border-color:var(--green);color:#04110b}.btn.primary:hover{background:#83ffb8}.btn:disabled{opacity:.45;cursor:not-allowed}
+    .preview-screen{aspect-ratio:9/16;max-height:470px;margin:auto;border-radius:15px;border:7px solid #1b2432;background:#030509;overflow:hidden;position:relative;box-shadow:0 18px 40px #0009}.preview-screen img,.preview-screen video{width:100%;height:100%;object-fit:contain;display:block;background:#030509}.preview-screen .preview-cover{position:absolute;inset:0;pointer-events:none}.preview-screen [hidden]{display:none}.preview-screen .counter{position:absolute;top:9px;right:9px;background:#000b;border:1px solid #ffffff33;border-radius:999px;padding:4px 8px;font:11px ui-monospace,monospace}.preview-caption{text-align:center;margin-top:10px}.preview-caption strong{display:block}.preview-caption span{color:var(--dim);font-size:12px}.preview-controls{display:flex;justify-content:center;gap:8px;margin-top:12px}.btn{border:1px solid var(--line);background:#121c2a;color:var(--ink);border-radius:9px;padding:8px 12px;font-weight:700;cursor:pointer}.btn:hover{border-color:var(--blue)}.btn.primary{background:var(--green);border-color:var(--green);color:#04110b}.btn.primary:hover{background:#83ffb8}.btn:disabled{opacity:.45;cursor:not-allowed}
     .stock-preview{position:fixed;inset:0;z-index:2500;background:#02050aee;backdrop-filter:blur(8px);display:grid;grid-template-rows:minmax(0,1fr) auto;padding:58px 70px 24px;gap:14px}.stock-preview[hidden]{display:none}.stock-preview-media{display:grid;place-items:center;min-height:0;overflow:hidden}.stock-preview-media img,.stock-preview-media video{max-width:100%;max-height:calc(76vh - 90px);object-fit:contain;border-radius:8px;box-shadow:0 0 60px #7aa2ff44;background:#000}.stock-preview-meta{width:min(900px,100%);margin:auto;padding:13px 16px;border:1px solid var(--line);border-radius:12px;background:#0d1521;color:var(--dim);display:grid;gap:6px;text-align:center}.stock-preview-meta strong{color:var(--ink);font-size:16px}.stock-preview-close,.stock-preview-nav{position:absolute;border:1px solid var(--line);background:#101a28dd;color:#fff;cursor:pointer}.stock-preview-close{top:17px;right:22px;width:40px;height:40px;border-radius:9px;font-size:18px}.stock-preview-nav{top:50%;transform:translateY(-50%);width:48px;height:76px;border-radius:11px;font-size:30px}.stock-preview-nav.prev{left:14px}.stock-preview-nav.next{right:14px}.stock-preview-close:hover,.stock-preview-nav:hover{border-color:var(--blue);color:var(--blue)}body.preview-open{overflow:hidden}@media(max-width:700px){.stock-preview{padding:58px 48px 18px}.stock-preview-nav{width:38px}.stock-preview-nav.prev{left:5px}.stock-preview-nav.next{right:5px}}
     .destinations{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.destination{padding:15px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}.destination input{width:19px;height:19px;accent-color:var(--green)}.destination strong{display:block}.destination small{display:block;color:var(--dim);margin-top:2px}.destination code{color:var(--blue);font:700 11px ui-monospace,monospace}.imported{color:#b8c6d9}.status{font:700 11px ui-monospace,monospace;color:var(--dim)}.status.on{color:var(--green)}.status.demo{color:var(--amber)}
     .actions{margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.actions .primary{padding:11px 18px}.feedback{flex:1;min-width:220px;color:var(--dim);font-size:12px}.feedback.ok{color:#9bffca}.feedback.err{color:#ff9c9c}.note{margin-top:12px;padding:11px 13px;border-left:3px solid var(--blue);background:#0b1220;color:var(--dim);font-size:12px}.note b{color:var(--ink)}.draft-status{font:700 11px ui-monospace,monospace;color:var(--dim);display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;white-space:nowrap}.draft-status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}.draft-status.on{color:#9bffca;border-color:#2b7050}.draft-status.off{color:var(--amber);border-color:#5a4526}.draft-status.err{color:var(--red);border-color:#5a2b2b}#shareBtn{font-size:12px;padding:8px 12px}
     @media(max-width:850px){.context-picker{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.context-field:last-of-type{grid-column:1/-1}.hero,.layout{grid-template-columns:minmax(0,1fr)}.preview-screen{aspect-ratio:16/9;max-height:none;max-width:620px}.destinations{grid-template-columns:minmax(0,1fr)}}
+    /* iPad (9-oct-2026): con la ventana a 1024 px la columna «Orden de emisión» mide ~386 px y la tarjeta no cabía: el título
+       quedaba en 0 px y el contenido se salía de la tarjeta (Safari maqueta la rejilla con la altura previa a encoger la
+       columna flex; de ahí align-content:start y flex-shrink:0 en .slot). La versión compacta va por el ancho de la columna. */
+    @container (max-width:560px){.slot{grid-template-columns:26px 32px 68px minmax(0,1fr) auto;gap:7px}.slot-thumb{width:68px;height:44px}.slot .lane{display:none}.duration{grid-column:4}.moves{grid-column:5;grid-row:1/3}}
     @media(max-width:600px){.context-picker{grid-template-columns:minmax(0,1fr)}.context-field:last-of-type,.context-meta{grid-column:1}.page{padding:15px 12px 50px}.slot{grid-template-columns:26px 32px 68px minmax(0,1fr) auto;gap:7px}.slot-thumb{width:68px;height:44px}.slot .lane{display:none}.duration{grid-column:4}.moves{grid-column:5;grid-row:1/3}.destination{grid-template-columns:auto minmax(0,1fr)}.destination .status{grid-column:2}}
-  </style>
+      /* Playlist viva (7-oct-2026): regla por tags + pantallas por etiquetas deducidas */
+    .pl-viva{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-size:13.5px;line-height:1.4;color:var(--ink)}
+    .pl-viva input{margin-top:2px;accent-color:var(--green);width:18px;height:18px;flex:none}
+    .pl-viva b{color:var(--green)}
+    #plVivaBody{margin-top:12px;display:grid;gap:8px}
+    .pl-viva-num{display:flex;gap:18px;flex-wrap:wrap;margin-top:4px}
+    .pl-viva-num label{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--dim)}
+    .pl-viva-num input{width:76px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);font:inherit}
+    .pl-viva-num input:focus{border-color:var(--green);outline:none}
+    .pl-viva-fila{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:start;margin:2px 0}
+    .pl-viva-fila>b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding-top:7px}
+    #plVivaYo code{color:var(--green);font-size:12px}
+    /* Circuitos definidos (7-oct-2026): un destino con nombre que se reutiliza como etiqueta circuito:<id> */
+    #plCircuitos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--dim)}
+    #plCircuitos .pl-circ{display:inline-flex;gap:6px;align-items:center;padding:3px 4px 3px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--ink)}
+    #plCircuitos .pl-circ i{font-style:normal;color:var(--dim)}
+    #plCircuitos .pl-circ button{border:0;background:transparent;color:var(--dim);cursor:pointer;font:inherit;padding:2px 6px;border-radius:999px}
+    #plCircuitos .pl-circ button:hover{color:#ff8a8a;background:rgba(255,120,120,.12)}
+    .pl-badge{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;background:var(--green);color:#04130b;font-size:10px;font-weight:800;letter-spacing:.06em;vertical-align:middle}
+    .pl-badge.off{background:var(--dim)}
+    /* «Por defecto» que siguen las playlists vivas o el #hashtag (8-oct-2026): se ve, no se edita hasta «Fijar a mano» */
+    .follow-note{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:11px 13px;border:1px solid #2b4f7d;border-left:3px solid var(--blue);border-radius:12px;background:#0b1626;font-size:12.5px}
+    .follow-note[hidden]{display:none}
+    .follow-note span{flex:1;min-width:220px}
+    .follow-note b{color:#c4d4ff}
+    .follow-note small{display:block;color:var(--dim);margin-top:3px;font-size:11.5px}
+    .follow-note .btn{flex:none}
+    .slot.ro{cursor:default}
+    .duration .dur-ro{min-width:34px;text-align:right;color:var(--ink)}
+    .section-head h2 small{display:inline-block;max-width:26ch;margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;color:var(--dim);font:700 11px ui-monospace,monospace;letter-spacing:.04em}
+    /* En «Por defecto» no hay carriles: el reparto Ayuntamiento/Publicidad sólo cuenta en la parrilla 50/50 */
+    .is-default .slot .lane{display:none}
+    /* El reparto 50/50 tampoco: el código ya lo ocultaba con [hidden], pero .balance{display:grid} lo anulaba */
+    .balance[hidden]{display:none}.is-default .hero{grid-template-columns:minmax(0,1fr)}
+    /* Igual con el destino de la playlist viva: sin esto «A dónde va» se veía sin marcar «Playlist viva», y no cuenta
+       para «Crear y asignar», que va a los dispositivos marcados abajo. */
+    #plVivaBody[hidden]{display:none}
+    .pl-note{margin-top:2px;font-size:11.5px}
+</style>
 </head>
 <body>
   <script>
-    window.ADMIRA_VERSION='v.07.10.2026.r2.09:28';
+    window.ADMIRA_VERSION='v.22.10.2026.r2.11:34';
     window.ADMIRA_NAV={active:'parrilla',title:'Parrilla por Xpacio',topRight:'<a class="admtR" href="/playlists/">Playlists</a><a class="admtR admtR-cta" href="/canal.html" target="_blank" rel="noopener">Ver canal ↗</a>'};
   </script>
   <script src="/assets/virtual-players.js"></script>
-  <script src="/admira-nav.js?v=07.10.2026.r2.0928"></script>
+  <script src="/admira-nav.js?v=22.10.2026.r2.1134"></script>
 
   <main class="page">
     <section class="context-picker" aria-label="Selector de proyecto, Xpacio y dispositivo IoT">
@@ -143,13 +196,43 @@
               <button id="plTagAdd" type="button">Buscar</button>
             </div>
           </div>
+          <div class="pl-field pl-wide" id="plVivaWrap">
+            <label class="pl-viva"><input type="checkbox" id="plViva"><span><b>Playlist viva</b> · se actualiza sola: entra lo que lleve esos tags en pixeria.com y va a las pantallas que cumplan las etiquetas, sin elegirlas una a una.</span></label>
+            <div id="plVivaBody" hidden>
+              <span>A dónde va · identificadores únicos <b id="plVivaFuente">se deducen solos</b></span>
+              <div id="plVivaTags"></div>
+              <div class="pl-tagadd">
+                <input id="plVivaInput" type="text" maxlength="90" autocomplete="off" placeholder="…o escribe un identificador: Starbucks_PaseodeGracia_103_Pantalla_1 · xpacio:alsea-sbux-021">
+                <button id="plVivaAdd" type="button">Añadir</button>
+                <button id="plVivaEsta" type="button">Esta pantalla</button>
+              </div>
+              <div class="pl-tagadd" id="plCircuitoAlta">
+                <input id="plCircuitoNombre" type="text" maxlength="60" autocomplete="off" placeholder="Nombre del circuito: Starbucks verticales">
+                <label>Uso del destino <select id="plCircuitoUso"><option value="">Pantallas generales</option><option value="hilomusical">Hilo musical</option></select></label>
+                <label id="plCircuitoClienteWrap" hidden>Cliente del hilo musical <input id="plCircuitoCliente" type="text" maxlength="60" placeholder="starbucks" autocomplete="off"></label>
+                <button id="plCircuitoGuardar" type="button">Guardar este destino como circuito</button>
+              </div>
+              <p class="pl-sum" id="plCircuitoUsoAyuda" hidden>Al importar con #cliente #hilomusical o #cliente #backgroundmusic, el contenido llegará a este destino. Conserva vídeo y audio; sólo se importa audio si lo eliges.</p>
+              <div id="plCircuitos"></div>
+              <p class="pl-sum" id="plVivaYo"></p>
+              <div class="pl-viva-num"><label>Máx. piezas <input id="plVivaLimit" type="number" min="1" max="100" value="20"></label><label>Segundos por pieza <input id="plVivaSecs" type="number" min="2" max="600" value="10"></label></div>
+            </div>
+          </div>
           <div class="pl-field pl-wide" id="plManualWrap" hidden>
-            <span>Contenidos</span>
+            <label for="plItemQuery">Buscar contenido del Stock</label>
+            <div class="pl-stock-tools">
+              <input id="plItemQuery" type="search" autocomplete="off" placeholder="Starbucks · café · #1457">
+              <select id="plItemType" aria-label="Formato del contenido"><option value="">Todos los formatos</option><option value="video">Vídeo y animación</option><option value="image">Imagen</option><option value="audio">Audio</option></select>
+            </div>
+            <p class="pl-sum">Busca por título, tag o número de pieza. La búsqueda no cambia lo que ya has marcado.</p>
             <div class="pl-list" id="plItems"></div>
+            <button class="pl-stock-more" id="plItemsMore" type="button" hidden>Mostrar más</button>
+            <p class="pl-sum" id="plItemsCount" role="status" aria-live="polite"></p>
           </div>
           <div class="pl-field pl-wide">
             <span>Dispositivos IoT del proyecto <b id="plDevScope"></b></span>
             <div class="pl-list" id="plDevices"></div>
+            <p class="pl-sum pl-note" id="plAsignaNota">«Crear y asignar» sustituye la playlist <b>Por defecto</b> de cada dispositivo marcado, que es la que su player emite. Si sigue una playlist viva, deja de seguirla. Máximo 200 piezas por pantalla.</p>
           </div>
         </div>
         <div class="pl-foot">
@@ -162,15 +245,16 @@
 
     <section class="layout">
       <div class="editor">
-        <div class="section-head"><h2>Orden de emisión</h2><span><button class="btn" id="removeCurrent" type="button">✕ Eliminar seleccionado</button> · arrastra para ordenar</span></div>
+        <div class="section-head"><h2>Orden de emisión<small id="draftName"></small></h2><span><button class="btn" id="removeCurrent" type="button">✕ Eliminar seleccionado</button> · arrastra para ordenar</span></div>
+        <div class="follow-note" id="followNote" hidden role="status"><span id="followText"></span><button class="btn primary" id="pinManual" type="button">Fijar a mano</button></div>
         <div class="rundown" id="rundown" aria-label="Elementos de la parrilla"></div>
       </div>
       <aside class="preview">
         <div class="section-head"><h2>Vista previa</h2><span id="previewState">detenida</span></div>
-        <div class="preview-screen"><img id="previewImage" src="/parrilla/assets/logo.svg" alt="Vista previa del contenido"><video id="previewVideo" muted playsinline controls loop hidden></video><span class="counter" id="previewCounter">1 / 10</span></div>
+        <div class="preview-screen"><img id="previewImage" src="/parrilla/assets/logo.svg" alt="Vista previa del contenido"><video id="previewVideo" muted playsinline controls loop hidden></video><img id="previewCover" class="preview-cover" alt="" hidden><span class="counter" id="previewCounter">1 / 10</span></div>
         <div class="preview-caption"><strong id="previewTitle">Ajuntament · Sempre amb tu</strong><span id="previewLane">Ayuntamiento · atemporal</span></div>
         <div class="preview-controls"><button class="btn" id="prevBtn" type="button">←</button><button class="btn" id="playBtn" type="button">▶ Reproducir</button><button class="btn" id="openPreviewBtn" type="button">⛶ Ampliar</button><button class="btn" id="nextBtn" type="button">→</button></div>
-        <div class="preview-controls" style="margin-top:8px"><button class="btn" id="viewChannelBtn" type="button" title="Abre el canal reproduciendo este borrador en bucle, en una pestaña nueva">📺 Ver en canal</button></div>
+        <div class="preview-controls" style="margin-top:8px;flex-wrap:wrap"><button class="btn" id="viewChannelBtn" type="button" title="Abre el canal reproduciendo este borrador en bucle, en una pestaña nueva">📺 Ver en canal</button><a class="btn" id="emisionLink" href="/emision/" target="_blank" rel="noopener" style="text-decoration:none" title="Qué emite de verdad esta pantalla ahora y quién manda sobre «Por defecto»">¿Qué emite ahora? ↗</a></div>
       </aside>
     </section>
 
@@ -185,7 +269,7 @@
       <button class="btn" id="shareBtn" type="button" title="Guarda la GRID_KEY para compartir este borrador entre máquinas y navegadores">Compartir entre equipos</button>
       <span class="feedback" id="feedback">El selector conserva un borrador independiente para cada player.</span>
     </div>
-    <div class="note"><b>Contrato de emisión:</b> los bloques verdes se guardan como contenido propio municipal; los azules ocupan inventario publicitario. Si cambias la duración, el editor avisa cuando deja de cumplirse el 50/50.</div>
+    <div class="note" id="contractNote"><b>Contrato de emisión:</b> los bloques verdes se guardan como contenido propio municipal; los azules ocupan inventario publicitario. Si cambias la duración, el editor avisa cuando deja de cumplirse el 50/50.</div>
   </main>
 
   <div class="stock-preview" id="stockPreview" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-label="Vista previa del contenido">
@@ -219,6 +303,11 @@
     let items=load(),titleOverrides=loadTitleOverrides(),dragId=null,current=0,editingTitle=-1,playing=false,progressFrame=0,itemStartedAt=0,pausedMs=0,previewedIndex=-1,liveByPosition={},contextRequest=0;
     const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     function readLocal(key){try{return localStorage.getItem(key)||''}catch(_){return''}}
+    // Duración de una pieza: el mismo margen que admite /api/playlist (2-600 s). Antes la interfaz lo cortaba a 5-60.
+    const MIN_SECS=2,MAX_SECS=600,PL_MAX_PIEZAS=200; // PL_MAX_PIEZAS: tope de /api/playlist por pantalla
+    function clampSecs(v){return Math.max(MIN_SECS,Math.min(MAX_SECS,Math.round(+v)||10))}
+    // Vídeo o imagen: lo dice la pieza (assetType) y, si la parrilla la ha sustituido por una del Stock, esa.
+    function pieceType(it,live){const t=String(live&&live.assetType||it&&(it.assetType||it.type)||'image').toLowerCase();return t==='video'||t==='animation'?'video':'image'}
     function storeKey(){return STORE_BASE+activeScreenId+'_'+PLAYLIST_ID}
     function load(){try{const raw=localStorage.getItem(storeKey())||(!DEFAULT_MODE&&activeScreenId==='sim-gracia-kiosko'?localStorage.getItem('adtv_parrilla_municipal_v1'):'')||'null',x=JSON.parse(raw);if(DEFAULT_MODE&&Array.isArray(x))return x;if(Array.isArray(x)&&x.length===SLOT_COUNT){localStorage.setItem(storeKey(),JSON.stringify(x));return x}if(Array.isArray(x)&&x.length===8){const migrated=x.concat(JSON.parse(JSON.stringify(defaults.slice(8))));localStorage.setItem(storeKey(),JSON.stringify(migrated));return migrated}}catch(_){}return DEFAULT_MODE?[]:JSON.parse(JSON.stringify(defaults));}
     function loadTitleOverrides(){try{const x=JSON.parse(localStorage.getItem(TITLE_STORE)||'{}');return x&&typeof x==='object'&&!Array.isArray(x)?x:{}}catch(_){return{}}}
@@ -229,8 +318,12 @@
     function resolvedTitle(i){const it=items[i],live=liveByPosition[i];return String(activeTitleOverride(i)||(live&&live.title)||it.title||'Contenido')}
     function sourceXtancos(){const all=[...(window.OMNIP_LOCATIONS_DEFAULT||[]),...(window.OMNIP_LOCATIONS_EXTRA||[])],seen=new Set;return all.filter(x=>x&&(/^xtanco(?:\s|$)/i.test(x.name||'')||/^xtanco(?:-|$)/i.test(x.id||''))).filter(x=>!seen.has(x.id)&&seen.add(x.id))}
     function slug(s){return String(s||'device').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
-    function mergeSourceDevices(gridScreens){const byId=new Map((gridScreens||[]).map(x=>[x.screen,x])),kiosk=(gridScreens||[]).filter(x=>projectFor(x)==='kiosk'),devices=[];for(const loc of sourceXtancos()){for(const surface of (loc.surfaces||[])){if(surface.surface==='pwa')continue;const id=surface.screen||loc.id+'-'+slug(surface.name),grid=byId.get(id)||{},type=surface.surface||'pantalla';devices.push({...grid,screen:id,name:surface.name,circuit:grid.circuit||(loc.id==='xtanco'?'xtanco':loc.id),bands:grid.bands||4,pixerScreens:grid.pixerScreens||surface.pixerScreens||[],locationId:loc.id,deviceType:type,programmable:true})}if(loc.cameras)devices.push({screen:loc.id+'-camera',name:'Cámara de aforo',circuit:loc.id,locationId:loc.id,deviceType:'camera',bands:0,pixerScreens:[],programmable:false});if(loc.music)devices.push({screen:loc.id+'-audio',name:'Altavoces · '+loc.music,circuit:loc.id,locationId:loc.id,deviceType:'altavoz',bands:0,pixerScreens:[],programmable:false})}return kiosk.concat(devices)}
-    function projectFor(screen){if(screen.projectId)return screen.projectId;const hay=(screen.screen+' '+screen.name+' '+screen.circuit).toLowerCase();if(/kiosk|kiosko|gracia/.test(hay))return'kiosk';if(/xtanco|xtore/.test(hay))return'xtanco';const match=projects.find(p=>(p.circuits||[]).some(c=>screen.circuit===c||screen.circuit.startsWith(c+'-')));return match&&match.id||''}
+    function mergeSourceDevices(gridScreens){const byId=new Map((gridScreens||[]).map(x=>[x.screen,x])),kiosk=(gridScreens||[]).filter(x=>projectFor(x)==='kiosk'),devices=[];for(const loc of sourceXtancos()){for(const surface of (loc.surfaces||[])){if(surface.surface==='pwa')continue;const id=surface.screen||loc.id+'-'+slug(surface.name),grid=byId.get(id)||{},type=surface.surface||'pantalla';devices.push({...grid,screen:id,name:surface.name,circuit:grid.circuit||(loc.id==='xtanco'?'xtanco':loc.id),bands:grid.bands||4,pixerScreens:grid.pixerScreens||surface.pixerScreens||[],locationId:loc.id,deviceType:type,programmable:true})}if(loc.cameras)devices.push({screen:loc.id+'-camera',name:'Cámara de aforo',circuit:loc.id,locationId:loc.id,deviceType:'camera',bands:0,pixerScreens:[],programmable:false});if(loc.music)devices.push({screen:loc.id+'-audio',name:'Altavoces · '+loc.music,circuit:loc.id,locationId:loc.id,deviceType:'altavoz',bands:0,pixerScreens:[],programmable:false})}
+      // Las pantallas de la parrilla de los DEMÁS proyectos (Alcampo, Metro…) se conservan tal cual: antes sólo
+      // quedaban CanalKiosk y los Xtancos y el resto de la flota no se podía elegir (8-oct-2026).
+      const ya=new Set(kiosk.concat(devices).map(x=>x.screen)),otros=(gridScreens||[]).filter(x=>{const p=projectFor(x);return p&&p!=='kiosk'&&p!=='xtanco'&&!ya.has(x.screen)});return kiosk.concat(devices,otros)}
+    // El circuito que la parrilla declara para cada proyecto manda; los nombres sólo desempatan lo que no declara nadie.
+    function projectFor(screen){if(screen.projectId)return screen.projectId;const circuit=String(screen.circuit||''),match=projects.find(p=>(p.circuits||[]).some(c=>circuit===c||circuit.startsWith(c+'-')));if(match&&match.id)return match.id;const hay=(screen.screen+' '+screen.name+' '+circuit).toLowerCase();if(/kiosk|kiosko|gracia/.test(hay))return'kiosk';if(/xtanco|xtore/.test(hay))return'xtanco';return''}
     function locationIdFor(screen){if(screen.locationId)return screen.locationId;if(projectFor(screen)==='kiosk')return'gracia';return screen.circuit||screen.screen}
     function locationName(id){if(id==='gracia')return'CanalKiosk Gràcia · Plaça de la Vila';const source=sourceXtancos().find(x=>x.id===id);return source&&source.name||String(id).replace(/-/g,' ')}
     function locationsFor(projectId){const found=new Map;for(const device of screens.filter(s=>projectFor(s)===projectId)){const id=locationIdFor(device);if(!found.has(id))found.set(id,{id,name:locationName(id)});}return[...found.values()]}
@@ -244,15 +337,20 @@
       const visibleProjects=projects.filter(p=>locationsFor(p.id).length),project=visibleProjects.find(p=>p.id===activeProjectId)||visibleProjects[0]||projects[0];activeProjectId=project.id;
       const locations=locationsFor(activeProjectId);if(!locations.some(x=>x.id===activeLocationId))activeLocationId=(locations[0]||{}).id||'';
       const devices=devicesFor(activeLocationId);if(!devices.some(s=>s.screen===activeScreenId))activeScreenId=(devices[0]||screens[0]).screen;
-      const location=activeLocation(),screen=activeScreen(),kind=deviceKind(screen),programmable=screen.programmable!==false;$('projectCount').textContent='// '+visibleProjects.length;$('xpaceCount').textContent='// '+locations.length;$('deviceCount').textContent='// '+devices.length;
-      $('projectSelect').innerHTML=visibleProjects.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===activeProjectId?' selected':'')+'>'+esc(p.name)+'</option>').join('');
+      const location=activeLocation()||{id:'',name:'—'},screen=activeScreen(),kind=deviceKind(screen),programmable=screen.programmable!==false,emptyProjects=projects.filter(p=>!visibleProjects.includes(p));$('projectCount').textContent='// '+visibleProjects.length+(emptyProjects.length?' de '+projects.length:'');$('xpaceCount').textContent='// '+locations.length;$('deviceCount').textContent='// '+devices.length;
+      // Todos los proyectos de /grid/projects; los que aún no tienen pantallas en la parrilla se ven, pero no se eligen.
+      $('projectSelect').innerHTML=visibleProjects.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===activeProjectId?' selected':'')+'>'+esc(p.name)+'</option>').join('')+emptyProjects.map(p=>'<option value="'+esc(p.id)+'" disabled>'+esc(p.name||p.id)+' · sin pantallas en la parrilla</option>').join('');
       $('xpaceSelect').innerHTML=locations.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===activeLocationId?' selected':'')+'>'+esc(x.name)+'</option>').join('');
       $('deviceSelect').innerHTML=devices.map(s=>{const k=deviceKind(s);return'<option value="'+esc(s.screen)+'"'+(s.screen===activeScreenId?' selected':'')+'>'+k.icon+' '+esc(s.name)+'</option>'}).join('');
       $('projectTitle').textContent=project.name;$('playerTitle').textContent=location.name;$('activeDestination').textContent=kind.icon+' '+screen.name;$('activeDestinationMeta').textContent=kind.name+' · ID '+screen.screen+(programmable?' · '+screen.bands+' franjas · borrador independiente':' · dispositivo de control, sin parrilla de vídeo');$('assignBtn').textContent=programmable?'Asignar a '+shortDeviceName(screen):kind.name+' · sin parrilla';$('assignBtn').disabled=!programmable;
       document.title=project.name+' // '+location.name+' // '+shortDeviceName(screen)+' · Admira.tv';const navTitle=document.querySelector('.admpgsub');if(navTitle)navTitle.textContent=project.name+' // '+location.name;$('contextMeta').textContent='Editando '+project.name+' › '+location.name+' › '+kind.name+' '+screen.name;persistContext();
     }
+    // Proyectos: los de api.admira.store/grid/projects, TODOS (8-oct-2026). Antes sólo kiosk, xtanco y admiranext
+    // estaban escritos en el código y Alcampo, Altadis o Metro no aparecían. No hay ACL por proyecto en esta
+    // página: el permiso lo da auth-gate (app digitalsignage) y la escritura la sesión del servidor.
+    function projectsFrom(pd){const list=(pd&&Array.isArray(pd.projects)?pd.projects:FALLBACK_PROJECTS).filter(p=>p&&p.id).map(p=>({...p,id:String(p.id),name:String(p.name||p.id),circuits:Array.isArray(p.circuits)?p.circuits.map(String):[]}));return list.length?list:FALLBACK_PROJECTS.map(p=>({...p,circuits:p.circuits.slice()}))}
     async function loadContext(){
-      try{const [pd,sd,live]=await Promise.all([fetch(API+'/grid/projects',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()),fetch(API+'/grid/screens',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()),fetch(API+'/signage/screens',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject())]);projects=(pd.projects||FALLBACK_PROJECTS).filter(p=>p.id==='kiosk'||p.id==='xtanco'||p.id==='admiranext');if(!projects.some(p=>p.id==='admiranext'))projects.unshift({id:'admiranext',name:'Canal AdmiraNeXT',circuits:['admiranext']});for(const p of projects)if(p.id==='kiosk'&&!p.circuits.includes('gracia'))p.circuits.push('gracia');const base=sourceXtancos().length?mergeSourceDevices(sd.screens||[]):sd.screens||FALLBACK_SCREENS,used=new Set(base.flatMap(s=>[s.screen].concat(s.pixerScreens||[]))),players=(live.screens||[]).filter(p=>p&&p.screen&&!used.has(p.screen)).map(p=>({screen:p.screen,name:String(p.name||p.screen).replace(/-/g,' '),circuit:p.loc||p.screen,locationId:p.loc||p.screen,bands:4,pixerScreens:[p.screen],projectId:'admiranext',programmable:true,playerVersion:p.version||''}));screens=base.concat(players)}catch(_){projects=FALLBACK_PROJECTS.slice();screens=sourceXtancos().length?mergeSourceDevices(FALLBACK_SCREENS):FALLBACK_SCREENS.slice();feedback('No se pudo actualizar la flota; se muestra la última configuración conocida.',false)}
+      try{const [pd,sd,live]=await Promise.all([fetch(API+'/grid/projects',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()),fetch(API+'/grid/screens',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()),fetch(API+'/signage/screens',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject())]);projects=projectsFrom(pd);if(!projects.some(p=>p.id==='admiranext'))projects.unshift({id:'admiranext',name:'Canal AdmiraNeXT',circuits:['admiranext']});for(const p of projects)if(p.id==='kiosk'&&!p.circuits.includes('gracia'))p.circuits.push('gracia');const base=sourceXtancos().length?mergeSourceDevices(sd.screens||[]):sd.screens||FALLBACK_SCREENS,used=new Set(base.flatMap(s=>[s.screen].concat(s.pixerScreens||[]))),players=(live.screens||[]).filter(p=>p&&p.screen&&!used.has(p.screen)).map(p=>({screen:p.screen,name:String(p.name||p.screen).replace(/-/g,' '),circuit:p.loc||p.screen,locationId:p.loc||p.screen,bands:4,pixerScreens:[p.screen],projectId:'admiranext',programmable:true,playerVersion:p.version||''}));screens=base.concat(players)}catch(_){projects=FALLBACK_PROJECTS.slice();screens=sourceXtancos().length?mergeSourceDevices(FALLBACK_SCREENS):FALLBACK_SCREENS.slice();feedback('No se pudo actualizar la flota; se muestra la última configuración conocida.',false)}
       const virtuals=await AdmiraVirtualPlayers.list().catch(()=>[]);
       const virtualIds=new Set(virtuals.map(p=>p.screen));
       screens=screens.filter(s=>!virtualIds.has(s.screen)).concat(virtuals.map(p=>({...p,locationId:p.circuit,bands:4,pixerScreens:[p.screen],projectId:'admiranext',programmable:true})));
@@ -261,29 +359,80 @@
       // el destino de forma inequívoca. Se crea sólo como contexto de edición; no
       // inventa que esté online ni altera la topología guardada.
       const routeScreen=query.get('device')||query.get('screen'),routeProject=query.get('project')||'admiranext',routeLocation=query.get('xpace')||routeScreen;
+      // El censo de telemetría puede llevar el circuito antiguo del player. La identidad de programación
+      // del servidor manda al abrir un destino concreto, para no cambiar silenciosamente a otra pantalla.
+      if(routeScreen){
+        try{
+          const r=await fetch('/api/playlist?screen='+encodeURIComponent(routeScreen),{cache:'no-store'}),d=r.ok?await r.json():null;
+          const tags=d&&d.screenTags||[],value=k=>{const t=tags.find(t=>t.startsWith(k+':'));return t?t.slice(k.length+1):''};
+          const project=value('proyecto'),xpacio=value('xpacio'),found=screens.find(s=>s.screen===routeScreen);
+          if(project&&xpacio){
+            if(!projects.some(p=>p.id===project))projects.push({id:project,name:project,circuits:[]});
+            if(found){found.projectId=project;found.locationId=xpacio;}
+            else screens.push({screen:routeScreen,name:routeScreen,circuit:xpacio,locationId:xpacio,bands:4,pixerScreens:[routeScreen],projectId:project,programmable:true,offlineContext:true});
+            activeProjectId=project;activeLocationId=xpacio;activeScreenId=routeScreen;
+          }
+        }catch(_){}
+      }
       if(routeScreen&&!screens.some(s=>s.screen===routeScreen)){
         if(!projects.some(p=>p.id===routeProject))projects.push({id:routeProject,name:routeProject==='admiranext'?'Canal AdmiraNeXT':String(routeProject).replace(/-/g,' '),circuits:[routeLocation]});
         screens.push({screen:routeScreen,name:String(routeScreen).replace(/-/g,' '),circuit:routeLocation,locationId:routeLocation,bands:4,pixerScreens:[routeScreen],projectId:routeProject,programmable:true,offlineContext:true});
       }
+      // Filtro por cliente del ⌘ Experto (/proyecto, encargo #5979, módulo común): con un cliente activo solo quedan las
+      // pantallas que la API devolvió filtradas (fuera Xtancos de locations.js y players virtuales) y el selector se queda en él.
+      if(window.AdmiraContextoTv){await window.AdmiraContextoTv.listo(8000);const vista=window.AdmiraContextoTv.recortar(projects,screens);projects=vista.projects;screens=vista.screens}
       renderContext();items=load();current=0;liveByPosition={};render();await liveStatus();
     }
-    function switchProject(projectId){save();stop(true);activeProjectId=projectId;activeLocationId=(locationsFor(projectId)[0]||{}).id||'';activeScreenId=(devicesFor(activeLocationId)[0]||{}).screen||activeScreenId;items=load();current=0;liveByPosition={};renderContext();render();liveStatus()}
-    function switchLocation(locationId){save();stop(true);activeLocationId=locationId;activeScreenId=(devicesFor(locationId)[0]||{}).screen||activeScreenId;items=load();current=0;liveByPosition={};renderContext();render();liveStatus()}
-    function switchScreen(screenId){save();stop(true);activeScreenId=screenId;items=load();current=0;liveByPosition={};renderContext();render();liveStatus()}
+    function switchProject(projectId){save();stop(true);activeProjectId=projectId;activeLocationId=(locationsFor(projectId)[0]||{}).id||'';activeScreenId=(devicesFor(activeLocationId)[0]||{}).screen||activeScreenId;items=load();current=0;liveByPosition={};renderContext();render();liveStatus();if(!$('plPanel').hidden)plRefresca()}
+    function switchLocation(locationId){save();stop(true);activeLocationId=locationId;activeScreenId=(devicesFor(locationId)[0]||{}).screen||activeScreenId;items=load();current=0;liveByPosition={};renderContext();render();liveStatus();if(!$('plPanel').hidden)plRefresca()}
+    function switchScreen(screenId){save();stop(true);activeScreenId=screenId;items=load();current=0;liveByPosition={};renderContext();render();liveStatus();if(!$('plPanel').hidden)plRefresca()}
+    // ── Portadas del Stock (9-oct-2026) ──────────────────────────────────────────
+    // En el iPad (Safari, iPadOS 17.7) los <video> de las miniaturas no cargan nunca: readyState 0 y peticiones
+    // canceladas, así que cada tarjeta era una caja negra con ▶, y la vista previa, negra hasta darle al play. El índice
+    // del Stock trae portada (poster o, si no, thumbnail) para casi todas las piezas: va como poster del vídeo y además
+    // como <img> encima, porque una imagen sí se pinta en iOS aunque el vídeo no arranque. Se reutiliza la descarga del
+    // catálogo de tags (plCargaStock: ~1,4 MB, ~250 KB comprimido), una vez por carga y sin frenar el primer pintado.
+    // Si el índice falla, todo queda como antes: sin portadas y el catálogo vuelve a pedirse al abrir el panel.
+    let portadas=null,portadasPedidas=false;
+    function portadaUrl(p){return[p&&p.poster,p&&p.thumbnail].map(u=>String(u||'')).find(u=>/^https:\/\//i.test(u))||''}
+    function sinQuery(u){return String(u||'').split(/[?#]/)[0]}
+    // Por stockId y también por la URL del archivo sin query, para las piezas a mano que sólo traen el asset.
+    function indicePortadas(list){const m=new Map;for(const p of list||[]){const c=portadaUrl(p);if(!c)continue;if(p.id)m.set('id:'+p.id,c);if(p.url)m.set('url:'+sinQuery(p.url),c)}return m}
+    // La portada es la de lo que se ve: la pieza viva de la parrilla si trae archivo y, si no, la del contenido a mano.
+    function portadaDe(it,live){if(!portadas)return'';const x=live&&live.asset?live:it||{};return x.stockId&&portadas.get('id:'+x.stockId)||x.asset&&portadas.get('url:'+sinQuery(x.asset))||''}
+    function portadaImg(c){return'<img class="slot-cover" data-slot-cover src="'+esc(c)+'" alt="" draggable="false">'}
+    function cargaPortadas(){if(portadasPedidas)return;portadasPedidas=true;plCargaStock().then(list=>{if(stockEstado==='error'){stockPiezas=null;stockPromesa=null;if($('plPanel').hidden)stockEstado='idle';return}portadas=indicePortadas(list);pintaPortadas()})}
+    // Llegan después del primer pintado: se ponen SÓLO en las miniaturas de vídeo que aún no la tienen, sin rehacer la
+    // lista, así que ni el título que se está editando ni la tarjeta que se está arrastrando se enteran.
+    function pintaPortadas(){if(dragId){setTimeout(pintaPortadas,800);return}document.querySelectorAll('#rundown .slot').forEach(el=>{const i=+el.dataset.index,it=items[i],live=liveByPosition[i],v=el.querySelector('[data-slot-video]'),c=it&&v&&!el.querySelector('[data-slot-cover]')?portadaDe(it,live):'';if(!c)return;v.poster=c;v.insertAdjacentHTML('afterend',portadaImg(c));hydrateCover(v.nextElementSibling)});posterPreview()}
+    function posterPreview(){const it=items[current],live=liveByPosition[current],vid=$('previewVideo'),c=it&&pieceType(it,live)==='video'?portadaDe(it,live):'';if(c)vid.poster=c;else vid.removeAttribute('poster');coverPreview()}
+    // Vista previa en el iPad (9-oct-2026): con un src que aún no ha cargado, Safari esconde el poster y pinta el vídeo
+    // negro con el ▶ tachado. Igual que en las tarjetas, la portada va como <img> encima (#previewCover, sin eventos de
+    // ratón para no tapar los controles) mientras el vídeo no esté reproduciéndose de verdad: se quita con 'playing' y
+    // vuelve con pause, ended o cambio de pieza. Si la imagen no carga, se oculta y no se vuelve a pedir. El src se sigue
+    // asignando al elegir la pieza, como en escritorio.
+    let previewRodando=false;
+    function coverPreview(){const vid=$('previewVideo'),cov=$('previewCover'),c=vid.hidden?'':vid.getAttribute('poster')||'';if(!c||cov.dataset.rota===c){cov.hidden=true;return}if(cov.getAttribute('src')!==c)cov.src=c;cov.hidden=previewRodando}
+    function enlazaPortadaPreview(){const vid=$('previewVideo'),cov=$('previewCover');vid.addEventListener('playing',()=>{previewRodando=true;coverPreview()});['pause','ended','emptied'].forEach(ev=>vid.addEventListener(ev,()=>{previewRodando=false;coverPreview()}));cov.addEventListener('error',()=>{cov.dataset.rota=cov.getAttribute('src')||'';cov.hidden=true})}
+    enlazaPortadaPreview();
     function render(){
-      if(!items.length){$('rundown').innerHTML='<div class="pl-empty" style="min-height:130px;display:grid;place-items:center;text-align:center"><span><b>Por defecto está vacía.</b><br>Abre «Añadir contenidos» y elige piezas a mano o mediante tags.</span></div>';current=0;['removeCurrent','prevBtn','playBtn','openPreviewBtn','nextBtn'].forEach(id=>$(id).disabled=true);updateBalance();preview();return}
-      ['removeCurrent','prevBtn','playBtn','openPreviewBtn','nextBtn'].forEach(id=>$(id).disabled=false);
-      $('rundown').innerHTML=items.map((it,i)=>{const live=liveByPosition[i],title=resolvedTitle(i),sub=live&&live.stockId?('Pixeria #'+(live.num||live.stockId)+' · #'+live.sourceTag):it.sub,asset=live&&live.asset||it.asset,type=live&&live.assetType||'image',thumb=type==='video'?'<video data-slot-video data-src="'+esc(asset)+'" muted playsinline preload="metadata"></video><span class="slot-thumb-play">▶</span>':'<img data-slot-image src="'+esc(asset)+'" alt="">',titleControl=editingTitle===i?'<input class="slot-title-input" data-title-index="'+i+'" value="'+esc(title)+'" maxlength="120" aria-label="Editar título del contenido '+(i+1)+'">':'<span class="slot-title-row"><strong>'+esc(title)+'</strong><button class="slot-title-edit" type="button" data-edit-title="'+i+'" title="Editar título" aria-label="Editar título de '+esc(title)+'">✎</button></span>';return '<div class="slot'+(live&&live.stockId?' live-pixeria':'')+(i===current?' selected':'')+'" draggable="true" data-id="'+esc(it.id)+'" data-index="'+i+'" data-lane="'+it.lane+'"><svg class="slot-progress" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect class="slot-progress-track" x="1.5" y="1.5" width="97" height="97" rx="3" pathLength="100"></rect><rect class="slot-progress-value" x="1.5" y="1.5" width="97" height="97" rx="3" pathLength="100"></rect></svg><span class="grip" aria-hidden="true">⠿</span><span class="num">'+(i+1)+'</span><button class="slot-thumb" type="button" data-preview-index="'+i+'" aria-label="Abrir previo de '+esc(title)+'">'+thumb+'</button><span class="slot-copy">'+titleControl+'<small>'+esc(sub)+'</small></span><span class="lane">'+(it.lane==='municipal'?'Ayuntamiento':'Publicidad')+'</span><label class="duration"><input type="number" min="5" max="60" step="5" value="'+it.seconds+'" data-duration="'+esc(it.id)+'" aria-label="Duración de '+esc(title)+'"> s</label><span class="moves"><button type="button" data-move="'+esc(it.id)+'|-1" aria-label="Subir">▲</button><button type="button" data-move="'+esc(it.id)+'|1" aria-label="Bajar">▼</button></span></div>'}).join('');
+      const ro=!!readOnlyReason();renderFollow();
+      if(!items.length){$('rundown').innerHTML='<div class="pl-empty" style="min-height:130px;display:grid;place-items:center;text-align:center"><span>'+(readOnlyReason()==='loading'?'<b>Cargando la playlist Por defecto…</b>':'<b>Por defecto está vacía.</b><br>Abre «Añadir contenidos» y elige piezas a mano o mediante tags.')+'</span></div>';current=0;['removeCurrent','prevBtn','playBtn','openPreviewBtn','nextBtn'].forEach(id=>$(id).disabled=true);updateBalance();preview();return}
+      ['removeCurrent','prevBtn','playBtn','openPreviewBtn','nextBtn'].forEach(id=>$(id).disabled=false);$('removeCurrent').disabled=ro;
+      $('rundown').innerHTML=items.map((it,i)=>{const live=liveByPosition[i],title=resolvedTitle(i),sub=live&&live.stockId?('Pixeria #'+(live.num||live.stockId)+' · #'+live.sourceTag):it.sub,asset=live&&live.asset||it.asset,type=pieceType(it,live),cover=type==='video'?portadaDe(it,live):'',thumb=type==='video'?'<video data-slot-video data-src="'+esc(asset)+'"'+(cover?' poster="'+esc(cover)+'"':'')+' muted playsinline preload="metadata"></video>'+(cover?portadaImg(cover):'')+'<span class="slot-thumb-play">▶</span>':'<img data-slot-image src="'+esc(asset)+'" alt="">',titleControl=editingTitle===i&&!ro?'<input class="slot-title-input" data-title-index="'+i+'" value="'+esc(title)+'" maxlength="120" aria-label="Editar título del contenido '+(i+1)+'">':'<span class="slot-title-row"><strong>'+esc(title)+'</strong>'+(ro?'':'<button class="slot-title-edit" type="button" data-edit-title="'+i+'" title="Editar título" aria-label="Editar título de '+esc(title)+'">✎</button>')+'</span>';return '<div class="slot'+(live&&live.stockId?' live-pixeria':'')+(i===current?' selected':'')+(ro?' ro':'')+'" draggable="'+(ro?'false':'true')+'" data-id="'+esc(it.id)+'" data-index="'+i+'" data-lane="'+it.lane+'"><svg class="slot-progress" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect class="slot-progress-track" x="1.5" y="1.5" width="97" height="97" rx="3" pathLength="100"></rect><rect class="slot-progress-value" x="1.5" y="1.5" width="97" height="97" rx="3" pathLength="100"></rect></svg><span class="grip" aria-hidden="true">⠿</span><span class="num">'+(i+1)+'</span><button class="slot-thumb" type="button" data-preview-index="'+i+'" aria-label="Abrir previo de '+esc(title)+'">'+thumb+'</button><span class="slot-copy">'+titleControl+'<small>'+esc(sub)+'</small></span><span class="lane">'+(it.lane==='municipal'?'Ayuntamiento':'Publicidad')+'</span><label class="duration">'+(ro?'<span class="dur-ro">'+esc(it.seconds)+'</span>':'<input type="number" min="'+MIN_SECS+'" max="'+MAX_SECS+'" step="1" value="'+it.seconds+'" data-duration="'+esc(it.id)+'" aria-label="Duración de '+esc(title)+'">')+' s</label><span class="moves">'+(ro?'':'<button type="button" data-move="'+esc(it.id)+'|-1" aria-label="Subir">▲</button><button type="button" data-move="'+esc(it.id)+'|1" aria-label="Bajar">▼</button>')+'</span></div>'}).join('');
       hydrateSlotThumbs();bindDrag();updateBalance();current=Math.min(current,items.length-1);preview();syncSlotProgress();if(editingTitle>=0)requestAnimationFrame(()=>{const input=document.querySelector('[data-title-index="'+editingTitle+'"]');if(input){input.focus();input.select()}});
     }
-    function hydrateSlotThumbs(){document.querySelectorAll('[data-slot-video]').forEach(v=>{const load=()=>{const box=v.closest('.slot-thumb'),w=v.videoWidth,h=v.videoHeight;if(box&&w&&h)box.classList.toggle('portrait',h>w);try{const d=isFinite(v.duration)?v.duration:0;v.currentTime=d?Math.min(1,d*.12):.5}catch(_){}};v.addEventListener('loadedmetadata',load,{once:true});v.src=v.dataset.src});document.querySelectorAll('[data-slot-image]').forEach(img=>{const load=()=>{const box=img.closest('.slot-thumb');if(box&&img.naturalWidth&&img.naturalHeight)box.classList.toggle('portrait',img.naturalHeight>img.naturalWidth)};if(img.complete)load();else img.addEventListener('load',load,{once:true})})}
+    function hydrateSlotThumbs(){document.querySelectorAll('[data-slot-video]').forEach(v=>{const load=()=>{const box=v.closest('.slot-thumb'),w=v.videoWidth,h=v.videoHeight;if(box&&w&&h)box.classList.toggle('portrait',h>w);try{const d=isFinite(v.duration)?v.duration:0;v.currentTime=d?Math.min(1,d*.12):.5}catch(_){}};v.addEventListener('loadedmetadata',load,{once:true});v.src=v.dataset.src});document.querySelectorAll('[data-slot-image]').forEach(img=>{const load=()=>{const box=img.closest('.slot-thumb');if(box&&img.naturalWidth&&img.naturalHeight)box.classList.toggle('portrait',img.naturalHeight>img.naturalWidth)};if(img.complete)load();else img.addEventListener('load',load,{once:true})});document.querySelectorAll('[data-slot-cover]').forEach(hydrateCover)}
+    // La portada decide vertical u horizontal sólo mientras el vídeo no haya dado sus medidas (en iOS no llegan nunca).
+    // Si la imagen no carga se quita y queda el vídeo, como antes.
+    function hydrateCover(img){const box=img.closest('.slot-thumb'),v=box&&box.querySelector('[data-slot-video]'),load=()=>{if(box&&img.naturalWidth&&img.naturalHeight&&!(v&&v.videoWidth&&v.videoHeight))box.classList.toggle('portrait',img.naturalHeight>img.naturalWidth)},fail=()=>img.remove();if(img.complete){if(img.naturalWidth)load();else fail()}else{img.addEventListener('load',load,{once:true});img.addEventListener('error',fail,{once:true})}}
     function bindDrag(){
       document.querySelectorAll('.slot').forEach(el=>{
-        el.addEventListener('dragstart',e=>{dragId=el.dataset.id;el.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragId)});
+        el.addEventListener('dragstart',e=>{if(readOnlyReason()){e.preventDefault();return}dragId=el.dataset.id;el.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragId)});
         el.addEventListener('dragend',()=>{dragId=null;document.querySelectorAll('.slot').forEach(x=>x.classList.remove('dragging','over'))});
         el.addEventListener('dragover',e=>{e.preventDefault();if(dragId&&dragId!==el.dataset.id)el.classList.add('over')});
         el.addEventListener('dragleave',()=>el.classList.remove('over'));
-        el.addEventListener('drop',e=>{e.preventDefault();const from=items.findIndex(x=>x.id===dragId),to=items.findIndex(x=>x.id===el.dataset.id);if(from<0||to<0||from===to)return;stop(true);const [m]=items.splice(from,1);items.splice(to,0,m);render()});
+        el.addEventListener('drop',e=>{e.preventDefault();if(readOnlyReason())return;const from=items.findIndex(x=>x.id===dragId),to=items.findIndex(x=>x.id===el.dataset.id);if(from<0||to<0||from===to)return;stop(true);const [m]=items.splice(from,1);items.splice(to,0,m);render()});
       });
     }
     function updateBalance(){
@@ -291,9 +440,9 @@
       $('ratio').textContent=mp+' / '+ap;$('loopTime').textContent=total+' s por vuelta';$('munBar').style.width=mp+'%';$('adBar').style.width=ap+'%';$('munLabel').textContent='Ayuntamiento '+mun+' s · '+munItems.length+' contenidos';$('adLabel').textContent='Publicidad '+ad+' s · '+adItems.length+' anuncios';$('ratioSlider').value=munItems.length;$('balance').classList.add('ok');$('balance').classList.remove('bad');$('balanceMsg').textContent='Arrastra para cambiar el reparto · '+munItems.length+' contenidos / '+adItems.length+' anuncios';$('assignBtn').disabled=activeScreen().programmable===false;
     }
     function rebuildMix(munCount){munCount=Math.max(1,Math.min(SLOT_COUNT-1,+munCount||SLOT_COUNT/2));const tagged={municipal:Object.values(liveByPosition).filter(x=>x&&x.stockId&&x.lane==='municipal'),publicidad:Object.values(liveByPosition).filter(x=>x&&x.stockId&&x.lane==='publicidad')},munPool=defaults.filter(x=>x.lane==='municipal'),adPool=defaults.filter(x=>x.lane==='publicidad'),next=[],uses={};let mi=0,ai=0;for(let i=0;i<SLOT_COUNT;i++){const prev=Math.round(i*munCount/SLOT_COUNT),now=Math.round((i+1)*munCount/SLOT_COUNT),isMun=now>prev,pool=isMun?munPool:adPool,base=pool[(isMun?mi++:ai++)%pool.length],n=(uses[base.id]=(uses[base.id]||0)+1),copy=JSON.parse(JSON.stringify(base));copy.id=base.id+(n>1?'-'+n:'');next.push(copy)}items=next;const mapped={},used={municipal:0,publicidad:0};items.forEach((it,i)=>{const x=tagged[it.lane][used[it.lane]++];if(x)mapped[i]=x});liveByPosition=mapped;current=Math.min(current,items.length-1);render();feedback('Reparto preparado. Pulsa «Asignar» para enviarlo a los destinos.')}
-    function preview(){const it=items[current],img=$('previewImage'),vid=$('previewVideo');if(!it){vid.pause();vid.hidden=true;img.hidden=false;img.removeAttribute('src');$('previewTitle').textContent='Por defecto · vacía';$('previewLane').textContent='Añade contenidos por tags o selección manual';$('previewCounter').textContent='0 / 0';return}const live=liveByPosition[current],asset=live&&live.asset||it.asset,type=live&&live.assetType||'image',changed=previewedIndex!==current;if(type==='video'){img.hidden=true;vid.hidden=false;if(vid.src!==new URL(asset,location.origin).href){vid.src=asset;previewedIndex=-1}if(changed||previewedIndex<0)try{vid.currentTime=0}catch(_){}if(playing)vid.play().catch(()=>{});else vid.pause()}else{vid.pause();vid.hidden=true;img.hidden=false;img.src=asset}previewedIndex=current;$('previewTitle').textContent=resolvedTitle(current);$('previewLane').textContent=(it.lane==='municipal'?'Ayuntamiento':'Publicidad')+' · '+it.seconds+' segundos'+(live&&live.sourceTag?' · #'+live.sourceTag:'');$('previewCounter').textContent=(current+1)+' / '+items.length;}
-    function previewData(){const it=items[current];if(!it)return null;const live=liveByPosition[current];return{it,live,title:resolvedTitle(current),asset:live&&live.asset||it.asset,type:live&&live.assetType||'image'}}
-    function renderStockPreview(){const d=previewData();if(!d)return;const url=new URL(d.asset,location.origin).href;$('stockPreviewMedia').innerHTML=d.type==='video'?'<video src="'+esc(url)+'" controls autoplay playsinline></video>':'<img src="'+esc(url)+'" alt="'+esc(d.title)+'">';$('stockPreviewMeta').innerHTML='<strong>'+esc(d.title)+'</strong><span>'+(d.it.lane==='municipal'?'Ayuntamiento':'Publicidad')+' · '+d.it.seconds+' segundos · '+(current+1)+' / '+items.length+(d.live&&d.live.stockId?' · Pixeria #'+esc(d.live.num||d.live.stockId):'')+(d.live&&d.live.sourceTag?' · #'+esc(d.live.sourceTag):'')+'</span><span><a href="'+esc(url)+'" target="_blank" rel="noopener" style="color:var(--blue)">Abrir archivo original ↗</a></span>'}
+    function preview(){const it=items[current],img=$('previewImage'),vid=$('previewVideo');if(!it){vid.pause();vid.hidden=true;img.hidden=false;img.removeAttribute('src');$('previewTitle').textContent='Por defecto · vacía';$('previewLane').textContent='Añade contenidos por tags o selección manual';$('previewCounter').textContent='0 / 0';coverPreview();return}const live=liveByPosition[current],asset=live&&live.asset||it.asset,type=pieceType(it,live),changed=previewedIndex!==current;if(type==='video'){img.hidden=true;vid.hidden=false;posterPreview();if(vid.src!==new URL(asset,location.origin).href){vid.src=asset;previewedIndex=-1;previewRodando=false}if(changed||previewedIndex<0)try{vid.currentTime=0}catch(_){}coverPreview();if(playing)vid.play().catch(()=>{});else vid.pause()}else{vid.pause();vid.hidden=true;img.hidden=false;img.src=asset;coverPreview()}previewedIndex=current;$('previewTitle').textContent=resolvedTitle(current);$('previewLane').textContent=(DEFAULT_MODE?'':(it.lane==='municipal'?'Ayuntamiento':'Publicidad')+' · ')+it.seconds+' segundos'+(live&&live.sourceTag?' · #'+live.sourceTag:'');$('previewCounter').textContent=(current+1)+' / '+items.length;}
+    function previewData(){const it=items[current];if(!it)return null;const live=liveByPosition[current],type=pieceType(it,live);return{it,live,title:resolvedTitle(current),asset:live&&live.asset||it.asset,type,cover:type==='video'?portadaDe(it,live):''}}
+    function renderStockPreview(){const d=previewData();if(!d)return;const url=new URL(d.asset,location.origin).href;$('stockPreviewMedia').innerHTML=d.type==='video'?'<video src="'+esc(url)+'"'+(d.cover?' poster="'+esc(d.cover)+'"':'')+' controls autoplay playsinline></video>':'<img src="'+esc(url)+'" alt="'+esc(d.title)+'">';$('stockPreviewMeta').innerHTML='<strong>'+esc(d.title)+'</strong><span>'+(DEFAULT_MODE?'':(d.it.lane==='municipal'?'Ayuntamiento':'Publicidad')+' · ')+d.it.seconds+' segundos · '+(current+1)+' / '+items.length+(d.live&&d.live.stockId?' · Pixeria #'+esc(d.live.num||d.live.stockId):'')+(d.live&&d.live.sourceTag?' · #'+esc(d.live.sourceTag):'')+'</span><span><a href="'+esc(url)+'" target="_blank" rel="noopener" style="color:var(--blue)">Abrir archivo original ↗</a></span>'}
     function openStockPreview(){if(!items.length)return;renderStockPreview();$('stockPreview').hidden=false;$('stockPreview').setAttribute('aria-hidden','false');document.body.classList.add('preview-open')}
     function closeStockPreview(){$('stockPreview').hidden=true;$('stockPreview').setAttribute('aria-hidden','true');$('stockPreviewMedia').innerHTML='';document.body.classList.remove('preview-open')}
     function moveStockPreview(dir){if(!items.length)return;stop(true);current=(current+dir+items.length)%items.length;render();renderStockPreview()}
@@ -305,24 +454,51 @@
     // usa la sesión Google first-party; las parrillas municipales antiguas conservan
     // GRID_KEY mientras migran. El rev evita que dos editores se pisen.
     let draftRev=0,draftUpdatedAt=0,draftState='loading',pushTimer=0,pushSnap=null;
+    // «Por defecto» (8-oct-2026): el servidor puede devolver un borrador SINTÉTICO —lo componen las playlists vivas
+    // o el #hashtag y nadie lo ha guardado—. Se enseña en solo lectura con «Fijar a mano», y nunca se guarda como
+    // lista manual sin que el operador lo pida. Mientras no ha llegado la respuesta del servidor tampoco se edita.
+    let syntheticDraft=null,remoteFor='',draftName=PLAYLIST_NAME;
+    function readOnlyReason(){if(!DEFAULT_MODE)return'';if(remoteFor!==activeScreenId)return'loading';return syntheticDraft?'following':''}
+    function originOf(d,html){const b=x=>html?'<b>'+esc(x)+'</b>':x,vivas=((d&&d.origin&&d.origin.live)||(d&&d.live)||[]).map(p=>b('«'+(p.name||p.id)+'»')),h=+(d&&d.origin&&d.origin.hashtag)||0,parts=[];if(vivas.length)parts.push('sigue '+(vivas.length>1?'las playlists vivas ':'la playlist viva ')+vivas.join(' y '));if(h)parts.push('recibe '+b(h+' pieza'+(h===1?'':'s'))+' dirigida'+(h===1?'':'s')+' por #hashtag');return parts.join(' y ')||'sigue reglas automáticas'}
+    function renderFollow(){const box=$('followNote'),following=readOnlyReason()==='following';if(box){box.hidden=!following;if(following)$('followText').innerHTML='Esta pantalla '+originOf(syntheticDraft,true)+'.<small>La lista se compone sola en cada consulta del player: aquí se ve, no se edita. «Fijar a mano» la guarda como lista manual y deja de seguir esas reglas.</small>'}const name=$('draftName');if(name)name.textContent=DEFAULT_MODE&&remoteFor===activeScreenId?' · '+(following?'automática':draftName):'';if(DEFAULT_MODE&&$('plCreate'))$('plCreate').textContent=following?'Fijar a mano y añadir':'Añadir a Por defecto'}
     function gridKey(){try{return localStorage.getItem('grid_key')||''}catch(_){return''}}
     function two(n){return String(n).padStart(2,'0')}
     function metaKey(screen){return screen+'|'+PLAYLIST_ID}
     function loadMeta(screen){try{const m=JSON.parse(localStorage.getItem(META_STORE)||'{}');return(m&&m[metaKey(screen)])||{rev:0,updatedAt:0}}catch(_){return{rev:0,updatedAt:0}}}
     function writeMeta(screen,rev,updatedAt){try{const m=JSON.parse(localStorage.getItem(META_STORE)||'{}');m[metaKey(screen)]={rev:+rev||0,updatedAt:+updatedAt||0};localStorage.setItem(META_STORE,JSON.stringify(m))}catch(_){}}
-    function setDraftStatus(state){if(state)draftState=state;const key=DEFAULT_MODE?'session':gridKey();if(!key)draftState='local';const el=$('draftStatus'),share=$('shareBtn');if(el){let label,cls;if(!key){label='Solo local';cls='off'}else if(draftState==='loading'){label='Sincronizando…';cls=''}else if(draftState==='offline'){label='Sin conexión';cls='err'}else{const t=draftUpdatedAt?new Date(draftUpdatedAt):null;label=(DEFAULT_MODE?'Playlist compartida':'Borrador compartido')+(t?' · '+two(t.getHours())+':'+two(t.getMinutes()):'');cls='on'}el.textContent=label;el.className='draft-status'+(cls?' '+cls:'')}if(share)share.hidden=DEFAULT_MODE||!!key}
-    function applyRemoteDraft(draft,forScreen){if(!draft)return;if(Array.isArray(draft.items)&&(draft.items.length||DEFAULT_MODE)){items=draft.items;try{localStorage.setItem(STORE_BASE+forScreen+'_'+PLAYLIST_ID,JSON.stringify(items))}catch(_){}}if(draft.titles&&typeof draft.titles==='object'&&!Array.isArray(draft.titles)){titleOverrides=draft.titles;saveTitleBase()}draftRev=+draft.rev||0;draftUpdatedAt=+draft.updatedAt||0;writeMeta(forScreen,draftRev,draftUpdatedAt);current=Math.max(0,Math.min(current,items.length-1));liveByPosition={};render()}
-    async function loadRemoteDraft(){const screen=activeScreenId,playlist=PLAYLIST_ID,meta=loadMeta(screen);draftRev=meta.rev;draftUpdatedAt=meta.updatedAt;setDraftStatus(DEFAULT_MODE||gridKey()?'loading':'local');try{const endpoint=DEFAULT_MODE?('/api/playlist?screen='+encodeURIComponent(screen)):API+'/grid/draft?screen='+encodeURIComponent(screen)+'&playlist='+encodeURIComponent(playlist);const r=await fetch(endpoint+'&_='+Date.now(),{cache:'no-store'});if(screen!==activeScreenId)return;const d=await r.json().catch(()=>({}));if(screen!==activeScreenId)return;if(d&&d.draft){const remote=d.draft,rUp=+remote.updatedAt||0;if(rUp>=draftUpdatedAt){applyRemoteDraft(remote,screen);liveStatus()}else{draftRev=+remote.rev||draftRev;writeMeta(screen,draftRev,draftUpdatedAt)}setDraftStatus('shared')}else{setDraftStatus(DEFAULT_MODE||gridKey()?'shared':'local')}}catch(_){if(screen===activeScreenId)setDraftStatus('offline')}}
-    function scheduleRemotePush(){if(!DEFAULT_MODE&&!gridKey())return;pushSnap={screen:activeScreenId,playlist:PLAYLIST_ID,items:JSON.parse(JSON.stringify(items)),titles:JSON.parse(JSON.stringify(titleOverrides)),rev:draftRev};if(pushTimer)clearTimeout(pushTimer);pushTimer=setTimeout(runPush,2000)}
+    function setDraftStatus(state){if(state)draftState=state;const key=DEFAULT_MODE?'session':gridKey();if(!key)draftState='local';const el=$('draftStatus'),share=$('shareBtn');if(el){let label,cls;if(!key){label='Solo local';cls='off'}else if(draftState==='loading'){label='Sincronizando…';cls=''}else if(draftState==='offline'){label='Sin conexión';cls='err'}else if(DEFAULT_MODE&&syntheticDraft){label='Sigue reglas vivas';cls='on'}else{const t=draftUpdatedAt?new Date(draftUpdatedAt):null;label=(DEFAULT_MODE?'Playlist compartida':'Borrador compartido')+(t?' · '+two(t.getHours())+':'+two(t.getMinutes()):'');cls='on'}el.textContent=label;el.className='draft-status'+(cls?' '+cls:'')}if(share)share.hidden=DEFAULT_MODE||!!key}
+    function applyRemoteDraft(draft,forScreen){if(!draft)return;if(DEFAULT_MODE){syntheticDraft=draft.synthetic===true?draft:null;if(!syntheticDraft)draftName=String(draft.name||PLAYLIST_NAME).slice(0,80)}
+      // Lo sintético se ENSEÑA, pero no pasa a la caché local como si fuera la lista manual de la pantalla.
+      if(syntheticDraft)items=JSON.parse(JSON.stringify(draft.items||[]));else if(Array.isArray(draft.items)&&(draft.items.length||DEFAULT_MODE)){items=draft.items;try{localStorage.setItem(STORE_BASE+forScreen+'_'+PLAYLIST_ID,JSON.stringify(items))}catch(_){}}if(draft.titles&&typeof draft.titles==='object'&&!Array.isArray(draft.titles)){titleOverrides=draft.titles;saveTitleBase()}draftRev=+draft.rev||0;draftUpdatedAt=+draft.updatedAt||0;writeMeta(forScreen,draftRev,syntheticDraft?0:draftUpdatedAt);current=Math.max(0,Math.min(current,items.length-1));liveByPosition={};render()}
+    async function loadRemoteDraft(){const screen=activeScreenId,playlist=PLAYLIST_ID,meta=loadMeta(screen);draftRev=meta.rev;draftUpdatedAt=meta.updatedAt;setDraftStatus(DEFAULT_MODE||gridKey()?'loading':'local');const listo=()=>{if(screen===activeScreenId&&remoteFor!==screen){remoteFor=screen;render()}};try{const endpoint=DEFAULT_MODE?('/api/playlist?screen='+encodeURIComponent(screen)):API+'/grid/draft?screen='+encodeURIComponent(screen)+'&playlist='+encodeURIComponent(playlist);const r=await fetch(endpoint+'&_='+Date.now(),{cache:'no-store'});if(screen!==activeScreenId)return;const d=await r.json().catch(()=>({}));if(screen!==activeScreenId)return;if(d&&d.draft){const remote=d.draft,rUp=+remote.updatedAt||0;remoteFor=screen;if((DEFAULT_MODE&&(remote.synthetic===true||syntheticDraft))||rUp>=draftUpdatedAt){applyRemoteDraft(remote,screen);liveStatus()}else{draftRev=+remote.rev||draftRev;writeMeta(screen,draftRev,draftUpdatedAt);render()}setDraftStatus('shared')}else{setDraftStatus(DEFAULT_MODE||gridKey()?'shared':'local')}listo()}catch(_){if(screen===activeScreenId){setDraftStatus('offline');listo()}}}
+    function scheduleRemotePush(){if(!DEFAULT_MODE&&!gridKey())return;if(readOnlyReason())return;pushSnap={screen:activeScreenId,playlist:PLAYLIST_ID,items:JSON.parse(JSON.stringify(items)),titles:JSON.parse(JSON.stringify(titleOverrides)),rev:draftRev,name:draftName};if(pushTimer)clearTimeout(pushTimer);pushTimer=setTimeout(runPush,2000)}
     function flushPush(){if(pushTimer){clearTimeout(pushTimer);pushTimer=0;runPush()}}
-    async function runPush(){pushTimer=0;const snap=pushSnap;if(!snap)return false;const key=gridKey();if(!DEFAULT_MODE&&!key)return false;try{const endpoint=DEFAULT_MODE?'/api/playlist':API+'/grid/draft',body=DEFAULT_MODE?{screen:snap.screen,items:snap.items,rev:snap.rev}:{key,screen:snap.screen,playlist:snap.playlist,items:snap.items,titles:snap.titles,rev:snap.rev,by:'admira.tv'};const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(r.status===409){writeMeta(snap.screen,(d.draft&&d.draft.rev)||snap.rev,(d.draft&&d.draft.updatedAt)||0);if(snap.screen===activeScreenId){if(d.draft)applyRemoteDraft(d.draft,snap.screen);liveStatus();setDraftStatus('shared');feedback('Otro editor ha guardado; recargada la playlist vigente.',false)}return false}if(!r.ok||d.error){if(snap.screen===activeScreenId){setDraftStatus('offline');feedback(d.error==='unauthorized'?'Tu sesión ha caducado; vuelve a identificarte para editar Por defecto.':'No se pudo guardar la playlist compartida.',false)}return false}writeMeta(snap.screen,d.rev,d.updatedAt);if(snap.screen===activeScreenId){draftRev=d.rev;draftUpdatedAt=d.updatedAt;setDraftStatus('shared')}return true}catch(_){if(snap.screen===activeScreenId)setDraftStatus('offline');return false}}
+    // «Por defecto» se guarda con su nombre: el «Catálogo X» que puso Pixeria no se pierde al reordenar aquí.
+    async function runPush(){pushTimer=0;const snap=pushSnap;if(!snap)return false;const key=gridKey();if(!DEFAULT_MODE&&!key)return false;try{const endpoint=DEFAULT_MODE?'/api/playlist':API+'/grid/draft',body=DEFAULT_MODE?{screen:snap.screen,name:snap.name,items:snap.items,rev:snap.rev}:{key,screen:snap.screen,playlist:snap.playlist,items:snap.items,titles:snap.titles,rev:snap.rev,by:'admira.tv'};const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(r.status===409){writeMeta(snap.screen,(d.draft&&d.draft.rev)||snap.rev,(d.draft&&d.draft.updatedAt)||0);if(snap.screen===activeScreenId){if(DEFAULT_MODE)loadRemoteDraft();else if(d.draft)applyRemoteDraft(d.draft,snap.screen);liveStatus();setDraftStatus('shared');feedback('Otro editor ha guardado; recargada la playlist vigente.',false)}return false}if(!r.ok||d.error){if(snap.screen===activeScreenId){setDraftStatus('offline');feedback(d.error==='unauthorized'?'Tu sesión ha caducado; vuelve a identificarte para editar Por defecto.':d.error==='solo_lectura'?'Tu sesión es de solo lectura: no se ha guardado.':'No se pudo guardar la playlist compartida.',false)}return false}writeMeta(snap.screen,d.rev,d.updatedAt);if(snap.screen===activeScreenId){draftRev=d.rev;draftUpdatedAt=d.updatedAt;setDraftStatus('shared');if(DEFAULT_MODE&&!snap.items.length)loadRemoteDraft()}return true}catch(_){if(snap.screen===activeScreenId)setDraftStatus('offline');return false}}
     function markLocalEdit(){draftUpdatedAt=Date.now();writeMeta(activeScreenId,draftRev,draftUpdatedAt);setDraftStatus();scheduleRemotePush()}
-    const saveBase=save;save=function(){const ok=saveBase();markLocalEdit();return ok};
-    const saveTitleBase=saveTitleOverrides;saveTitleOverrides=function(){const ok=saveTitleBase();markLocalEdit();return ok};
+    // En solo lectura (sigue reglas vivas, o aún cargando) guardar no hace nada: así ni cambiar de pantalla ni un
+    // clic convierten en manual lo que se está viendo.
+    const saveBase=save;save=function(){if(readOnlyReason())return false;const ok=saveBase();markLocalEdit();return ok};
+    const saveTitleBase=saveTitleOverrides;saveTitleOverrides=function(){if(readOnlyReason())return false;const ok=saveTitleBase();markLocalEdit();return ok};
+    // «Fijar a mano»: la ÚNICA forma de convertir en lista manual lo que componen las reglas. Se pregunta, se
+    // guarda con la rev de lo guardado (0 si nada) y desde ese momento la pantalla deja de seguirlas.
+    async function pinManual(extra){
+      const d=syntheticDraft;if(!d||readOnlyReason()!=='following')return true;
+      const screen=activeScreen(),base=JSON.parse(JSON.stringify(d.items||[])),ya=new Set(base.map(it=>it.stockId||it.id)),add=(extra||[]).filter(it=>!ya.has(it.stockId||it.id)).map(it=>JSON.parse(JSON.stringify(it)));
+      if(base.length+add.length>PL_MAX_PIEZAS){feedback('Por defecto admite '+PL_MAX_PIEZAS+' piezas por pantalla y serían '+(base.length+add.length)+'. Afina con otro tag o elige a mano.',false);return false}
+      if(!confirm('Fijar a mano la playlist «Por defecto» de '+screen.name+'\n\nAhora esta pantalla '+originOf(d,false)+': la lista se compone sola y lo que gana o pierde el tag entra o sale sin tocar nada.\n\nAl fijarla se guardan estas '+base.length+' piezas'+(add.length?' y las '+add.length+' que añades':'')+' como lista manual, y la pantalla DEJA de seguir esas reglas. Para que vuelva a seguirlas, deja la lista vacía.'))return false;
+      syntheticDraft=null;items=base.concat(add);draftName=('Fijada a mano · '+String(d.name||PLAYLIST_NAME)).slice(0,80);draftRev=+d.rev||0;current=0;liveByPosition={};
+      saveBase();markLocalEdit();if(pushTimer){clearTimeout(pushTimer);pushTimer=0}render();
+      const ok=await runPush();
+      feedback(ok?'✓ Fijada a mano: '+items.length+' piezas en '+screen.name+'. Ya puedes ordenarla y editarla.':'No se ha podido fijar; la pantalla sigue con sus reglas.',ok);
+      if(!ok&&!syntheticDraft)loadRemoteDraft();
+      return ok;
+    }
+    $('pinManual').onclick=()=>pinManual();
     const loadContextBase=loadContext;loadContext=async function(){await loadContextBase();await loadRemoteDraft()};
-    const switchScreenBase=switchScreen;switchScreen=function(id){flushPush();switchScreenBase(id);flushPush();loadRemoteDraft()};
-    const switchLocationBase=switchLocation;switchLocation=function(id){flushPush();switchLocationBase(id);flushPush();loadRemoteDraft()};
-    const switchProjectBase=switchProject;switchProject=function(id){flushPush();switchProjectBase(id);flushPush();loadRemoteDraft()};
+    const switchScreenBase=switchScreen;switchScreen=function(id){flushPush();switchScreenBase(id);syntheticDraft=null;flushPush();loadRemoteDraft()};
+    const switchLocationBase=switchLocation;switchLocation=function(id){flushPush();switchLocationBase(id);syntheticDraft=null;flushPush();loadRemoteDraft()};
+    const switchProjectBase=switchProject;switchProject=function(id){flushPush();switchProjectBase(id);syntheticDraft=null;flushPush();loadRemoteDraft()};
     function progressValue(){if(!items.length)return 0;const duration=Math.max(1,+items[current].seconds)*1000;return Math.max(0,Math.min(1,(playing?performance.now()-itemStartedAt:pausedMs)/duration))}
     function syncSlotProgress(value){const p=value==null?progressValue():Math.max(0,Math.min(1,value));document.querySelectorAll('.slot').forEach((slot,i)=>{const active=i===current&&(playing||pausedMs>0);slot.classList.toggle('is-playing',active);const line=slot.querySelector('.slot-progress-value');if(line)line.style.strokeDashoffset=String(100-(active?p*100:0))})}
     function progressTick(now){if(!playing||!items.length)return;const duration=Math.max(1,+items[current].seconds)*1000,p=Math.min(1,(now-itemStartedAt)/duration);syncSlotProgress(p);if(p>=1){current=(current+1)%items.length;pausedMs=0;itemStartedAt=now;previewedIndex=-1;render()}progressFrame=requestAnimationFrame(progressTick)}
@@ -344,16 +520,16 @@
       }catch(e){feedback('✗ No se pudo completar: '+String(e.message||e),false)}finally{updateBalance()}
     }
     function feedback(msg,ok){$('feedback').textContent=msg;$('feedback').className='feedback'+(ok===true?' ok':ok===false?' err':'')}
-    function commitTitleInput(input){if(!input||input.dataset.done==='1')return;input.dataset.done='1';const i=+input.dataset.titleIndex,it=items[i];if(!it)return;const title=input.value.trim(),key=contentKey(i);if(title)titleOverrides[key]=title;else delete titleOverrides[key];delete it.titleOverride;delete it.titleOverrideFor;editingTitle=-1;save();saveTitleOverrides();current=i;render();feedback(title?'✓ Título actualizado para este contenido. Pulsa «Asignar» para enviarlo a los destinos.':'✓ Título original restaurado. Pulsa «Asignar» para enviarlo a los destinos.',true)}
+    function commitTitleInput(input){if(!input||input.dataset.done==='1'||readOnlyReason())return;input.dataset.done='1';const i=+input.dataset.titleIndex,it=items[i];if(!it)return;const title=input.value.trim(),key=contentKey(i);if(title)titleOverrides[key]=title;else delete titleOverrides[key];delete it.titleOverride;delete it.titleOverrideFor;editingTitle=-1;save();saveTitleOverrides();current=i;render();feedback(title?'✓ Título actualizado para este contenido. Pulsa «Asignar» para enviarlo a los destinos.':'✓ Título original restaurado. Pulsa «Asignar» para enviarlo a los destinos.',true)}
     function showImports(d){const screen=activeScreen(),kind=deviceKind(screen),matches=(d&&d.targets||[]).filter(x=>x.screen===activeScreenId),count=matches.reduce((n,x)=>n+(+x.matched||0),0);$('activeDestinationMeta').textContent=kind.name+' · ID '+activeScreenId+' · '+screen.bands+' franjas · '+(count?count+' contenidos importados de Pixeria':'sin contenidos etiquetados en Pixeria')}
     function applyLiveRundown(day){const band=(day&&day.bands||[]).find(x=>x.isNow)||(day&&day.bands||[])[0],tagged=((band&&band.slots)||[]).filter(slot=>slot.playlistId===PLAYLIST_ID&&slot.stockId&&slot.sourceTag).sort((a,b)=>(+a.position||0)-(+b.position||0)),next={};for(const lane of ['municipal','publicidad']){const positions=items.map((it,i)=>it.lane===lane?i:-1).filter(i=>i>=0),matches=tagged.filter(slot=>slot.lane===lane);matches.forEach((slot,i)=>{if(positions[i]==null)return;next[positions[i]]={title:slot.title,asset:slot.creative&&slot.creative.url,assetType:slot.creative&&slot.creative.type||'image',stockId:slot.stockId,sourceTag:slot.sourceTag,lane,num:null}})}liveByPosition=next}
-    async function liveStatus(){const request=++contextRequest,screen=activeScreen(),screenId=activeScreenId;if(screen.programmable===false){$('activeStatus').textContent='inventariado';$('activeStatus').className='status on';$('contextDot').className='context-dot on';liveByPosition={};if(editingTitle<0)render();return}try{const [d,sync,day]=await Promise.all([fetch(API+'/signage/screens',{cache:'no-store'}).then(r=>r.json()),fetch(API+'/grid/tag-sync?_='+Date.now(),{cache:'no-store'}).then(r=>r.json()),fetch(API+'/grid/day?screen='+encodeURIComponent(screenId)+'&_='+Date.now(),{cache:'no-store'}).then(r=>r.json())]);if(request!==contextRequest||screenId!==activeScreenId)return;const physical=screen.pixerScreens||[],online=physical.some(id=>(d.screens||[]).some(x=>x.screen===id&&x.online)),simulator=!physical.length;$('activeStatus').textContent=online?'● online':simulator?'simulador':'○ sin señal';$('activeStatus').className='status'+(online?' on':simulator?' demo':'');$('contextDot').className='context-dot'+(online||simulator?' on':'');showImports(sync);applyLiveRundown(day);for(const t of sync.targets||[])for(const x of t.items||[]){for(const p of Object.values(liveByPosition))if(p.stockId===x.id)p.num=x.num}if(editingTitle<0)render()}catch(_){if(screenId!==activeScreenId)return;$('activeStatus').textContent='sin datos';$('contextDot').className='context-dot'}}
-    $('rundown').addEventListener('click',e=>{const edit=e.target.closest('[data-edit-title]');if(edit){e.preventDefault();e.stopPropagation();stop(true);editingTitle=+edit.dataset.editTitle;current=editingTitle;render();return}const b=e.target.closest('[data-move]');if(b){const [id,d]=b.dataset.move.split('|'),i=items.findIndex(x=>x.id===id),j=i+(+d);if(i<0||j<0||j>=items.length)return;stop(true);const [m]=items.splice(i,1);items.splice(j,0,m);current=j;render();return}const thumb=e.target.closest('[data-preview-index]');if(thumb){stop(true);current=+thumb.dataset.previewIndex||0;render();openStockPreview();return}if(e.target.closest('input,label'))return;const slot=e.target.closest('.slot');if(slot){stop(true);current=+slot.dataset.index||0;render()}});
+    async function liveStatus(){cargaPortadas();const request=++contextRequest,screen=activeScreen(),screenId=activeScreenId;if(screen.programmable===false){$('activeStatus').textContent='inventariado';$('activeStatus').className='status on';$('contextDot').className='context-dot on';liveByPosition={};if(editingTitle<0)render();return}try{const [d,sync,day]=await Promise.all([fetch(API+'/signage/screens',{cache:'no-store'}).then(r=>r.json()),fetch(API+'/grid/tag-sync?_='+Date.now(),{cache:'no-store'}).then(r=>r.json()),fetch(API+'/grid/day?screen='+encodeURIComponent(screenId)+'&_='+Date.now(),{cache:'no-store'}).then(r=>r.json())]);if(request!==contextRequest||screenId!==activeScreenId)return;const physical=screen.pixerScreens||[],online=physical.some(id=>(d.screens||[]).some(x=>x.screen===id&&x.online)),simulator=!physical.length;$('activeStatus').textContent=online?'● online':simulator?'simulador':'○ sin señal';$('activeStatus').className='status'+(online?' on':simulator?' demo':'');$('contextDot').className='context-dot'+(online||simulator?' on':'');showImports(sync);applyLiveRundown(day);for(const t of sync.targets||[])for(const x of t.items||[]){for(const p of Object.values(liveByPosition))if(p.stockId===x.id)p.num=x.num}if(editingTitle<0)render()}catch(_){if(screenId!==activeScreenId)return;$('activeStatus').textContent='sin datos';$('contextDot').className='context-dot'}}
+    $('rundown').addEventListener('click',e=>{const edit=e.target.closest('[data-edit-title]');if(edit&&!readOnlyReason()){e.preventDefault();e.stopPropagation();stop(true);editingTitle=+edit.dataset.editTitle;current=editingTitle;render();return}const b=e.target.closest('[data-move]');if(b&&!readOnlyReason()){const [id,d]=b.dataset.move.split('|'),i=items.findIndex(x=>x.id===id),j=i+(+d);if(i<0||j<0||j>=items.length)return;stop(true);const [m]=items.splice(i,1);items.splice(j,0,m);current=j;render();return}const thumb=e.target.closest('[data-preview-index]');if(thumb){stop(true);current=+thumb.dataset.previewIndex||0;render();openStockPreview();return}if(e.target.closest('input,label'))return;const slot=e.target.closest('.slot');if(slot){stop(true);current=+slot.dataset.index||0;render()}});
     $('rundown').addEventListener('keydown',e=>{if(!e.target.matches('[data-title-index]'))return;if(e.key==='Enter'){e.preventDefault();commitTitleInput(e.target)}else if(e.key==='Escape'){e.preventDefault();e.target.dataset.done='1';editingTitle=-1;render()}});
     $('rundown').addEventListener('focusout',e=>{if(e.target.matches('[data-title-index]'))commitTitleInput(e.target)});
-    $('rundown').addEventListener('input',e=>{if(!e.target.matches('[data-duration]'))return;const it=items.find(x=>x.id===e.target.dataset.duration);if(it){it.seconds=Math.max(5,Math.min(60,+e.target.value||10));updateBalance();preview()}});
-    $('removeCurrent').onclick=()=>{if(!items.length)return;stop(true);const removed=items.splice(current,1)[0];current=Math.max(0,Math.min(current,items.length-1));save();render();feedback('✓ «'+String(removed&&removed.title||'Contenido')+'» eliminado de '+PLAYLIST_NAME+'.',true)};
-    $('projectSelect').addEventListener('change',e=>switchProject(e.target.value));$('xpaceSelect').addEventListener('change',e=>switchLocation(e.target.value));$('deviceSelect').addEventListener('change',e=>switchScreen(e.target.value));$('ratioSlider').addEventListener('input',e=>rebuildMix(e.target.value));$('ratioLess').onclick=()=>rebuildMix(+$('ratioSlider').value-1);$('ratioMore').onclick=()=>rebuildMix(+$('ratioSlider').value+1);$('prevBtn').onclick=()=>{stop();step(-1);render()};$('nextBtn').onclick=()=>{stop();step(1);render()};$('playBtn').onclick=play;$('openPreviewBtn').onclick=openStockPreview;$('stockPreviewClose').onclick=closeStockPreview;$('stockPreviewPrev').onclick=()=>moveStockPreview(-1);$('stockPreviewNext').onclick=()=>moveStockPreview(1);$('stockPreview').addEventListener('click',e=>{if(e.target===$('stockPreview'))closeStockPreview()});document.addEventListener('keydown',e=>{if($('stockPreview').hidden)return;if(e.key==='Escape')closeStockPreview();else if(e.key==='ArrowLeft')moveStockPreview(-1);else if(e.key==='ArrowRight')moveStockPreview(1)});$('saveBtn').onclick=()=>feedback(save()?'✓ Borrador guardado para '+activeScreen().name+'.':'No se pudo guardar.',true);$('assignBtn').onclick=assign;
+    $('rundown').addEventListener('input',e=>{if(!e.target.matches('[data-duration]'))return;const it=items.find(x=>x.id===e.target.dataset.duration);if(it&&!readOnlyReason()){it.seconds=clampSecs(e.target.value);updateBalance();preview()}});
+    $('removeCurrent').onclick=()=>{if(!items.length||readOnlyReason())return;stop(true);const removed=items.splice(current,1)[0];current=Math.max(0,Math.min(current,items.length-1));save();render();feedback('✓ «'+String(removed&&removed.title||'Contenido')+'» eliminado de '+PLAYLIST_NAME+'.',true)};
+    $('projectSelect').addEventListener('change',e=>switchProject(e.target.value));$('xpaceSelect').addEventListener('change',e=>switchLocation(e.target.value));$('deviceSelect').addEventListener('change',e=>switchScreen(e.target.value));$('ratioSlider').addEventListener('input',e=>rebuildMix(e.target.value));$('ratioLess').onclick=()=>rebuildMix(+$('ratioSlider').value-1);$('ratioMore').onclick=()=>rebuildMix(+$('ratioSlider').value+1);$('prevBtn').onclick=()=>{stop();step(-1);render()};$('nextBtn').onclick=()=>{stop();step(1);render()};$('playBtn').onclick=play;$('openPreviewBtn').onclick=openStockPreview;$('stockPreviewClose').onclick=closeStockPreview;$('stockPreviewPrev').onclick=()=>moveStockPreview(-1);$('stockPreviewNext').onclick=()=>moveStockPreview(1);$('stockPreview').addEventListener('click',e=>{if(e.target===$('stockPreview'))closeStockPreview()});document.addEventListener('keydown',e=>{if($('stockPreview').hidden)return;if(e.key==='Escape')closeStockPreview();else if(e.key==='ArrowLeft')moveStockPreview(-1);else if(e.key==='ArrowRight')moveStockPreview(1)});$('saveBtn').onclick=()=>{const why=readOnlyReason();if(why){feedback(why==='following'?'Esta pantalla sigue reglas vivas: pulsa «Fijar a mano» para editarla.':'Espera a que cargue la playlist Por defecto de esta pantalla.',false);return}const ok=save();feedback(ok?'✓ Borrador guardado para '+activeScreen().name+'.':'No se pudo guardar.',ok)};$('assignBtn').onclick=assign;
     $('shareBtn').onclick=()=>{const k=(prompt('Introduce GRID_KEY para compartir el borrador entre equipos y navegadores:')||'').trim();if(!k){feedback('Compartición no activada.',false);return}try{localStorage.setItem('grid_key',k)}catch(_){}setDraftStatus('loading');feedback('Compartición activada. Sincronizando borrador…',true);markLocalEdit();flushPush()};
     // Ver en canal: abre el canal reproduciendo el BORRADOR compartido de esta pantalla
     // en bucle (nueva pestaña). El canal lee el GET público /grid/draft; por eso se
@@ -368,6 +544,158 @@
     const PL_STORE='adtv_playlists_v1';
     let plMode='tag',plTagSel=new Set(),plItemSel=new Set(),plDevSel=new Set();
 
+    // ── PLAYLIST VIVA (7-oct-2026, Carlos) ────────────────────────────────────
+    // «Por tag» congelaba la selección al crearla y había que marcar pantalla a
+    // pantalla. Viva guarda la REGLA en el servidor (/api/playlist): el contenido
+    // se resuelve en cada consulta del player —etiquetar una pieza en pixeria la
+    // mete en antena sin tocar nada aquí— y el destino son las etiquetas que cada
+    // pantalla se deduce sola (circuito, proyecto, orientación, idioma).
+    let plViva=false,plVivaSel=new Set(),plVivaData={live:{rev:0,playlists:[]},screens:[],circuits:[]},plVivaEstado='idle',plIotNombre={};
+    // La jerarquía que el operador ve arriba (1 Proyecto · 2 Xpacio · 3 Dispositivo) ES la identidad de cada
+    // pantalla: se sube al servidor para que cada una tenga sus identificadores únicos sin escribirlos.
+    async function plVivaIdentidad(){
+      // Con todos los proyectos a la vista (8-oct-2026), una pantalla de Alcampo o Metro sin Xpacio propio cae en
+      // el «Xpacio» de su circuito, que no es un Xpacio: para ellas sólo se registra el proyecto, y su Xpacio real
+      // sigue saliendo del catálogo. CanalKiosk, Xtanco y AdmiraNeXT se registran como siempre.
+      try{const lista=screens.filter(s=>s&&s.screen).map(s=>{const project=projectFor(s)||'',xpace=s.locationId||['kiosk','xtanco','admiranext'].includes(project)?locationIdFor(s)||'':'';return{screen:s.screen,name:s.name||'',project,xpace,xpaceName:xpace?locationName(xpace)||'':''}});
+        if(lista.length)await fetch('/api/playlist',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'identity-sync',screens:lista})});}catch(_){}
+    }
+    async function plVivaCarga(){
+      plVivaEstado='cargando';
+      await plVivaIdentidad();
+      try{
+        const r=await fetch('/api/playlist?live=1&_='+Date.now(),{cache:'no-store',credentials:'same-origin'});
+        if(r.status===401){plVivaEstado='sin-sesion';return}
+        const d=await r.json();if(!d||!d.ok)throw 0;
+        plVivaData={live:d.live||{rev:0,playlists:[]},screens:Array.isArray(d.screens)?d.screens:[],projects:d.projects||[],xpaces:d.xpaces||{},circuits:Array.isArray(d.circuits)?d.circuits:[]};plVivaEstado='ok';
+      }catch(_){plVivaEstado='error'}
+    }
+    // IDENTIFICADORES ÚNICOS (7-oct-2026, Carlos): el destino se dice con la etiqueta única de un proyecto, de
+    // un Xpacio o de una pantalla (proyecto:… · xpacio:… · pantalla:…); circuito, orientación e idioma son
+    // atributos que afinan. El censo lo da el servidor con la identidad de cada pantalla de la parrilla, se
+    // haya conectado o no, así lo que se ve aquí es exactamente lo que el servidor casará.
+    const PL_UNICOS=['proyecto','xpacio','pantalla'],plNs=t=>t.includes(':')?t.split(':')[0]:t,plVal=t=>t.includes(':')?t.slice(t.indexOf(':')+1):t;
+    function plVivaCasa(tags,sel){
+      const g=new Map();[...sel].forEach(t=>{const k=plNs(t);g.has(k)||g.set(k,[]);g.get(k).push(t)});
+      if(!g.size)return false;
+      for(const lista of g.values())if(!lista.some(t=>(tags||[]).includes(t)))return false;
+      return true;
+    }
+    function plVivaPantallas(sel){sel=sel||plVivaSel;return sel.size?plVivaData.screens.filter(s=>plVivaCasa(s.tags,sel)):[]}
+    function plVivaNombre(t){
+      const k=plNs(t),v=plVal(t);
+      if(t==='todas')return'todas las pantallas';
+      if(k==='proyecto'){const p=(plVivaData.projects||[]).find(x=>x.id===v)||projects.find(x=>x.id===v);return p?p.name:v}
+      if(k==='xpacio')return (plVivaData.xpaces||{})[v]||v;
+      if(k==='pantalla'){if(plIotNombre[t])return plIotNombre[t];const sc=plVivaData.screens.find(x=>x.screen===v);return sc&&sc.name&&sc.name!==v?sc.name:v}
+      if(k==='circuito'){const c=(plVivaData.circuits||[]).find(x=>x.id===v);return c?'★ '+c.name:v}
+      return v;
+    }
+    function plVivaEtiqueta(t){const k=plNs(t);return t==='todas'?'todas las pantallas':({circuito:'circuito',proyecto:'proyecto',xpacio:'Xpacio',pantalla:'pantalla',orientacion:'orientación',idioma:'idioma'}[k]||k)+' · '+plVivaNombre(t)}
+    function plVivaCuenta(){const m=new Map();plVivaData.screens.forEach(s=>(s.tags||[]).forEach(t=>m.set(t,(m.get(t)||0)+1)));return m}
+    function plVivaChip(t,cuenta){return '<button type="button" class="pl-chip'+(plVivaSel.has(t)?' is-on':'')+'" data-pl-viva="'+esc(t)+'" aria-pressed="'+(plVivaSel.has(t)?'true':'false')+'" title="'+esc(t)+'">'+esc(plVivaNombre(t))+(cuenta!=null?' <i>'+cuenta+'</i>':'')+'</button>'}
+    function plVivaPinta(){
+      $('plVivaBody').hidden=!plViva;$('plViva').checked=plViva;
+      // .pl-field es display:grid y no obedece a [hidden]: se oculta por estilo.
+      // En «Por defecto» se añade a ESTA pantalla: la lista de dispositivos no tendría efecto y no se enseña.
+      const campoDev=$('plDevices').closest('.pl-field');if(campoDev)campoDev.style.display=plViva||DEFAULT_MODE?'none':'';
+      $('plCreate').textContent=DEFAULT_MODE?(readOnlyReason()==='following'?'Fijar a mano y añadir':'Añadir a Por defecto'):plViva?'Crear playlist viva':'Crear y asignar a Por defecto';
+      if(!plViva)return;
+      $('plVivaFuente').textContent=plVivaEstado==='ok'?plVivaData.screens.length+' pantallas en el censo':plVivaEstado==='sin-sesion'?'inicia sesión en admira.tv':plVivaEstado==='error'?'el servidor no responde':'cargando…';
+      const cuenta=plVivaCuenta(),de=k=>[...cuenta.keys()].filter(t=>plNs(t)===k).sort((a,b)=>cuenta.get(b)-cuenta.get(a)||plVivaNombre(a).localeCompare(plVivaNombre(b),'es'));
+      const elegidas=k=>[...plVivaSel].filter(t=>plNs(t)===k);
+      // Las pantallas se enseñan acotadas por lo ya elegido (proyecto, Xpacio, circuito…): 114 chips no ayudan.
+      const sinPantalla=new Set([...plVivaSel].filter(t=>plNs(t)!=='pantalla'));
+      const candidatas=(sinPantalla.size?plVivaPantallas(sinPantalla):plVivaData.screens.filter(s=>s.screen===activeScreenId)).map(s=>'pantalla:'+s.screen);
+      const pantallas=[...new Set([...candidatas.slice(0,40),...elegidas('pantalla')])];
+      const fila=(titulo,chips,vacio)=>'<div class="pl-viva-fila"><b>'+titulo+'</b><div class="pl-chips">'+(chips.length?chips.join(''):'<span class="pl-more">'+vacio+'</span>')+'</div></div>';
+      $('plVivaTags').innerHTML=plVivaEstado!=='ok'&&!plVivaData.screens.length
+        ?'<p class="pl-empty">'+(plVivaEstado==='sin-sesion'?'Las playlists vivas se guardan con tu sesión de admira.tv.':plVivaEstado==='error'?'No se ha podido leer el censo de pantallas.':'Cargando el censo de pantallas…')+'</p>'
+        :fila('Proyecto',[...new Set([...de('proyecto'),...elegidas('proyecto')])].map(t=>plVivaChip(t,cuenta.get(t)||0)),'ningún proyecto con pantallas')
+        +fila('Xpacio',[...new Set([...de('xpacio'),...elegidas('xpacio')])].map(t=>plVivaChip(t,cuenta.get(t)||0)),'ninguna pantalla declara todavía su Xpacio')
+        +fila('Pantalla',pantallas.map(t=>plVivaChip(t,null)),'elige proyecto, Xpacio o circuito para ver sus pantallas')+(candidatas.length>40?'<span class="pl-more">y '+(candidatas.length-40)+' pantallas más · afina con otra etiqueta o escribe su identificador</span>':'')
+        +fila('Circuito',[...new Set([...(plVivaData.circuits||[]).map(c=>'circuito:'+c.id),...de('circuito'),...elegidas('circuito')])].map(t=>plVivaChip(t,cuenta.get(t)||0)),'ningún circuito todavía · elige un destino y guárdalo abajo con un nombre')
+        +fila('Atributos',[...(cuenta.has('todas')?['todas']:[]),...de('orientacion'),...de('idioma'),...[...plVivaSel].filter(t=>!PL_UNICOS.includes(plNs(t))&&plNs(t)!=='circuito'&&!cuenta.has(t))].map(t=>plVivaChip(t,cuenta.get(t)||0)),'sin atributos todavía');
+      plCircuitosPinta(cuenta);
+      $('plVivaTags').querySelectorAll('[data-pl-viva]').forEach(b=>b.onclick=()=>{const t=b.dataset.plViva;plVivaSel.has(t)?plVivaSel.delete(t):plVivaSel.add(t);plVivaPinta();plResumen()});
+      const yo=plVivaData.screens.find(s=>s.screen===activeScreenId);
+      $('plVivaYo').innerHTML=yo?'Identificadores únicos de esta pantalla: '+yo.tags.filter(t=>PL_UNICOS.includes(plNs(t))).map(t=>'<code>'+esc(t)+'</code>').join(' · '):'Esta pantalla aún no está en el censo: su identificador único es <code>pantalla:'+esc(activeScreenId)+'</code>';
+    }
+    // Identificador escrito a mano: sirve para una pantalla o un Xpacio que todavía no ha aparecido en el censo.
+    async function plVivaAnade(){
+      const escrito=$('plVivaInput').value.trim().replace(/^#/,'');if(!escrito)return;
+      // idIoT (Starbucks_PaseodeGracia_103_Pantalla_1): el nombre único guardado en la ficha del Xpacio. Se comprueba
+      // contra el catálogo antes de aceptarlo, para no mandar una playlist a un nombre que no existe.
+      if(/^[A-Za-z0-9]+(?:_[A-Za-z0-9]+){2,7}$/.test(escrito)){
+        let d=null;try{const r=await fetch('https://api.admira.store/locations/iot/'+encodeURIComponent(escrito),{cache:'no-store'});d=r.ok?await r.json():null}catch(_){}
+        if(!d||!d.idIoT){feedback('«'+escrito+'» no está en el catálogo de Xpacios. Míralo en el gemelo con /inventario idIoT.',false);return}
+        const tag='pantalla:'+d.idIoT.toLowerCase().replace(/_/g,'-');plIotNombre[tag]=d.idIoT;plVivaSel.add(tag);$('plVivaInput').value='';
+        feedback(d.idIoT+' · '+(d.location&&d.location.name||'')+(d.element&&d.element.name?' · '+d.element.name:'')+(d.element&&d.element.player?'':' · aún sin player vinculado: le llegará cuando su player se declare con ?iot='+d.idIoT),true);
+        plVivaPinta();plResumen();return;
+      }
+      const m=escrito.toLowerCase().match(/^(proyecto|xpacio|pantalla|circuito|orientacion|idioma)\s*[:=]\s*([a-z0-9][a-z0-9_\- ]{0,138})$/);
+      if(!m){feedback('Escribe un idIoT (Starbucks_PaseodeGracia_103_Pantalla_1) o clave:valor — por ejemplo xpacio:alsea-sbux-021 o proyecto:starbucks.',false);return}
+      plVivaSel.add(m[1]+':'+m[2].trim().replace(/[\s_]+/g,'-'));$('plVivaInput').value='';plVivaPinta();plResumen();
+    }
+    // CIRCUITOS DEFINIDOS: el destino elegido arriba se guarda con un nombre y pasa a ser la etiqueta
+    // circuito:<id>. Toda pantalla que cumpla la definición entra sola en el circuito, hoy y cuando se conecte.
+    function plCircuitosPinta(cuenta){
+      const lista=plVivaData.circuits||[];
+      $('plCircuitos').innerHTML=lista.length?'Circuitos definidos: '+lista.map(c=>'<span class="pl-circ" title="'+esc((c.target.all||[]).concat(c.target.any||[]).join(' · '))+'">'+esc(c.name)+(c.service?' · #'+esc(c.service.brand)+' #'+esc(c.service.use):'')+' <i>'+(n=>n+' pantalla'+(n===1?'':'s'))(cuenta.get('circuito:'+c.id)||0)+'</i><button type="button" data-pl-circ-del="'+esc(c.id)+'" aria-label="Borrar el circuito '+esc(c.name)+'">✕</button></span>').join(''):'';
+      $('plCircuitos').querySelectorAll('[data-pl-circ-del]').forEach(b=>b.onclick=()=>plCircuitoBorra(b.dataset.plCircDel));
+    }
+    async function plCircuitoEnvia(cuerpo){
+      const r=await fetch('/api/playlist',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({rev:plVivaData.live.rev||0},cuerpo))});
+      const d=await r.json().catch(()=>({}));
+      if(r.status===409&&d.live)plVivaData.live=d.live;
+      return {ok:r.ok&&d.ok,status:r.status,error:d.error};
+    }
+    async function plCircuitoGuarda(){
+      const name=$('plCircuitoNombre').value.trim();
+      if(!name){feedback('Ponle un nombre al circuito.',false);$('plCircuitoNombre').focus();return}
+      const use=$('plCircuitoUso').value,brand=$('plCircuitoCliente').value.trim().toLowerCase();
+      if(use&&!/^[a-z0-9][a-z0-9_-]{0,59}$/.test(brand)){feedback('Escribe el identificador del cliente, por ejemplo starbucks.',false);$('plCircuitoCliente').focus();return}
+      const definidos=new Set((plVivaData.circuits||[]).map(c=>'circuito:'+c.id)),destino=[...plVivaSel].filter(t=>!definidos.has(t));
+      if(!destino.length){feedback('Elige primero el destino del circuito: proyecto, Xpacio, pantallas o atributos (no otro circuito definido).',false);return}
+      const n=plVivaPantallas(new Set(destino)).length;
+      const res=await plCircuitoEnvia({action:'circuit-save',circuit:{name,target:{all:destino},...(use?{service:{brand,use}}:{})}});
+      if(!res.ok){feedback(res.status===401?'Inicia sesión en admira.tv para definir circuitos.':res.status===409?'Otra persona acaba de guardar: vuelve a intentarlo.':'No se pudo guardar el circuito ('+(res.error||res.status)+').',false);return}
+      await plVivaCarga();
+      const c=(plVivaData.circuits||[]).find(x=>x.name===name)||(plVivaData.circuits||[]).slice(-1)[0];
+      if(c)plVivaSel=new Set(['circuito:'+c.id]);
+      $('plCircuitoNombre').value='';$('plCircuitoUso').value='';$('plCircuitoCliente').value='';plCircuitoUsoPinta();plVivaPinta();plResumen();
+      feedback('Circuito «'+name+'» definido · '+n+' pantalla'+(n===1?'':'s')+' ahora. La playlist apunta ya al circuito.',true);
+    }
+    function plCircuitoUsoPinta(){const musical=$('plCircuitoUso').value==='hilomusical';$('plCircuitoClienteWrap').hidden=!musical;$('plCircuitoUsoAyuda').hidden=!musical;}
+    $('plCircuitoUso').onchange=plCircuitoUsoPinta;
+    async function plCircuitoBorra(id){
+      const c=(plVivaData.circuits||[]).find(x=>x.id===id);if(!c)return;
+      const usan=(plVivaData.live.playlists||[]).filter(p=>(p.target.all||[]).concat(p.target.any||[]).includes('circuito:'+id)).map(p=>p.name);
+      if(!confirm('Borrar el circuito «'+c.name+'»'+(usan.length?'\n\nLo usan estas playlists vivas, que dejarán de llegar a sus pantallas: '+usan.join(', '):'')))return;
+      const res=await plCircuitoEnvia({action:'circuit-delete',id});
+      if(!res.ok){feedback('No se pudo borrar el circuito ('+(res.error||res.status)+').',false);return}
+      plVivaSel.delete('circuito:'+id);await plVivaCarga();plVivaPinta();plResumen();feedback('Circuito «'+c.name+'» borrado.',true);
+    }
+    async function plVivaGuarda(playlist,accion){
+      const r=await fetch('/api/playlist',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(Object.assign({action:accion||'live-save',rev:plVivaData.live.rev||0},accion==='live-delete'?{id:playlist.id}:{playlist}))});
+      const d=await r.json().catch(()=>({}));
+      if(r.ok&&d.ok){plVivaData.live=d.live;return{ok:true}}
+      if(r.status===409&&d.live)plVivaData.live=d.live;
+      return{ok:false,motivo:r.status===401?'inicia sesión en admira.tv':r.status===403?'tu sesión es de solo lectura':r.status===409?'otra persona la cambió a la vez; vuelve a intentarlo':({live_name_required:'falta el nombre',live_content_required:'elige al menos un tag',live_target_required:'elige al menos una etiqueta de pantalla'}[d.error]||('HTTP '+r.status))};
+    }
+    async function plVivaCrear(){
+      const name=$('plName').value.trim();
+      if(!name){feedback('Ponle nombre a la playlist.',false);$('plName').focus();return}
+      if(!plTagSel.size){feedback('Elige al menos un tag de contenido.',false);return}
+      if(!plVivaSel.size){feedback('Elige a qué pantallas va: al menos una etiqueta.',false);return}
+      const pantallas=plVivaPantallas(),piezas=Math.min(plPool().length,+$('plVivaLimit').value||20);
+      if(!confirm('Crear la playlist viva «'+name+'»\n\nContenido: '+[...plTagSel].map(t=>'#'+t).join(', ')+' ('+piezas+' piezas ahora)\nPantallas: '+[...plVivaSel].map(plVivaEtiqueta).join(' + ')+' ('+pantallas.length+' ahora)\n\nSe actualiza sola. Las pantallas con piezas puestas a mano en «Por defecto» no cambian.'))return;
+      const res=await plVivaGuarda({name,content:{any:[...plTagSel],limit:+$('plVivaLimit').value||20,seconds:+$('plVivaSecs').value||10},target:{all:[...plVivaSel]}});
+      feedback(res.ok?'✓ Playlist viva «'+name+'» creada: '+piezas+' piezas a '+pantallas.length+' pantalla'+(pantallas.length===1?'':'s')+'. Llega a cada player en su siguiente consulta.':'No se ha guardado: '+res.motivo+'.',res.ok);
+      if(res.ok){$('plName').value='';plPintaGuardadas();plResumen()}
+    }
+
     // ── TAGS DEL STOCK DE PIXERIA ─────────────────────────────────────────────
     // Los tags ya no salen del campo `lane` de esta parrilla —que son dos etiquetas
     // locales— sino del catálogo REAL de pixeria.com: 643 piezas con 361 tags. Se
@@ -380,9 +708,13 @@
     // Comparar tags a pelo no sirve: el tag real está escrito «música» con tilde y
     // quien escribe «#musica» no encontraría NADA sin saber por qué. Se normaliza
     // acento, mayúscula, almohadilla y separadores antes de comparar.
+    // Y además se resuelven las equivalencias del vocabulario (7-oct-2026): «tech» es «tecnología»,
+    // «gaming» es «videojuego», los plurales a una sola forma. Misma tabla que el canal y el servidor.
     function plNorm(t){
-      return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+      const TAG_ALIAS={music:"musica",muscia:"musica",technology:"tecnologia",tech:"tecnologia",business:"negocio",creativity:"creatividad",ai:"ia",gaming:"videojuego",videojuegos:"videojuego",robotics:"robotica",historias:"historia",bebida:"bebidas",canciones:"cancion",robot:"robots",comics:"comic",curiosidad:"curiosidades",oferta:"ofertas",artistas:"artista",pelicula:"peliculas",personaje:"personajes",herramienta:"herramientas"};
+      const n=String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
         .toLowerCase().replace(/^#+/,'').replace(/[_\-\s]+/g,' ').trim();
+      return TAG_ALIAS[n]||n;
     }
     function plPiezaTags(p){return Array.isArray(p&&p.tags)?p.tags.filter(t=>String(t||'').trim()):[]}
     async function plCargaStock(){
@@ -437,7 +769,7 @@
       return piezas.filter(p=>plPiezaTags(p).some(t=>claves.has(plNorm(t))));
     }
     function plSeleccion(){
-      const pool=plPool().map(plPiezaAItem);
+      const pool=(plMode==='manual'?(stockPiezas||[]):plPool()).map(plPiezaAItem);
       return plMode==='tag'?pool:pool.filter(it=>plItemSel.has(it.id));
     }
     function plLeer(){try{const all=JSON.parse(localStorage.getItem(PL_STORE)||'{}');return Array.isArray(all[activeProjectId])?all[activeProjectId]:[]}catch(_){return[]}}
@@ -487,24 +819,48 @@
         casan.slice(0,5).map(c=>c.tag+' ('+c.count+')').join(', ')+(casan.length>5?'…':''),true);
       plPintaTags();plPintaItems();plResumen();
     }
-    const PL_FILAS_VISIBLES=200;
-    function plPintaItems(){
+    const PL_FILAS_VISIBLES=60;
+    let plFilasLimite=PL_FILAS_VISIBLES;
+    // La búsqueda sólo cambia lo visible. La selección manual se guarda por id,
+    // de modo que buscar otra campaña no elimina las piezas ya marcadas.
+    function plManualCoincide(p,consulta,tipo){
+      const t=String(p.type||'image').toLowerCase();
+      if(tipo==='video'&&!['video','animation'].includes(t))return false;
+      if(tipo==='audio'&&!['audio','music','locucion'].includes(t))return false;
+      if(tipo==='image'&&t!=='image')return false;
+      const q=String(consulta||'').trim();
+      if(/^#\d+$/.test(q))return String(p.num)===q.slice(1);
+      const texto=plNorm([p.title||'',...plPiezaTags(p)].join(' '));
+      return plNorm(q).split(/\s+/).filter(Boolean).every(palabra=>texto.includes(palabra)||String(p.num)===palabra||String(p.id).toLowerCase()===palabra);
+    }
+    function plManualPool(){
+      return plPool().filter(p=>plEmitible(plPiezaAItem(p))&&plManualCoincide(p,$('plItemQuery').value,$('plItemType').value));
+    }
+    function plCuentaItems(pool){
+      pool=pool||plManualPool().map(plPiezaAItem);
+      const seleccion=plMode==='manual'?plSeleccion():[],visibles=new Set(pool.map(it=>it.id)),fuera=seleccion.filter(it=>!visibles.has(it.id)).length;
+      $('plItemsCount').textContent=seleccion.length+' seleccionadas'+(fuera?' · '+fuera+' fuera de esta búsqueda':'')+' · '+Math.min(pool.length,plFilasLimite)+' de '+pool.length+' resultados';
+    }
+    function plPintaItems(mas){
+      if(!mas)plFilasLimite=PL_FILAS_VISIBLES;
+      $('plItemsMore').hidden=true;
+      $('plItemsCount').textContent='';
       if(stockEstado==='cargando'){$('plItems').innerHTML='<p class="pl-empty">Cargando piezas de pixeria.com…</p>';return}
-      const pool=plPool().map(plPiezaAItem);
+      const piezas=plManualPool(),pool=piezas.map(plPiezaAItem);
+      plCuentaItems(pool);
       if(!pool.length){
         $('plItems').innerHTML='<p class="pl-empty">'+(stockEstado==='error'
           ?'Sin catálogo de pixeria no hay piezas que ofrecer.'
-          :plTagSel.size?'Ningún contenido del Stock lleva esos tags.':'El catálogo de pixeria está vacío.')+'</p>';
+          :(stockPiezas||[]).length?'No hay piezas reproducibles con estos filtros. Prueba otro título, tag, número o formato.':'El catálogo de pixeria está vacío.')+'</p>';
         return;
       }
-      // Se pinta un tope de filas para no ahogar el navegador con 643, pero se
-      // DICE cuántas quedan fuera: recortar en silencio se lee como «no hay más».
-      const vistas=pool.slice(0,PL_FILAS_VISIBLES),ocultas=pool.length-vistas.length;
-      $('plItems').innerHTML=vistas.map(it=>'<label class="pl-row" title="'+esc(it.tags.join(', '))+'"><input type="checkbox" data-pl-item="'+esc(it.id)+'"'+
-        (plItemSel.has(it.id)?' checked':'')+'><b>'+esc(it.title)+'</b><small>'+esc(it.tags.slice(0,3).join(' · ')||'sin tags')+'</small></label>').join('')+
-        (ocultas?'<p class="pl-empty">y '+ocultas+' piezas más que también entran · afina con otro tag para verlas</p>':'');
+      const vistas=pool.slice(0,plFilasLimite),ocultas=pool.length-vistas.length;
+      $('plItems').innerHTML=vistas.map((it,i)=>'<label class="pl-row" title="'+esc(it.tags.join(', '))+'"><input type="checkbox" data-pl-item="'+esc(it.id)+'"'+
+        (plItemSel.has(it.id)?' checked':'')+'><b>'+esc(it.title)+'</b><small>'+esc(piezas[i].num!=null?'#'+piezas[i].num+' · ':'')+esc(it.assetType)+' · '+esc(it.tags.slice(0,3).join(' · ')||'sin tags')+'</small></label>').join('');
+      $('plItemsMore').hidden=!ocultas;
+      $('plItemsMore').textContent='Mostrar '+Math.min(PL_FILAS_VISIBLES,ocultas)+' más · quedan '+ocultas;
       $('plItems').querySelectorAll('[data-pl-item]').forEach(c=>c.onchange=()=>{
-        c.checked?plItemSel.add(c.dataset.plItem):plItemSel.delete(c.dataset.plItem);plResumen()});
+        c.checked?plItemSel.add(c.dataset.plItem):plItemSel.delete(c.dataset.plItem);plCuentaItems(pool);plResumen()});
     }
     function plPintaDevices(){
       const devs=plDevicesProyecto();
@@ -518,15 +874,30 @@
         c.checked?plDevSel.add(c.dataset.plDev):plDevSel.delete(c.dataset.plDev);plResumen()});
     }
     function plResumen(){
-      const sel=plSeleccion(),segs=sel.reduce((n,it)=>n+(+it.seconds||10),0),devs=plDevSel.size;
-      $('plSummary').innerHTML=sel.length
-        ? '<b>'+sel.length+'</b> pieza'+(sel.length===1?'':'s')+' · <b>'+segs+' s</b> por vuelta · a <b>'+devs+'</b> dispositivo'+(devs===1?'':'s')
-        : 'Elige al menos un contenido.';
-      $('plCreate').disabled=!sel.length||!devs||!$('plName').value.trim();
+      if(plViva&&!DEFAULT_MODE){
+        const piezas=Math.min(plPool().length,+$('plVivaLimit').value||20),pant=plVivaPantallas(),secs=+$('plVivaSecs').value||10;
+        $('plSummary').innerHTML=!plTagSel.size?'Elige al menos un tag de contenido.':!plVivaSel.size?'<b>'+piezas+'</b> pieza'+(piezas===1?'':'s')+' ahora · elige a qué pantallas va.'
+          :'<b>'+piezas+'</b> pieza'+(piezas===1?'':'s')+' ahora · <b>'+(piezas*secs)+' s</b> por vuelta · a <b>'+pant.length+'</b> pantalla'+(pant.length===1?'':'s')+' ahora'+(pant.length?' ('+pant.slice(0,4).map(s=>esc(s.screen)).join(', ')+(pant.length>4?'…':'')+')':'');
+        $('plCreate').disabled=!plTagSel.size||!plVivaSel.size||!$('plName').value.trim();
+        return;
+      }
+      // Lo que se escribe es la playlist «Por defecto» de cada pantalla: sólo piezas reproducibles y, como mucho,
+      // las 200 que admite /api/playlist. Se dice antes de crear, no se recorta en silencio.
+      const sel=plSeleccion(),emit=sel.filter(plEmitible),fuera=sel.length-emit.length,segs=emit.reduce((n,it)=>n+(+it.seconds||10),0),devs=plDevSel.size;
+      const ya=new Set(DEFAULT_MODE?items.map(it=>it.stockId||it.id):[]),total=(DEFAULT_MODE?items.length:0)+emit.filter(it=>!ya.has(it.stockId||it.id)).length,excede=total>PL_MAX_PIEZAS;
+      $('plSummary').innerHTML=(emit.length
+        ? '<b>'+emit.length+'</b> pieza'+(emit.length===1?'':'s')+' · <b>'+segs+' s</b> por vuelta · '+(DEFAULT_MODE?'a esta pantalla':'a <b>'+devs+'</b> dispositivo'+(devs===1?'':'s'))
+        : sel.length?'Ninguna de esas piezas tiene un archivo reproducible.':'Elige al menos un contenido.')
+        +(fuera&&emit.length?' · '+fuera+' sin archivo reproducible no entran':'')
+        +(excede?'<br><b>Demasiadas piezas:</b> «Por defecto» admite '+PL_MAX_PIEZAS+' por pantalla'+(DEFAULT_MODE?' y quedaría con '+total:'')+'. Afina con otro tag o elige a mano.':'');
+      $('plCreate').disabled=!emit.length||(!DEFAULT_MODE&&!devs)||!$('plName').value.trim()||excede;
     }
     function plPintaGuardadas(){
       const list=plLeer();
-      $('plSaved').innerHTML=list.map(p=>'<div class="pl-item"><b>'+esc(p.name)+'</b><small>'+p.items.length+' piezas · '+
+      const vivas=(plVivaData.live.playlists||[]).map(p=>{const n=plVivaData.screens.filter(s=>plVivaCasa(s.tags,new Set(p.target.all||[]))&&(!(p.target.any||[]).length||p.target.any.some(t=>(s.tags||[]).includes(t)))).length;
+        return '<div class="pl-item"><b>'+esc(p.name)+'<span class="pl-badge'+(p.enabled===false?' off':'')+'">'+(p.enabled===false?'EN PAUSA':'VIVA')+'</span></b><small>tags: '+[].concat(p.content.all||[],p.content.any||[]).map(t=>'#'+esc(t)).join(', ')+' · pantallas: '+[].concat(p.target.all||[],p.target.any||[]).map(plVivaEtiqueta).map(esc).join(' + ')+' ('+n+' ahora) · máx. '+p.content.limit+' piezas</small>'+
+        '<span class="pl-acts"><button type="button" data-pl-viva-toggle="'+esc(p.id)+'">'+(p.enabled===false?'Activar':'Pausar')+'</button><button type="button" class="pl-del" data-pl-viva-del="'+esc(p.id)+'">Eliminar</button></span></div>'}).join('');
+      $('plSaved').innerHTML=vivas+list.map(p=>'<div class="pl-item"><b>'+esc(p.name)+'</b><small>'+p.items.length+' piezas · '+
         (p.mode==='tag'?'tags: '+p.tags.map(plTagLabel).map(esc).join(', '):'selección manual')+' · '+p.devices.length+' dispositivos</small>'+
         '<span class="pl-acts"><button type="button" data-pl-apply="'+esc(p.id)+'">Reaplicar</button>'+
         '<button type="button" class="pl-del" data-pl-remove="'+esc(p.id)+'">Eliminar</button></span></div>').join('');
@@ -536,6 +907,15 @@
         const p=plLeer().find(x=>x.id===b.dataset.plRemove);if(!p)return;
         if(!confirm('¿Eliminar la playlist «'+p.name+'»?\n\nNo se toca lo que ya esté emitiendo en las pantallas.'))return;
         plGuardar(plLeer().filter(x=>x.id!==p.id));plPintaGuardadas();feedback('Playlist «'+p.name+'» eliminada.',true)});
+      $('plSaved').querySelectorAll('[data-pl-viva-toggle]').forEach(b=>b.onclick=async()=>{
+        const p=(plVivaData.live.playlists||[]).find(x=>x.id===b.dataset.plVivaToggle);if(!p)return;
+        const res=await plVivaGuarda(Object.assign({},p,{enabled:p.enabled===false}));
+        feedback(res.ok?'Playlist viva «'+p.name+'» '+(p.enabled===false?'activada.':'en pausa: deja de salir en la siguiente consulta de cada player.'):'No se ha cambiado: '+res.motivo+'.',res.ok);plPintaGuardadas()});
+      $('plSaved').querySelectorAll('[data-pl-viva-del]').forEach(b=>b.onclick=async()=>{
+        const p=(plVivaData.live.playlists||[]).find(x=>x.id===b.dataset.plVivaDel);if(!p)return;
+        if(!confirm('¿Eliminar la playlist viva «'+p.name+'»?\n\nLas pantallas que la reciben dejarán de emitirla en su siguiente consulta.'))return;
+        const res=await plVivaGuarda(p,'live-delete');
+        feedback(res.ok?'Playlist viva «'+p.name+'» eliminada.':'No se ha eliminado: '+res.motivo+'.',res.ok);plPintaGuardadas()});
     }
     function plRefresca(){
       const proj=projects.find(p=>p.id===activeProjectId);
@@ -543,58 +923,87 @@
       $('plDevScope').textContent=proj?proj.name:'';
       plDevSel=new Set([...plDevSel].filter(id=>plDevicesProyecto().some(s=>s.screen===id)));
       // Lo marcado a mano se conserva mientras siga existiendo en el conjunto.
-      const vivos=new Set(plPool().map(p=>'stock-'+p.id));
+      const vivos=new Set((stockPiezas||[]).map(p=>'stock-'+p.id));
       plItemSel=new Set([...plItemSel].filter(id=>vivos.has(id)));
       $('plTagFuente').textContent=stockEstado==='ok'?'pixeria.com · '+(stockPiezas||[]).length+' piezas':
         stockEstado==='error'?'pixeria.com no responde':'pixeria.com';
-      plPintaTags();plPintaItems();plPintaDevices();plPintaGuardadas();plResumen();
+      plPintaTags();plPintaItems();plPintaDevices();plVivaPinta();plPintaGuardadas();plResumen();
     }
-    // Aplicar SOBRESCRIBE el borrador de cada pantalla elegida, que es trabajo de
-    // otra gente: se pregunta con los nombres delante y se informa pantalla a
-    // pantalla de lo que entró y lo que no. Sin grid_key no hay escritura remota
-    // posible y hay que decirlo, no fingir que se guardó.
+    // «Crear y asignar» (sin «viva») escribe la playlist «Por defecto» de cada dispositivo elegido —POST
+    // /api/playlist con la rev que el servidor da en ese momento—, que es la que el player pide y EMITE. Hasta el
+    // 8-oct-2026 escribía /grid/draft <pantalla>:<playlist>, que sólo lee el previo del canal: no salía nunca por
+    // antena, y con más de 50 piezas además daba 400. Se elige esto y no una playlist viva porque la selección es
+    // fija (y «A mano» no se puede expresar como regla de tags); para que se actualice sola está «Playlist viva».
+    // Sustituye la lista de cada pantalla, que es trabajo de otra gente: se pregunta con los nombres y lo que
+    // tiene cada una delante, y se informa pantalla a pantalla.
+    const PL_TIPOS=new Set(['image','video','animation','audio','music','locucion']);
+    function plEmitible(it){return /^https:\/\//i.test(String(it&&it.asset||''))&&PL_TIPOS.has(String(it&&(it.assetType||it.type)||'').toLowerCase())}
+    function plItemPorDefecto(it){return{id:String(it.id),stockId:String(it.stockId||''),title:String(it.title||'Contenido'),sub:String(it.sub||''),lane:it.lane==='municipal'?'municipal':'publicidad',seconds:clampSecs(it.seconds),asset:it.asset,assetType:it.assetType||it.type||'image',tags:Array.isArray(it.tags)?it.tags.slice(0,32):[]}}
+    async function plLeePorDefecto(screen){try{const r=await fetch('/api/playlist?screen='+encodeURIComponent(screen)+'&_='+Date.now(),{cache:'no-store',credentials:'same-origin'});const d=r.ok?await r.json():null;return d&&d.ok&&d.draft?d.draft:null}catch(_){return null}}
+    function plEstadoPorDefecto(d){if(!d)return'no se pudo leer';if(d.synthetic===true)return originOf(d,false);const n=(d.items||[]).length;return n?n+' pieza'+(n===1?'':'s')+' a mano'+(d.name&&d.name!=='Por defecto'?' («'+d.name+'»)':''):'vacía'}
     async function plAplicar(pl,reaplicando){
-      const key=gridKey();
-      if(!key){feedback('Sin GRID_KEY no se puede asignar a otras pantallas: pulsa «Compartir» y vuelve a intentarlo.',false);return}
       const devs=plDevicesProyecto().filter(s=>pl.devices.includes(s.screen));
       if(!devs.length){feedback('Esa playlist no tiene dispositivos de este proyecto.',false);return}
-      if(!confirm((reaplicando?'Reaplicar':'Asignar')+' «'+pl.name+'» ('+pl.items.length+' piezas) a '+devs.length+' dispositivo'+(devs.length===1?'':'s')+':\n\n'+
-        devs.map(s=>'· '+s.name).join('\n')+'\n\nSe sobrescribe el borrador de cada uno.'))return;
+      const piezas=(pl.items||[]).filter(plEmitible).map(plItemPorDefecto);
+      if(!piezas.length){feedback('«'+pl.name+'» no tiene piezas con un archivo reproducible.',false);return}
+      if(piezas.length>PL_MAX_PIEZAS){feedback('«'+pl.name+'» tiene '+piezas.length+' piezas y «Por defecto» admite '+PL_MAX_PIEZAS+' por pantalla. Afina con otro tag o elige a mano.',false);return}
+      feedback('Leyendo la playlist Por defecto de '+devs.length+' dispositivo'+(devs.length===1?'':'s')+'…');
+      const actual=await Promise.all(devs.map(s=>plLeePorDefecto(s.screen)));
+      if(!confirm((reaplicando?'Reaplicar':'Asignar')+' «'+pl.name+'» ('+piezas.length+' piezas) a '+devs.length+' dispositivo'+(devs.length===1?'':'s')+':\n\n'+
+        devs.map((s,i)=>'· '+s.name+' — ahora: '+plEstadoPorDefecto(actual[i])).join('\n')+'\n\nSe SUSTITUYE la playlist «Por defecto» de cada uno, que es lo que emite su player. Los que siguen una playlist viva dejan de seguirla.'+
+        (piezas.length<(pl.items||[]).length?'\n\n'+((pl.items||[]).length-piezas.length)+' piezas sin archivo reproducible no entran.':'')))return;
       let ok=0;const fallos=[];
-      for(const s of devs){
+      for(const [i,s] of devs.entries()){
+        const d=actual[i];if(!d){fallos.push(s.name+' (no se pudo leer su playlist)');continue}
         try{
-          // El rev vigente se pide antes: si otro editor ya tocó esa pantalla, el
-          // servidor rechaza con 409 y aquí se cuenta como fallo, no como éxito.
-          const g=await fetch(API+'/grid/draft?screen='+encodeURIComponent(s.screen)+'&playlist='+encodeURIComponent(pl.id)+'&_='+Date.now(),{cache:'no-store'});
-          const gd=await g.json().catch(()=>({}));
-          const rev=(gd&&gd.draft&&+gd.draft.rev)||0;
-          const r=await fetch(API+'/grid/draft',{method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({key,screen:s.screen,playlist:pl.id,items:pl.items,titles:{},rev,by:'admira.tv/parrilla · playlist '+pl.id})});
-          if(r.ok)ok++;else fallos.push(s.name+' ('+(r.status===409?'otro editor se adelantó':'HTTP '+r.status)+')');
+          // La rev es la de lo GUARDADO en esa pantalla (0 si sigue reglas o está vacía). Si otro editor la
+          // cambia entre medias, el servidor responde 409 y aquí cuenta como fallo, no como éxito.
+          const r=await fetch('/api/playlist',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({screen:s.screen,name:pl.name,items:piezas,rev:+d.rev||0})});
+          const res=await r.json().catch(()=>({}));
+          if(r.ok&&res.ok){ok++;if(DEFAULT_MODE&&s.screen===activeScreenId)loadRemoteDraft()}
+          else fallos.push(s.name+' ('+(r.status===409?'otro editor se adelantó':r.status===401?'inicia sesión en admira.tv':r.status===403?'sesión de solo lectura':'HTTP '+r.status)+')');
         }catch(_){fallos.push(s.name+' (sin conexión)')}
       }
-      feedback(ok+' de '+devs.length+' dispositivos con «'+pl.name+'»'+(fallos.length?' · falló en: '+fallos.join(', '):'.'),!fallos.length);
+      feedback(ok+' de '+devs.length+' dispositivos con «'+pl.name+'» en Por defecto'+(fallos.length?' · falló en: '+fallos.join(', '):'. Cada player la emite en su siguiente consulta (≤ 30 s).'),!fallos.length);
     }
     // El catálogo se pide al ABRIR, no al cargar la página: son 500 KB que sólo
     // hacen falta si vas a montar una playlist.
     $('plOpen').onclick=()=>{const p=$('plPanel'),abrir=p.hidden;p.hidden=!abrir;$('plOpen').setAttribute('aria-expanded',String(abrir));
-      if(abrir){if(DEFAULT_MODE){plDevSel.add(activeScreenId);$('plName').value='Por defecto'}plRefresca();(DEFAULT_MODE?$('plTagInput'):$('plName')).focus();plCargaStock().then(plRefresca)}};
+      if(abrir){if(DEFAULT_MODE){plDevSel.add(activeScreenId);$('plName').value='Por defecto'}plRefresca();(DEFAULT_MODE?$('plTagInput'):$('plName')).focus();plCargaStock().then(plRefresca);if(!DEFAULT_MODE)plVivaCarga().then(plRefresca)}};
+    $('plViva').onchange=()=>{plViva=$('plViva').checked;plVivaPinta();plResumen()};
+    for(const id of ['plVivaLimit','plVivaSecs'])$(id).addEventListener('input',plResumen);
+    $('plCircuitoGuardar').onclick=plCircuitoGuarda;$('plCircuitoNombre').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();plCircuitoGuarda()}});
+    $('plVivaAdd').onclick=plVivaAnade;$('plVivaInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();plVivaAnade()}});
+    $('plVivaEsta').onclick=()=>{plVivaSel.add('pantalla:'+activeScreenId);plVivaPinta();plResumen()};
     $('plTagAdd').onclick=plAnadeTagEscrito;
     $('plTagInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();plAnadeTagEscrito()}});
     $('plClose').onclick=()=>{$('plPanel').hidden=true;$('plOpen').setAttribute('aria-expanded','false')};
-    $('plModeTag').onclick=()=>{plMode='tag';$('plModeTag').classList.add('is-on');$('plModeManual').classList.remove('is-on');
+    $('plModeTag').onclick=()=>{plMode='tag';$('plVivaWrap').style.display=DEFAULT_MODE?'none':'';$('plModeTag').classList.add('is-on');$('plModeManual').classList.remove('is-on');
       $('plModeTag').setAttribute('aria-checked','true');$('plModeManual').setAttribute('aria-checked','false');
       $('plTagWrap').hidden=false;$('plManualWrap').hidden=true;plResumen()};
-    $('plModeManual').onclick=()=>{plMode='manual';$('plModeManual').classList.add('is-on');$('plModeTag').classList.remove('is-on');
+    $('plModeManual').onclick=()=>{plMode='manual';plViva=false;$('plVivaWrap').style.display='none';plVivaPinta();$('plModeManual').classList.add('is-on');$('plModeTag').classList.remove('is-on');
       $('plModeManual').setAttribute('aria-checked','true');$('plModeTag').setAttribute('aria-checked','false');
-      $('plManualWrap').hidden=false;$('plTagWrap').hidden=true;plResumen()};
+      $('plManualWrap').hidden=false;$('plTagWrap').hidden=false;plPintaItems();plResumen()};
+    $('plItemQuery').addEventListener('input',()=>plPintaItems());
+    $('plItemType').addEventListener('change',()=>plPintaItems());
+    $('plItemsMore').onclick=()=>{plFilasLimite+=PL_FILAS_VISIBLES;plPintaItems(true)};
     $('plName').addEventListener('input',plResumen);
     $('plCreate').onclick=async()=>{
+      if(plViva&&!DEFAULT_MODE){await plVivaCrear();return}
       const name=$('plName').value.trim(),sel=plSeleccion();
       if(!name){feedback('Ponle nombre a la playlist.',false);$('plName').focus();return}
       if(!sel.length){feedback('Elige al menos un contenido.',false);return}
-      if(!plDevSel.size){feedback('Elige al menos un dispositivo.',false);return}
-      if(DEFAULT_MODE){const existing=new Set(items.map(it=>it.stockId||it.id));for(const it of sel)if(!existing.has(it.stockId||it.id)){items.push(JSON.parse(JSON.stringify(it)));existing.add(it.stockId||it.id)}save();render();if(pushTimer){clearTimeout(pushTimer);pushTimer=0}const ok=await runPush();feedback(ok?'✓ Por defecto actualizada en '+activeScreen().name+'.':'No se pudo actualizar Por defecto.',ok);return}
+      if(!DEFAULT_MODE&&!plDevSel.size){feedback('Elige al menos un dispositivo.',false);return}
+      if(DEFAULT_MODE){
+        const why=readOnlyReason(),emit=sel.filter(plEmitible).map(plItemPorDefecto),fuera=sel.length-emit.length;
+        if(why==='loading'){feedback('Espera a que cargue la playlist Por defecto de esta pantalla.',false);return}
+        if(!emit.length){feedback('Ninguna de esas piezas tiene un archivo reproducible.',false);return}
+        // Si la pantalla sigue reglas vivas, añadir pasa por «Fijar a mano», que pregunta antes.
+        if(why==='following'){await pinManual(emit);return}
+        const existing=new Set(items.map(it=>it.stockId||it.id)),nuevos=emit.filter(it=>!existing.has(it.stockId||it.id));
+        if(items.length+nuevos.length>PL_MAX_PIEZAS){feedback('«Por defecto» admite '+PL_MAX_PIEZAS+' piezas por pantalla: tiene '+items.length+' y añadirías '+nuevos.length+'. Afina con otro tag o elige a mano.',false);return}
+        items.push(...nuevos);save();render();if(pushTimer){clearTimeout(pushTimer);pushTimer=0}const ok=await runPush();feedback(ok?'✓ Por defecto actualizada en '+activeScreen().name+(fuera?' · '+fuera+' piezas sin archivo reproducible no entran':'')+'.':'No se pudo actualizar Por defecto.',ok);return}
       const pl={id:plId(name),name,mode:plMode,tags:[...plTagSel],project:activeProjectId,
         devices:[...plDevSel],items:JSON.parse(JSON.stringify(sel)),createdAt:Date.now()};
       plGuardar(plLeer().concat([pl]));plPintaGuardadas();
@@ -603,9 +1012,10 @@
     };
     const loadContextPl=loadContext;loadContext=async function(){await loadContextPl();if(!$('plPanel').hidden)plRefresca()};
 
-    if(DEFAULT_MODE){$('plOpen').textContent='＋ Añadir contenidos a Por defecto';$('plPanelTitle').textContent='Editar playlist · Por defecto';$('plCreate').textContent='Añadir a Por defecto';$('plName').value='Por defecto';$('plName').closest('.pl-field').hidden=true;$('balance').hidden=true}
+    if(DEFAULT_MODE){$('plOpen').textContent='＋ Añadir contenidos a Por defecto';$('plPanelTitle').textContent='Editar playlist · Por defecto';$('plCreate').textContent='Añadir a Por defecto';$('plName').value='Por defecto';$('plName').closest('.pl-field').hidden=true;$('plName').closest('.pl-field').style.display='none';$('plVivaWrap').style.display='none';$('balance').hidden=true;$('plAsignaNota').hidden=true;document.body.classList.add('is-default');$('contractNote').innerHTML='<b>Por defecto:</b> las piezas salen en este orden, cada una con su duración (2-600 s). Aquí no hay carriles: el reparto Ayuntamiento / Publicidad sólo cuenta en la parrilla municipal 50/50. Si la pantalla sigue una playlist viva o recibe piezas por #hashtag, la lista se ve aquí y se fija a mano con «Fijar a mano».'}
     setDraftStatus();render();loadContext().then(()=>{if(DEFAULT_MODE&&$('plPanel').hidden)$('plOpen').click()});setInterval(liveStatus,30000);
   })();
   </script>
+  <script src="/emision/aviso-parrilla.js?v=22.10.2026.r2.1134" defer></script>
 </body>
 </html>

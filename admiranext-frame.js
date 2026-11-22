@@ -1,9 +1,10 @@
 /* admiranext-frame.js — COPIA del armazón cuadrático canónico de admiranext.com
  * (csilvasantin/admira-next-web · assets/admira-frame.js @ c19088a, 5-oct-2026),
  * para la portada de admira.tv (encargos #5136 · #5142 · #5152).
- * Dos cambios respecto al canon: icono() reutiliza el botón si la página ya lo trae
- * en su HTML (#ykOptionsToggle, #ykAdvancedToggle, #ykExpertToggle), y la ayuda de /ir
- * nombra el dominio en el que corre (en admiranext.com sigue diciendo «admiranext.com»).
+ * Tres cambios respecto al canon: icono() reutiliza el botón si la página ya lo trae
+ * en su HTML (#ykOptionsToggle, #ykAdvancedToggle, #ykExpertToggle), la ayuda de /ir
+ * nombra el dominio en el que corre (en admiranext.com sigue diciendo «admiranext.com»)
+ * y <body data-yk-experto="off"> quita ⌘ Experto entero (la portada, 15-oct-2026).
  * Ojo: NO es /admira-frame.js (el armazón «af-*» propio de las páginas internas de
  * admira.tv); los dos conviven y ninguna página carga los dos.
  */
@@ -62,6 +63,12 @@
 
   var cabecera = body.dataset.ykFrame === 'cabecera' ? doc.querySelector('[data-yk-head]') : null;
   var modoCabecera = !!cabecera;
+  // Página SIN ⌘ Experto (Carlos, 15-oct-2026: «la primera página no tiene modo
+  // Experto»): <body data-yk-experto="off"> deja sólo ☰ y ▤. No se crea el botón ⌘ ni
+  // la franja inferior, no hay CLI y no se carga el motor de la suite. El hueco de ⌘
+  // (el extremo derecho) es para el control que la página marque con
+  // data-yk-hueco-experto: en la portada, la píldora de idioma ENG/ESP.
+  var sinExperto = body.dataset.ykExperto === 'off';
 
   var titulo = body.dataset.ykTitle || 'ADMIRANEXT';
   var nomIzq = body.dataset.ykRailLeft || 'OPCIONES';
@@ -84,7 +91,8 @@
   // nombre: el icono declara con aria-controls qué cajón abre y el cajón lleva ese
   // mismo id. Sin ese par, un lector de pantalla ve tres botones sueltos y tres
   // regiones huérfanas, y no hay forma de saber que ▤ abre «AVANZADO».
-  var LADOS = ['left', 'right', 'bottom'];
+  // Sin ⌘ Experto el lado inferior no existe: ni botón, ni cajón, ni tirador.
+  var LADOS = sinExperto ? ['left', 'right'] : ['left', 'right', 'bottom'];
   var IDS = {
     left: {toggle: 'ykOptionsToggle', rail: 'ykOptionsRail'},
     right: {toggle: 'ykAdvancedToggle', rail: 'ykAdvancedRail'},
@@ -110,13 +118,20 @@
   }
   var btnIzq = icono('left', nomIzq);
   var btnDer = icono('right', nomDer);
-  var btnAbajo = icono('bottom', nomAbajo);
+  // Sin ⌘ Experto no se reutiliza ni se crea su botón (icono() lo crearía si faltara).
+  var btnAbajo = sinExperto ? null : icono('bottom', nomAbajo);
 
   // El canon de la casa fija el orden de la esquina derecha: EXPERTO en el extremo
-  // y AVANZADO a su izquierda.
+  // y AVANZADO a su izquierda. Sin EXPERTO, su hueco es del control de la página.
   var meta = el('div', modoCabecera ? 'yk-meta yk-head-meta' : 'yk-meta');
   meta.appendChild(btnDer);
-  meta.appendChild(btnAbajo);
+  if (btnAbajo) meta.appendChild(btnAbajo);
+  else {
+    var sobra = doc.getElementById(IDS.bottom.toggle);
+    if (sobra && sobra.parentNode) sobra.parentNode.removeChild(sobra);
+    var hueco = doc.querySelector('[data-yk-hueco-experto]');
+    if (hueco) meta.appendChild(hueco);
+  }
 
   // /proyectos/, /proyectos/index.html y /proyectos son la misma página; /flota.html
   // y /flota también (Pages sirve las dos).
@@ -369,14 +384,16 @@
 
   // La CUARTA barra: el nivel experto es un raíl inferior (.yk-rail-bottom), no una
   // sección suelta; se abre con .yk-open-bottom igual que los otros dos.
-  var hayCli = modoCabecera || modoAuto || body.dataset.ykCli === 'on';
-  var hayAbajo = hayCli || doc.querySelectorAll('[data-yk-slot="bottom"]').length > 0;
+  // Sin ⌘ Experto (data-yk-experto="off") no hay CLI ni franja: la .yk-expert queda
+  // fuera del documento y el cargador de la suite no tiene dónde montar su motor.
+  var hayCli = !sinExperto && (modoCabecera || modoAuto || body.dataset.ykCli === 'on');
+  var hayAbajo = !sinExperto && (hayCli || doc.querySelectorAll('[data-yk-slot="bottom"]').length > 0);
   var railAbajo = el('aside', 'yk-rail yk-rail-bottom');
   railAbajo.id = IDS.bottom.rail;
   railAbajo.setAttribute('aria-label', nomAbajo);
   railAbajo.appendChild(el('div', 'yk-rail-navhd', modoCabecera ? GLIFOS.bottom + ' EXPERTO · CLI' : 'NIVEL EXPERTO'));
   var experto = el('div', 'yk-expert');
-  doc.querySelectorAll('[data-yk-slot="bottom"]').forEach(function (n) { experto.appendChild(n); });
+  if (hayAbajo) doc.querySelectorAll('[data-yk-slot="bottom"]').forEach(function (n) { experto.appendChild(n); });
   railAbajo.appendChild(experto);
 
   if (!modoCabecera) body.insertBefore(bar, body.firstChild);
@@ -431,7 +448,7 @@
   sincronizar();   // plegado por defecto, y dicho: los tres botones nacen en false
   btnIzq.addEventListener('click', function () { abrir('left', !abierto('left')); });
   btnDer.addEventListener('click', function () { if (!abierto('right')) construirIrA(); abrir('right', !abierto('right')); });
-  btnAbajo.addEventListener('click', function () {
+  if (btnAbajo) btnAbajo.addEventListener('click', function () {
     abrir('bottom', !abierto('bottom'));
     if (abierto('bottom') && cli && cli.input.focus) cli.input.focus();
   });
@@ -608,6 +625,7 @@
     var id = normal(def.id);
     verbos = verbos.filter(function (v) { return v.id !== id; });
     verbos.push({id: id, aliases: (def.aliases || []).map(normal), uso: def.uso || '', ayuda: def.ayuda || '', run: def.run});
+    if(G.AdmiraExperto)suiteAction(G.AdmiraExperto,verbos[verbos.length-1]);
   }
   function imprimir(linea, tipo) {
     if (!cli) return;
@@ -622,77 +640,24 @@
     limpiar: function () { if (cli) cli.out.textContent = ''; }
   };
   function ejecutar(orden) {
-    var limpio = String(orden || '').trim();
-    if (!limpio) return;
-    imprimir('› ' + limpio, 'cmd');
-    var partes = limpio.replace(/^\//, '').split(/\s+/);
-    var v = buscarVerbo(partes[0]);
-    if (!v) { imprimir('Verbo desconocido: /' + partes[0] + ' · escribe /help', 'err'); return; }
-    try {
-      var r = v.run(partes.slice(1), ctx, limpio);
-      if (r && typeof r.then === 'function') r.then(null, function (e) { imprimir('Error: ' + (e && e.message || e), 'err'); });
-    } catch (e) { imprimir('Error: ' + (e && e.message || e), 'err'); }
+    if(G.AdmiraExperto)return G.AdmiraExperto.exec(orden,cli&&cli.out);
+    imprimir('Motor de comandos cargando. Inténtalo de nuevo.','err');
   }
+  function suiteAction(engine,def){engine.registerAdapter({id:'tv-action-'+def.id,verbs:[{name:def.id,alias:def.aliases||[],args:def.uso||'',desc:[def.ayuda||def.id,def.ayuda||def.id],run:function(args,log,command){return def.run(args,ctx,command.raw);}}]});}
+  if (!sinExperto) (G.AdmiraCommandAdapters=G.AdmiraCommandAdapters||[]).push(function(engine){engine.registerAdapter({id:'tv'});verbos.forEach(function(def){suiteAction(engine,def);});});
 
-
-  // ── Marca blanca (catálogo admiranext.com/marcablanca · demo Starbucks) ──
-  var __mbPromise = null;
-  function __mbWants() {
-    try {
-      var q = new URLSearchParams(location.search).get('marca');
-      if (q != null && String(q).trim()) return true;
-      if (sessionStorage.getItem('mb:marca')) return true;
-    } catch (e) {}
-    return false;
+  // ── Filtro por marca y por cliente (encargo #5979 · paraguas global, fase 2) ──
+  // Sustituye a la marca blanca propia: admira-contexto.js carga el módulo común (shared/contexto.js +
+  // shared/marca-blanca.js) y registra /marca y /proyecto en el motor de la suite que usa este CLI.
+  if (!G.AdmiraContextoTv && !doc.querySelector('script[src^="/admira-contexto.js"]')) {
+    var ctxScript = doc.createElement('script');
+    ctxScript.src = '/admira-contexto.js?v=' + encodeURIComponent(G.ADMIRA_VERSION || 'contexto-1');
+    ctxScript.async = true;
+    (doc.head || doc.documentElement).appendChild(ctxScript);
   }
-  function __cargarMarca() {
-    if (G.AdmiraMarca) return Promise.resolve(G.AdmiraMarca);
-    if (__mbPromise) return __mbPromise;
-    __mbPromise = new Promise(function (resolve) {
-      var s = doc.createElement('script');
-      s.src = '/assets/marca-blanca.js?v=05.10.2026.starbucks4';
-      s.async = true;
-      s.setAttribute('data-admira-marca', '');
-      s.onload = function () { resolve(G.AdmiraMarca || null); };
-      s.onerror = function () { s.remove(); __mbPromise = null; resolve(null); };
-      (doc.head || doc.documentElement).appendChild(s);
-    });
-    return __mbPromise;
-  }
-  function __runMarca(args, write) {
-    var arg = (args || []).join(' ').trim();
-    write = write || function () {};
-    return __cargarMarca().then(function (M) {
-      if (!M) { write('Marca blanca no disponible.', 'err'); return; }
-      if (!arg) {
-        var cur = M.actual && M.actual();
-        write(cur ? ('Marca activa: ' + cur.nombre + ' (' + cur.id + ')') : 'Sin marca (Admira). Prueba /marca starbucks');
-        if (M.listar) M.listar().then(function (list) {
-          if (list && list.length) write('Catálogo: ' + list.map(function (x) { return x.id; }).slice(0, 12).join(', '));
-        }).catch(function () {});
-        return;
-      }
-      if (/^(off|admira|ninguna|none|reset)$/i.test(arg)) {
-        M.desactivar(); write('Vuelta a Admira.'); return;
-      }
-      if (/[.:/]/.test(arg) && M.analizar) {
-        var r = M.analizar(arg); write(r.ok ? ('Analizador: ' + r.href) : 'URL no válida', r.ok ? '' : 'err'); return;
-      }
-      return M.activar(arg).then(function (r) {
-        if (r.ok && r.off) write('Vuelta a Admira.');
-        else if (r.ok) write('Marca «' + (r.nombre || r.id) + '» aplicada.');
-        else write('No se pudo aplicar «' + arg + '» (' + (r.reason || 'error') + ').', 'err');
-      });
-    });
-  }
-  if (__mbWants()) __cargarMarca();
 
   // Verbos comunes. /help se genera del registro: un verbo nuevo aparece en la
   // ayuda sin tocarla.
-  verbo({id: 'marca', aliases: ['brand', 'marcablanca'], uso: '[id|off|web]', ayuda: 'Marca blanca del catálogo admiranext.com/marcablanca (p. ej. /marca starbucks)', run: function (args) {
-    var out = (typeof imprimir === 'function') ? imprimir : function (m) { try { console.log(m); } catch (e) {} };
-    __runMarca(args, out);
-  }});
   verbo({id: 'help', aliases: ['ayuda', '?'], ayuda: 'Lista los verbos de esta página', run: function () {
     verbos.slice().sort(function (a, b) { return a.id < b.id ? -1 : 1; }).forEach(function (v) {
       imprimir('/' + v.id + (v.uso ? ' ' + v.uso : '') + ' — ' + v.ayuda +
@@ -796,3 +761,6 @@
   };
   if (typeof CustomEvent === 'function' && doc.dispatchEvent) doc.dispatchEvent(new CustomEvent('admira-frame:ready'));
 })();
+
+// El motor de ⌘ Experto (la suite de admiranext.com). Una página sin Experto no lo carga.
+;(function(){if(document.body&&document.body.dataset.ykExperto==="off")return;var s=document.createElement("script");s.src="https://www.admiranext.com/suite/loader.js?v=20261012-unified-1";s.defer=true;document.head.appendChild(s);})();

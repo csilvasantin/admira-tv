@@ -1,0 +1,40 @@
+# Apple Watch Ultra · player de admira.tv (misión «Apple Watch Ultra Digital Twin», 22-nov-2026)
+
+El Apple Watch Ultra de Carlos es un player más de la flota: pantalla **`apple-watch-ultra`** (esfera 410 × 502). Emite su
+playlist propia anclada al reloj del servidor, **la misma que pinta el gemelo 3D** de
+<https://www.ainimation.studio/digital-twins/apple-watch-ultra/>, así que el reloj real y el virtual van a la par sin hablarse.
+Entre ellos sólo cruzan **órdenes** (gemelo → reloj) y **telemetría** (reloj → gemelo) por `/api/apple-watch-state`.
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| `/apple-watch` (`apple-watch.html` + `assets/apple-watch-player.mjs`) | admira.tv | Player web de la esfera: playout manda; en autónomo, playlist propia + etiquetadas `apple-watch-ultra` + dirigidas por la API (`assets/galleon-schedule.mjs`), vertical en la esfera. Se suscribe el gemelo por postMessage (`admira:watch:subscribe` / `control` → `frame`). |
+| `functions/api/apple-watch-state.js` | admira.tv (D1 `PROGRAMACION_DB`) | `GET` telemetría (< 30 s) y orden vigente; `POST` orden del gemelo (mismo origen + sesión con permiso de reproductor, 202 + nonce, 30 s); `POST` telemetría del reloj (`role: apple-watch`): se reenvía a `api.admira.store/signage/now` (latido en la flota, concesión de productor) y, sólo si la flota la acepta, se guarda. La respuesta trae la orden pendiente. |
+| Esta app (`AdmiraWatchPlayer`) | reloj físico | Mismo horario que el player web (`Schedule.swift` es el port de `galleon-schedule.mjs`), late cada 10 s, lee órdenes cada 2 s y las aplica con háptica; toque = pausa/reanuda, Digital Crown = anterior/siguiente; cada gesto late al instante para que el gemelo lo siga. |
+| Gemelo 3D | ainimation.studio | Modelo GLB de Blender (correa Ocean azul, puck USB-C), esfera con los fotogramas del player, corona/pantalla = pausa, rueda sobre la corona o botones = anterior/siguiente; la pieza se ilumina ámbar/verde según el eco del reloj. |
+| Mando | https://admira.tv/mando.html?screen=apple-watch-ultra | Playlist propia del reloj (Importar #ID). Una pieza etiquetada `apple-watch-ultra` en el Stock entra sola. |
+
+## Lo que puede y no puede el USB-C
+El Apple Watch **no tiene puerto de datos**: el cable USB-C del Mac Studio sólo alimenta el puck de carga (así está en el
+gemelo). El «puente» real es esta app: red Wi-Fi/LTE del reloj → admira.tv. Para instalarla, Xcode llega al reloj a través
+del iPhone emparejado (cable al Mac o misma red), no por el USB-C del reloj.
+
+## Compilar (Mac Studio, Xcode 27 · watchOS 10+)
+1. `brew install xcodegen` (una vez).
+2. `cd tools/apple-watch-player && xcodegen generate && open AdmiraWatchPlayer.xcodeproj`
+3. Target **AdmiraWatchPlayer** → Signing & Capabilities: equipo **Admira**, «Automatically manage signing». Si quieres dejarlo
+   fijo, copia `Config/Secrets.xcconfig.example` a `Config/Secrets.xcconfig` (ignorado) con tu `ADMIRA_TEAM_ID`.
+4. Simulador: esquema AdmiraWatchPlayer → *Apple Watch Ultra 4 (49mm)* → ⌘R. Sin ventana ni foco:
+   `xcodebuild -scheme AdmiraWatchPlayer -destination 'platform=watchOS Simulator,name=Apple Watch Ultra 4 (49mm)' CODE_SIGNING_ALLOWED=NO build`
+
+## Instalar en el Apple Watch Ultra de Carlos (nada a tiendas)
+1. En el reloj: Ajustes → Privacidad y seguridad → **Modo desarrollador** (reinicia el reloj).
+2. iPhone emparejado conectado al Mac (cable o misma red): Xcode → Window → Devices and Simulators lista el reloj.
+3. Destino = el Apple Watch → ⌘R. App **solo de reloj** (`WKWatchOnly`), sin app de iPhone. Firma de desarrollo: caduca a los 7 días
+   (cuenta personal) o a la del perfil del equipo.
+4. Para que la esfera se quede: Ajustes del reloj → General → Despertar pantalla → «Volver al reloj» tras 1 hora.
+
+## Límites conocidos
+- Vídeo: una app SwiftUI de watchOS sólo puede reproducir vídeo con el reproductor del sistema (`presentMediaPlayerController`),
+  que va delante a pantalla completa con sus controles; en pausa se retira y queda el póster del Stock. Las imágenes van nativas.
+- Sin secretos: el reloj no lleva clave. Quien tenga el reloj desbloqueado puede mover su playlist (igual que la rueda del Corsair).
+- Un gesto en el reloj tarda hasta un ciclo de sondeo del player (2,5 s) en verse en el gemelo; una orden del gemelo, hasta 2 s en el reloj.

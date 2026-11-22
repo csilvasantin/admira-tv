@@ -1,0 +1,282 @@
+// Player del Apple Watch Ultra (misión «Apple Watch Ultra Digital Twin», DeepAgent Neo, 22-nov-2026).
+// Pinta la esfera (410 × 502) con la señal de la flota para la pantalla apple-watch-ultra:
+//   · playout (/api/playout): Custom · Dual H·V o extendido mandan, como en cualquier pantalla;
+//   · autónomo: la playlist propia del reloj (/api/playlist?screen=…), la de las piezas etiquetadas en el Stock y
+//     las dirigidas por la API, emparejada H·V y anclada al reloj del servidor (assets/galleon-schedule.mjs);
+//     en la esfera va la versión vertical.
+// El gemelo 3D de ainimation.studio se suscribe por postMessage (subscribe/control → frame). Una orden del gemelo
+// (pausa, siguiente, anterior) se aplica aquí al instante y se manda al reloj físico por /api/apple-watch-state;
+// la telemetría del reloj físico (app watchOS, tools/apple-watch-player) vuelve por la misma ruta y este player la
+// sigue (pausa y pieza) cuando no hay una orden pendiente. Aquí no hay latido: late el reloj de verdad.
+import { containFrame } from './galleon-layout.mjs';
+import { jumpOffsetMs, pairPlaylist, rebaseMs, slotAt, taggedForScreen, trackOf } from './galleon-schedule.mjs';
+import { paintWatch } from './apple-watch-layout.mjs';
+import { COMMAND_TTL_MS, controlPhase, mirrorDecision, physicalOnline, pickTrack, validCommand } from './apple-watch-sync.mjs';
+
+const params = new URLSearchParams(location.search);
+const SCREEN = /^[a-z0-9][a-z0-9-]{1,79}$/.test(params.get('screen') || '') ? params.get('screen') : 'apple-watch-ultra';
+const API = /^https:\/\/(www\.)?admira\.tv$/.test(location.origin) ? '' : 'https://admira.tv';
+const STATE_API = '/api/apple-watch-state';
+const PLAYOUT_MS = 2500, PLAYLIST_MS = 12000, PROGRAM_MS = 500, STOCK_MS = 60000, PHYSICAL_MS = 2500;
+const STOCK_INDEX = 'https://stock.admira.store/stock/index.json';
+
+const face = document.querySelector('#watch-face');
+const twinOrigins = new Set(['https://www.ainimation.studio', 'https://ainimation.studio', 'https://admira.store', 'https://www.admira.store', 'http://127.0.0.1:9134', 'http://localhost:9134']);
+let twinOrigin = '';
+let exporting = false;
+let playing = false;
+let track = null;
+let plan = null;
+let clockOffset = 0;
+let playlist = { rev: null, name: '', slots: [], ids: [] };
+let sources = { draft: null, auto: [], tagged: [] };
+let onAir = { source: 'none', id: '', title: '', index: -1, total: 0, paired: false };
+let jump = { ms: 0, rev: null };
+let pausedAt = null;
+let physical = null; // última telemetría del reloj físico (apple-watch-sync.telemetryOf)
+let pending = null; // orden del gemelo enviada al reloj físico: {nonce, action, expires}
+let notice = '', noticeUntil = 0;
+let frameCount = 0;
+const serverNow = () => Date.now() + clockOffset;
+
+function controlNotice(message) { notice = message; noticeUntil = Date.now() + 7000; }
+
+function makeTrack(item) {
+  if (!item?.url) return null;
+  const url = new URL(item.url);
+  if (url.protocol !== 'https:') return null;
+  const video = item.type === 'video' || item.type === 'animation';
+  const media = document.createElement(video ? 'video' : 'img');
+  if (video) { media.muted = true; media.playsInline = true; media.loop = true; media.preload = 'auto'; }
+  media.crossOrigin = 'anonymous';
+  media.src = url.href;
+  return { media, url: url.href, video };
+}
+
+function setTrack(item) {
+  if ((track?.url ?? null) === (item?.url ?? null)) return;
+  if (track?.video) { track.media.pause(); track.media.removeAttribute('src'); track.media.load(); }
+  track = makeTrack(item);
+}
+
+function syncTrack(positionMs) {
+  if (!track?.video) return;
+  const media = track.media;
+  if (Number.isFinite(media.duration) && media.duration > 0) {
+    const target = (positionMs / 1000) % media.duration;
+    if (Math.abs(target - media.currentTime) > 0.4) media.currentTime = target;
+  }
+  if (media.paused && pausedAt === null) void media.play().catch(() => {});
+}
+
+function learnDuration(slot, at) {
+  if (!slot?.guessed || !track?.video) return;
+  const duration = track.media.duration;
+  if (!Number.isFinite(duration) || duration <= 0) return;
+  slot.seconds = Math.max(2, Math.ceil(duration));
+  slot.guessed = false;
+  if (at) jump = { ms: rebaseMs(playlist.slots, at.index, at.offsetMs, serverNow()), rev: playlist.rev };
+}
+
+function paintable() {
+  if (!track) return null;
+  return (track.video ? track.media.readyState >= 2 : track.media.complete && track.media.naturalWidth > 0) ? track.media : null;
+}
+
+function clear(source) {
+  setTrack(null);
+  onAir = { source, id: '', title: '', index: -1, total: 0, paired: false };
+}
+
+/** Qué va en la esfera ahora: playout si manda, si no la playlist propia por reloj de servidor (más el salto). */
+function program() {
+  if (!plan || pausedAt !== null) return;
+  if (plan.power === 'off') return clear('off');
+  if (plan.variants || plan.item) {
+    setTrack(plan.variants?.portrait || plan.variants?.landscape || plan.item);
+    const elapsed = serverNow() - Number(plan.updatedAt);
+    if (plan.updatedAt && Number.isFinite(elapsed)) syncTrack(Math.max(0, elapsed));
+    onAir = { source: 'playout', id: String(plan.item?.id || ''), title: String(plan.item?.title || ''), index: 0, total: 1, paired: Boolean(plan.variants?.landscape && plan.variants?.portrait) };
+    return;
+  }
+  if (jump.rev !== playlist.rev) jump = { ms: 0, rev: playlist.rev };
+  const at = slotAt(playlist.slots, serverNow() + jump.ms);
+  if (!at) return clear('playlist');
+  const piece = trackOf(pickTrack(at.slot));
+  setTrack(piece);
+  syncTrack(at.offsetMs);
+  learnDuration(at.slot, at);
+  // El rótulo es el de la pieza que va en la esfera (la vertical si la hay), no el del turno (que toma la horizontal).
+  onAir = { source: 'playlist', id: String(piece?.id || ''), title: piece?.title || at.slot.title, index: at.index, total: at.total, paired: at.slot.paired };
+}
+
+async function refreshPlayout() {
+  const start = Date.now();
+  try {
+    const response = await fetch(API + '/api/playout?screen=' + SCREEN, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    if (response.ok) {
+      const next = await response.json();
+      if (next.ok) {
+        if (Number.isFinite(Number(next.serverNow))) clockOffset = Number(next.serverNow) + (Date.now() - start) / 2 - Date.now();
+        plan = next;
+        program();
+      }
+    }
+  } catch { /* mantiene lo cargado */ } finally { setTimeout(refreshPlayout, PLAYOUT_MS); }
+}
+
+async function refreshPlaylist() {
+  try {
+    const response = await fetch(API + '/api/playlist?screen=' + SCREEN, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    if (response.ok) {
+      const data = await response.json();
+      const draft = data?.draft;
+      if (data?.ok && draft && Array.isArray(draft.items)) {
+        sources = { ...sources, draft, auto: (Array.isArray(data.auto) ? data.auto : []).map(item => ({ ...item, secondsGuessed: true })) };
+        composePlaylist();
+      }
+    }
+  } catch { /* la última playlist buena sigue */ } finally { setTimeout(refreshPlaylist, PLAYLIST_MS); }
+}
+
+async function refreshStock() {
+  try {
+    const response = await fetch(STOCK_INDEX, { cache: 'no-cache', signal: AbortSignal.timeout(20000) });
+    if (response.ok) {
+      const data = await response.json();
+      const tagged = taggedForScreen(Array.isArray(data) ? data : data?.items || data?.assets || [], SCREEN);
+      if (tagged.map(item => item.stockId).join(',') !== sources.tagged.map(item => item.stockId).join(',')) {
+        sources = { ...sources, tagged };
+        composePlaylist();
+      }
+    }
+  } catch { /* sin índice siguen las que había */ } finally { setTimeout(refreshStock, STOCK_MS); }
+}
+
+function composePlaylist() {
+  const draft = sources.draft;
+  if (!draft) return;
+  const seen = new Set(draft.items.map(item => String(item.stockId || item.id || '')));
+  const extra = [];
+  for (const item of [...sources.auto, ...sources.tagged]) {
+    const id = String(item.stockId || item.id || '');
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    extra.push(item);
+  }
+  const rev = String(draft.rev) + (extra.length ? '+' + extra.map(item => item.stockId || item.id).join(',') : '');
+  if (rev === playlist.rev) return;
+  const items = [...draft.items, ...extra];
+  const before = onAir.source === 'playlist' && pausedAt === null ? slotAt(playlist.slots, serverNow() + jump.ms) : null;
+  const slots = pairPlaylist(items);
+  playlist = { rev, name: String(draft.name || ''), slots, ids: slots.map(slot => String(trackOf(pickTrack(slot))?.id || '')) };
+  const keep = before && onAir.id ? slots.findIndex(slot => String(trackOf(pickTrack(slot))?.id || '') === onAir.id) : -1;
+  jump = { ms: keep >= 0 ? rebaseMs(slots, keep, before.offsetMs, serverNow()) : 0, rev };
+  program();
+}
+
+// ── Transporte: pausa/reanuda, siguiente, anterior (gemelo, reloj físico) ──
+function jumpToSlot(index) {
+  if (onAir.source !== 'playlist' || !Number.isInteger(index) || index < 0 || index >= playlist.slots.length) return false;
+  if (pausedAt !== null) resume();
+  jump = { ms: jumpOffsetMs(playlist.slots, index, serverNow()), rev: playlist.rev };
+  program();
+  return true;
+}
+function pause() {
+  if (pausedAt !== null) return;
+  pausedAt = serverNow();
+  if (track?.video) track.media.pause();
+}
+function resume() {
+  if (pausedAt === null) return;
+  jump = { ms: jump.ms - (serverNow() - pausedAt), rev: playlist.rev };
+  pausedAt = null;
+  if (track?.video) void track.media.play().catch(() => {});
+  program();
+}
+function transport(action) {
+  if (action === 'toggle') { if (pausedAt === null) pause(); else resume(); return true; }
+  if ((action === 'next' || action === 'prev') && onAir.source === 'playlist' && playlist.slots.length) {
+    const total = playlist.slots.length;
+    return jumpToSlot((((onAir.index + (action === 'next' ? 1 : -1)) % total) + total) % total);
+  }
+  return false;
+}
+
+// ── Reloj físico: telemetría (real → virtual) y órdenes (virtual → real) por /api/apple-watch-state ──
+async function pollPhysical() {
+  try {
+    const response = await fetch(API + STATE_API, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    if (response.ok) {
+      const data = await response.json();
+      physical = data?.state && typeof data.state === 'object' ? data.state : null;
+      if (pending && controlPhase(pending, physical) !== 'pending') {
+        controlNotice(controlPhase(pending, physical) === 'confirmed' ? 'El reloj físico ha aplicado la orden' : 'El reloj físico no ha confirmado la orden');
+        pending = null;
+      }
+      for (const action of mirrorDecision({ local: { source: onAir.source, index: onAir.index, total: onAir.total, ids: playlist.ids, paused: pausedAt !== null }, physical, pending })) {
+        if (action === 'pause') pause();
+        else if (action === 'resume') resume();
+        else if (Array.isArray(action) && action[0] === 'jump') jumpToSlot(action[1]);
+      }
+    }
+  } catch { /* la red no interrumpe la emisión */ } finally { setTimeout(pollPhysical, PHYSICAL_MS); }
+}
+
+async function sendCommand(action) {
+  if (!physicalOnline(physical)) return; // sin reloj en línea no hay nada que ordenar: el virtual ya ha cambiado
+  const body = JSON.stringify({ action });
+  try {
+    const response = await fetch(API + STATE_API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(6000) });
+    if (!response.ok) {
+      controlNotice([401, 403].includes(response.status) ? 'Inicia sesión en Admira TV con permiso de reproductor para mover el reloj físico' : 'El mando rechazó la orden');
+      return;
+    }
+    const result = await response.json();
+    pending = { nonce: result.nonce, action, expires: Date.now() + COMMAND_TTL_MS };
+    controlNotice('Orden enviada al reloj físico · esperando su eco');
+  } catch { controlNotice('Sin respuesta del mando'); }
+}
+
+window.addEventListener('message', event => {
+  if (event.source !== window.parent || !twinOrigins.has(event.origin)) return;
+  if (event.data?.type === 'admira:watch:subscribe') twinOrigin = event.origin;
+  if (event.origin !== twinOrigin) return;
+  if (event.data?.type !== 'admira:watch:control' || !validCommand(event.data)) return;
+  if (transport(event.data.action)) void sendCommand(event.data.action);
+});
+
+async function publishFrame() {
+  if (!twinOrigin || exporting) return;
+  exporting = true;
+  let frame;
+  try {
+    frame = await createImageBitmap(face);
+    const phase = controlPhase(pending, physical);
+    window.parent.postMessage({ type: 'admira:watch:frame', frame, playing, paused: pausedAt !== null, onAir,
+      physical: physical ? { ...physical, online: physicalOnline(physical) } : null,
+      pending: pending ? { action: pending.action, phase } : null,
+      notice: Date.now() < noticeUntil ? notice : null }, twinOrigin, [frame]);
+  } catch { frame?.close(); } finally { exporting = false; }
+}
+
+function clockText() {
+  const now = new Date(serverNow());
+  return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+}
+
+setInterval(() => {
+  const source = paintable();
+  const counter = onAir.source === 'playlist' && onAir.total > 1 ? (onAir.index + 1) + '/' + onAir.total : '';
+  paintWatch(face, source, { paused: pausedAt !== null, counter, clock: clockText() });
+  playing = Boolean(source);
+  frameCount++;
+}, 100);
+setInterval(() => void publishFrame(), 200);
+setInterval(program, PROGRAM_MS);
+void refreshPlayout();
+void refreshPlaylist();
+void refreshStock();
+void pollPhysical();
+export { containFrame };

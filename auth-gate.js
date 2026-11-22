@@ -42,7 +42,10 @@
     "cap-avanzado.html":"digitalsignage-cms", "cap-experto.html":"digitalsignage-cms",
     "cap-folded.html":"digitalsignage-cms",
     "users":"admira-tv", "usuarios":"admira-tv",
-    "accesscontrol":"admira-tv", "videoanalitics":"admira-tv"
+    "accesscontrol":"admira-tv", "videoanalitics":"admira-tv", "gestorcolas":"admira-tv",
+    "audiencia":"digitalsignage-conditional",
+    "emision":"digitalsignage-player", "programacion":"digitalsignage-player",
+    "eink":"digitalsignage-remotecontrol"
   };
   var pathKey = (location.pathname.split('/').filter(Boolean)[0] || 'admira-tv').toLowerCase();
   var SOLUTION = PATH_PROJECTS[pathKey] || pathKey;
@@ -55,6 +58,30 @@
   var SCANLINES = true;          // overlay CRT
 
   function norm(e) { return String(e).toLowerCase().trim(); }
+
+  // Token de Google que deja /auth/callback en el fragmento de la vuelta (#admira_gcred=…, 9-oct-2026). Se recoge y se
+  // BORRA de la dirección aquí, en la primera línea útil del primer script de la página, antes de que ningún otro
+  // script (analítica incluida) pueda leer location. Se guarda como lo guardaba el acceso por ventana emergente, para
+  // que AdmiraTvAuth.authorization() lo ofrezca a brain (el mando); la sesión de admira.tv sigue en su cookie.
+  (function tomarCredencialDeVuelta() {
+    var h = String(location.hash || "");
+    var m = /(?:^#|&)admira_gcred=([^&]*)/.exec(h);
+    if (!m) return;
+    var limpio = h.replace(/(^#|&)admira_gcred=[^&]*/, "$1").replace(/^#&/, "#").replace(/&&/g, "&").replace(/&$/, "");
+    if (limpio === "#") limpio = "";
+    try { history.replaceState(history.state, "", location.pathname + location.search + limpio); } catch (e) {}
+    try {
+      var cred = decodeURIComponent(m[1]);
+      var payload = JSON.parse(decodeURIComponent(
+        atob(cred.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))
+          .split("").map(function (c) { return "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2); }).join("")
+      ));
+      if (!payload || !payload.email || payload.email_verified === false) return;
+      localStorage.setItem("admira_tv_gate", JSON.stringify({
+        email: norm(payload.email), exp: Date.now() + 12 * 3600 * 1000, cred: cred, credAt: Date.now(), via: "callback"
+      }));
+    } catch (e) {}
+  })();
 
   // Contrato mínimo para páginas que necesitan autenticar escrituras reales en
   // un backend. El gate sigue siendo visual, pero nunca obliga a cada pantalla a
@@ -78,6 +105,29 @@
     clear: function () {
       clearStoredSession();
       return fetch("/auth/logout", { method: "POST", credentials: "same-origin" }).catch(function () {});
+    },
+    // Promesa que se cumple cuando la verja deja pasar (quita «gate-locked»). Las páginas que llaman a su API al
+    // arrancar deben esperarla: sin sesión, un 401 antes de entrar recargaba la página y la verja volvía a empezar
+    // sin llegar a pintar el botón de Google (bucle en /users/ en el iPad, 9-oct-2026).
+    ready: function () {
+      return new Promise(function (resolve) {
+        var root = document.documentElement;
+        if (!root.classList.contains("gate-locked")) return resolve();
+        var obs = new MutationObserver(function () {
+          if (!root.classList.contains("gate-locked")) { obs.disconnect(); resolve(); }
+        });
+        obs.observe(root, { attributes: true, attributeFilter: ["class"] });
+      });
+    },
+    // Un 401 de la API con la página ya abierta: la sesión caducó. Se tira y se recarga UNA vez para que la verja
+    // pida entrar; si vuelve a pasar en menos de un minuto no se recarga (devuelve false) y la página lo dice.
+    expired: function () {
+      var key = "admira_tv_gate_401", now = Date.now(), prev = 0;
+      try { prev = Number(sessionStorage.getItem(key)) || 0; } catch (e) {}
+      if (now - prev < 60000) { clearStoredSession(); return false; }
+      try { sessionStorage.setItem(key, String(now)); } catch (e) {}
+      window.AdmiraTvAuth.clear().then(function () { location.reload(); });
+      return true;
     }
   };
 

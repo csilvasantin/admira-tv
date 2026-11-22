@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Hotel Creel · LED</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; cursor: none; -webkit-user-select: none; user-select: none; }
+  body { position: fixed; inset: 0; }
+  #box { position: absolute; left: 50%; top: 50%; width: 100vw; height: 37.5vw; max-height: 100vh; max-width: 266.666vh; transform: translate(-50%, -50%); background: #000; }
+  #box canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="box"><canvas id="led" width="1440" height="540"></canvas></div>
+<script>
+(function () {
+  "use strict";
+  var W = 1440, H = 540;
+  var canvas = document.getElementById("led");
+  var g = canvas.getContext("2d");
+  var caja = document.getElementById("box");
+  // Pantalla llena (Carlos, 15-nov-2026): la TCL de la cocina hace de pantalla gigante de LEDs real y no quiere franjas
+  // negras. Si el visor no es apaisado tipo 8:3 (p. ej. 16:9), la pared se compone para TODO el visor: mismo ancho
+  // lógico (1440) y el alto que pida la proporción, con su propia maqueta vertical y a la resolución real (4K nítido).
+  // ?formato=83 fuerza la pared 8:3 de siempre; ?formato=169 fuerza 16:9. En 8:3 todo sigue exactamente igual.
+  var lleno = false, escala = 1, L = null;
+  function maqueta() {
+    var u = H / 810;
+    return { luzY: 38 * u, luzR: 16, luzF: 17, tituloY: 168 * u, tituloF: 136, hawY: 272 * u, hawF: 32,
+      hudY: 340 * u, hudF: 56, subF: 22, subDy: 72, retY: 320 * u, retH: 400 * u, nomF: 60, texF: 32, texDy: 58,
+      msgY: H - 70 * u, msgF: 50, pieF: 20 };
+  }
+  function ajusta() {
+    var fm = String(location.search || "").match(/[?&]formato=([a-z0-9]+)/i), fmt = fm ? fm[1].toLowerCase() : "";
+    var vw = window.innerWidth || W, vh = window.innerHeight || H, a = vw / vh;
+    lleno = fmt === "169" || fmt === "lleno" || (fmt !== "83" && a < 2.2);
+    if (!lleno) {
+      if (H !== 540 || escala !== 1 || caja.style.width) { H = 540; escala = 1; L = null; caja.removeAttribute("style"); canvas.width = W; canvas.height = H; }
+      return;
+    }
+    var asp = fmt === "169" ? 16 / 9 : Math.max(1, a);
+    var cw = Math.min(vw, vh * asp), ch = cw / asp;
+    H = Math.round(W / asp); L = maqueta();
+    caja.style.cssText = "left:" + ((vw - cw) / 2) + "px;top:" + ((vh - ch) / 2) + "px;width:" + cw + "px;height:" + ch + "px;max-width:none;max-height:none;transform:none";
+    var dpr = window.devicePixelRatio || 1, bw = Math.max(1, Math.round(cw * dpr)), bh = Math.max(1, Math.round(ch * dpr));
+    escala = bw / W;
+    if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+  }
+  ajusta();
+  window.addEventListener("resize", ajusta);
+  var clima = { tipo: "sol", temp: null, ok: false, forzado: null, real: null };
+  var ICONO = { sol: "\u2600\uFE0F", nubes: "\u2601\uFE0F", lluvia: "\uD83C\uDF27\uFE0F", tormenta: "\u26C8\uFE0F" };
+  var NOMBRE = { sol: "Sol", nubes: "Nubes", lluvia: "Lluvia", tormenta: "Tormenta" };
+  var colores = ["#ff4a3d", "#ffd23f", "#3fd2ff", "#5dff8a", "#ff6ad5"];
+  var esporas = [];
+  var gotas = [];
+  var i;
+  for (i = 0; i < 46; i++) esporas.push({ x: Math.random(), y: Math.random(), v: 0.02 + Math.random() * 0.05, r: 2 + Math.random() * 4 });
+  for (i = 0; i < 220; i++) gotas.push({ x: Math.random(), y: Math.random(), v: 0.5 + Math.random() * 0.7, l: 18 + Math.random() * 26 });
+
+  function pad2(n) {
+    n = Math.floor(n);
+    return n < 10 ? "0" + n : String(n);
+  }
+  function tipoDe(c) {
+    if (c >= 95) return "tormenta";
+    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || (c >= 71 && c <= 77) || c === 85 || c === 86) return "lluvia";
+    if (c >= 2) return "nubes";
+    return "sol";
+  }
+  function horaMadrid() {
+    try {
+      return new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid", hourCycle: "h23" }).format(new Date());
+    } catch (e) {
+      var d = new Date();
+      var utc = d.getTime() + d.getTimezoneOffset() * 60000;
+      var m = new Date(utc + 3600000);
+      return pad2(m.getHours()) + ":" + pad2(m.getMinutes());
+    }
+  }
+  function qs(name) {
+    var s = location.search || "";
+    var q = s.charAt(0) === "?" ? s.slice(1) : s;
+    var parts = q.split("&");
+    for (var j = 0; j < parts.length; j++) {
+      var kv = parts[j].split("=");
+      if (decodeURIComponent(kv[0] || "") === name) return decodeURIComponent((kv[1] || "").replace(/\+/g, " "));
+    }
+    return "";
+  }
+  var f = qs("clima");
+  if (ICONO[f]) clima.forzado = f;
+  // Solo figura (Carlos, 19-nov-2026): en la TCL de la cocina (la pared dentro del player hotel-creel-pared, cola
+  // hotel-creel-pared-led) se emite ÚNICAMENTE vídeo a pantalla llena: sin figura, la intro de Stranger Things (Stock
+  // #2065, la del Fold) en bucle; al entrar una figura se corta con su vídeo corto (pieza personaje:<slug>), una pasada,
+  // y se vuelve a la intro (Carlos, 19-nov-2026 17:58). Sin fondo pintado, luces, reloj, clima, escena «EN LA PUERTA»
+  // ni bucle general. El resto de pantallas (otras colas) siguen exactamente igual.
+  var SOLO_FIGURA = qs("cola") === "hotel-creel-pared-led";
+
+  // Señal de la maqueta del Hotel Creel en admira.store (13-nov-2026): el gemelo manda por postMessage la presencia
+  // (quién se acerca a la puerta), quién entra en la zona de la puerta y la figura elegida, con la foto. Aquí se
+  // pinta lo mismo que en la pantalla de la maqueta: mensaje, y retrato a la derecha con el nombre a la izquierda.
+  var escena = { nivel: "lejos", quien: "", caraZona: null, caraSel: null, cara: null };
+  var caras = {};
+  var ORIGENES = { "https://admira.store": 1, "https://www.admira.store": 1 };
+  var MSG = { cerca: function (q) { return q.toUpperCase() + " SE ACERCA…"; }, puerta: function (q) { return q === "Vecna" ? "VECNA ESTÁ AQUÍ · CORRE" : q === "Once" ? "ONCE PROTEGE LA CASA" : q.toUpperCase() + " EN LA PUERTA · EL MUNDO DEL REVÉS"; } };
+  function cara(url) {
+    if (!url) return null;
+    if (caras[url]) return caras[url];
+    var img = new Image(); img.decoding = "async"; img.src = url; caras[url] = img; return img;
+  }
+  function eligeCara() { if (SOLO_FIGURA) listaSlug = null; escena.cara = escena.caraZona || escena.caraSel; if (escena.cara) cara(escena.cara.foto); if (typeof filtraPorPersonaje === "function" && lista) filtraPorPersonaje(); }
+  function fotoValida(u) { try { var x = new URL(u); return x.protocol === "https:" && ORIGENES[x.origin] ? x.href : ""; } catch (e) { return ""; } }
+  window.addEventListener("message", function (ev) {
+    if (!ORIGENES[ev.origin] || !ev.data || typeof ev.data !== "object") return;
+    var d = ev.data, nombre = String(d.quien || "").slice(0, 40);
+    if (d.type === "creel-presencia") { escena.nivel = d.nivel === "puerta" || d.nivel === "cerca" ? d.nivel : "lejos"; escena.quien = nombre; }
+    else if (d.type === "creel-zona") { escena.caraZona = d.id >= 0 && nombre ? { slug: String(d.slug || "").slice(0, 40), quien: nombre, foto: fotoValida(d.foto), texto: "EN LA PUERTA" } : null; eligeCara(); }
+    else if (d.type === "creel-personaje") { escena.caraSel = d.id >= 0 && nombre ? { slug: String(d.slug || "").slice(0, 40), quien: nombre, foto: fotoValida(d.foto), texto: String(d.zona || "").slice(0, 40).toUpperCase() } : null; eligeCara(); }
+  });
+  function retrato(s) {
+    var c = escena.cara, img = cara(c.foto);
+    var h = H * 0.42, w = h * 0.82, x = W - 26 - w, y = H * 0.40, r = 18;
+    if (lleno) { h = L.retH; w = h * 0.82; x = W - 30 - w; y = L.retY; r = 24; }
+    function marco() { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+    g.save(); g.shadowColor = "#ff2a1f"; g.shadowBlur = 34 + Math.sin(s * 3) * 10; g.fillStyle = "#1a0509"; marco(); g.fill(); g.restore();
+    g.save(); marco(); g.clip();
+    if (img && img.complete && img.naturalWidth) {
+      var k = Math.max(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * k, ih = img.naturalHeight * k;
+      g.drawImage(img, x + (w - iw) / 2, y, iw, ih);
+    } else { g.fillStyle = "#3a0a12"; g.fillRect(x, y, w, h); g.fillStyle = "#ffb3a8"; g.font = "800 40px ui-monospace, monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(c.quien.toUpperCase(), x + w / 2, y + h / 2); }
+    g.restore();
+    g.lineWidth = 5; g.strokeStyle = "#ff3326"; marco(); g.stroke();
+    g.textAlign = "right"; g.textBaseline = "middle"; g.fillStyle = "#fff"; g.shadowColor = "#ff2a1f"; g.shadowBlur = 14;
+    g.font = "900 " + (lleno ? L.nomF : 44) + "px ui-monospace, monospace"; g.fillText(c.quien.toUpperCase(), x - 26, y + h * 0.42);
+    g.font = "700 " + (lleno ? L.texF : 24) + "px ui-monospace, monospace"; g.fillStyle = "#ffd9c7"; g.fillText(c.texto || "EN LA PUERTA", x - 26, y + h * 0.42 + (lleno ? L.texDy : 44)); g.shadowBlur = 0;
+  }
+
+  function leeClima() {
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=41.0868&longitude=1.1548&current=temperature_2m,weather_code,is_day&timezone=Europe%2FMadrid";
+    function ok(j) {
+      try {
+        var c = j.current || {};
+        clima.temp = c.temperature_2m;
+        clima.real = tipoDe(c.weather_code);
+        clima.ok = true;
+      } catch (e) {
+        clima.ok = false;
+      }
+    }
+    function fail() { clima.ok = false; }
+    if (typeof fetch === "function") {
+      fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(ok).catch(fail);
+    } else {
+      var x = new XMLHttpRequest();
+      x.open("GET", url, true);
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        if (x.status >= 200 && x.status < 300) {
+          try { ok(JSON.parse(x.responseText)); } catch (e) { fail(); }
+        } else fail();
+      };
+      x.onerror = fail;
+      x.send();
+    }
+  }
+  leeClima();
+  setInterval(leeClima, 10 * 60 * 1000);
+
+  function cielo(s) {
+    var tipo = clima.forzado || clima.real || "sol";
+    clima.tipo = tipo;
+    if (tipo === "sol") {
+      var luz = g.createRadialGradient(W / 2, -H * 0.2, 10, W / 2, -H * 0.2, W * 0.7);
+      luz.addColorStop(0, "rgba(255,214,92,.6)");
+      luz.addColorStop(0.4, "rgba(255,150,40,.22)");
+      luz.addColorStop(1, "rgba(255,120,0,0)");
+      g.fillStyle = luz;
+      g.fillRect(0, 0, W, H);
+    } else {
+      g.fillStyle = tipo === "nubes" ? "rgba(70,70,85,.45)" : tipo === "lluvia" ? "rgba(20,35,70,.55)" : "rgba(10,10,30,.68)";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = tipo === "nubes" ? "rgba(200,200,215,.55)" : "rgba(90,95,120,.75)";
+      for (var k = 0; k < 6; k++) {
+        var x = ((k * 0.19 + s * 0.01) % 1.2 - 0.1) * W;
+        var y = H * (0.12 + (k % 2) * 0.08);
+        for (var n = 0; n < 4; n++) {
+          g.beginPath();
+          g.arc(x + n * 46, y + (n % 2) * 12, 44, 0, 7);
+          g.fill();
+        }
+      }
+      if (tipo !== "nubes") {
+        g.strokeStyle = "rgba(190,215,255,.6)";
+        g.lineWidth = 2.2;
+        g.beginPath();
+        for (var d = 0; d < gotas.length; d++) {
+          var drop = gotas[d];
+          var yy = ((drop.y + s * drop.v) % 1) * H;
+          var xx = drop.x * W;
+          g.moveTo(xx, yy);
+          g.lineTo(xx - drop.l * 0.3, yy + drop.l);
+        }
+        g.stroke();
+      }
+      if (tipo === "tormenta" && (s % 3.1) < 0.14) {
+        g.fillStyle = "rgba(230,235,255,.45)";
+        g.fillRect(0, 0, W, H);
+        var lx = W * (0.3 + ((Math.floor(s / 3.1) * 0.37) % 0.5));
+        var ly = 0;
+        g.strokeStyle = "#f4f6ff";
+        g.lineWidth = 6;
+        g.shadowColor = "#9fb4ff";
+        g.shadowBlur = 24;
+        g.beginPath();
+        g.moveTo(lx, ly);
+        while (ly < H * 0.8) {
+          lx += Math.sin(ly * 7.3 + s) * 38;
+          ly += 34;
+          g.lineTo(lx, ly);
+        }
+        g.stroke();
+        g.shadowBlur = 0;
+      }
+    }
+  }
+
+  function hud() {
+    var t = clima.temp == null ? "\u2014 \u00B0C" : Math.round(clima.temp) + " \u00B0C";
+    var tipo = clima.tipo || "sol";
+    g.save();
+    g.shadowColor = "rgba(0,0,0,.6)";
+    g.shadowBlur = 10;
+    g.fillStyle = "#fff";
+    // Temperatura y, a su derecha, la hora; más pequeño (13-nov-2026, igual que la pantalla de la maqueta).
+    var hy = lleno ? L.hudY : H * 0.44;
+    g.font = "800 " + (lleno ? L.hudF : 40) + "px ui-monospace, monospace";
+    g.textAlign = "left";
+    g.textBaseline = "top";
+    var linea = (ICONO[tipo] || "") + " " + t;
+    g.fillText(linea, 26, hy);
+    g.fillStyle = "#ffd9c7";
+    g.fillText(horaMadrid(), 26 + g.measureText(linea).width + 30, hy);
+    g.font = "600 " + (lleno ? L.subF : 16) + "px ui-monospace, monospace";
+    g.fillStyle = "rgba(255,255,255,.75)";
+    var extra = clima.forzado ? " \u00B7 FORZADO" : (clima.ok ? " \u00B7 EN DIRECTO" : "");
+    g.fillText("PORTAVENTURA \u00B7 " + String(NOMBRE[tipo] || "").toUpperCase() + extra, 28, hy + (lleno ? L.subDy : 50));
+    g.restore();
+  }
+
+  function pinta(t) {
+    var s = t / 1000;
+    g.setTransform(escala, 0, 0, escala, 0, 0); // 8:3: escala 1 (igual que siempre); lleno: a la resolución real del visor
+    if (negro) { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); if (media && media.tagName === "VIDEO" && !media.paused) try { media.pause(); } catch (e) {} return; }
+    if (SOLO_FIGURA) { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); pintaIntro(); return; } // solo vídeo: la intro en bucle o el corto de la figura
+    if (intro && intro.on && pintaIntro()) return;   // intro a pantalla llena, sin tinte ni escena
+    // Igual que pantalla.js de la maqueta (15-nov-2026): Once en la puerta tiñe de azul, Vecna de morado, y con alguien
+    // en la puerta el rayo es más frecuente y el título se da la vuelta (el Mundo del Revés).
+    var nivel = escena.nivel, quien = escena.quien;
+    var once = quien === "Once" && nivel === "puerta", vecna = quien === "Vecna" && nivel !== "lejos";
+    var fondo = g.createRadialGradient(W / 2, H * 1.15, 10, W / 2, H * 1.15, W * 0.75);
+    var cc = once ? ["#7ad8ff", "#1d4f8a", "#06122e"] : vecna ? ["#cf2549", "#6b1041", "#150b27"] : nivel === "puerta" ? ["#ff6a5c", "#c3101f", "#3a0410"] : ["#ff3b2f", "#8c0b14", "#2a0308"];
+    fondo.addColorStop(0, cc[0]);
+    fondo.addColorStop(0.35, cc[1]);
+    fondo.addColorStop(1, cc[2]);
+    g.fillStyle = fondo;
+    g.fillRect(0, 0, W, H);
+    var conContenido = fondoContenido();
+    var rayo = !once && (nivel === "puerta" ? (s % 1.4) < 0.08 : (s % 7) < 0.12);
+    if (rayo) {
+      g.fillStyle = "rgba(255,240,240,.35)";
+      g.fillRect(0, 0, W, H);
+    }
+    cielo(s);
+    g.fillStyle = "rgba(243,230,255,.75)";
+    for (var e = 0; e < esporas.length; e++) {
+      var sp = esporas[e];
+      var y = ((sp.y - s * sp.v) % 1 + 1) % 1;
+      g.beginPath();
+      g.arc(sp.x * W + Math.sin(s + sp.y * 9) * 12, y * H, sp.r, 0, 7);
+      g.fill();
+    }
+    g.save();
+    g.translate(W / 2, lleno ? L.tituloY : H * 0.165); // título bajo la fila de luces, con aire (13-nov-2026, como la pantalla de la maqueta)
+    if (nivel === "puerta" && !once) g.scale(1, -1);
+    g.font = "900 128px Georgia, 'Times New Roman', serif";
+    if (lleno) { g.font = "900 " + L.tituloF + "px Georgia, 'Times New Roman', serif"; var tw = g.measureText("STRANGER THINGS").width; if (tw > W * 0.94) g.font = "900 " + Math.floor(L.tituloF * W * 0.94 / tw) + "px Georgia, 'Times New Roman', serif"; }
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.shadowColor = once ? "#3fd2ff" : "#ff2a1f";
+    g.shadowBlur = 30;
+    g.lineWidth = 4;
+    g.strokeStyle = once ? "#9be3ff" : "#ff3326";
+    g.strokeText("STRANGER THINGS", 0, 0);
+    g.restore();
+    g.font = "700 " + (lleno ? L.hawF : 28) + "px ui-monospace, monospace";
+    g.textAlign = "center";
+    g.fillStyle = "#ffb3a8";
+    g.shadowBlur = 0;
+    g.fillText("H A W K I N S   \u00B7   H O T E L   C R E E L", W / 2, lleno ? L.hawY : H * 0.365); // un 10 % más abajo (13-nov-2026)
+    if (escena.cara) retrato(s);
+    if (escena.nivel !== "lejos" && escena.quien) {
+      g.font = "800 " + (lleno ? L.msgF : 46) + "px ui-monospace, monospace"; g.textAlign = "center"; g.fillStyle = "#fff"; g.shadowColor = "#ff2a1f"; g.shadowBlur = 16;
+      g.fillText(MSG[escena.nivel](escena.quien), W / 2, lleno ? L.msgY : H * 0.72); g.shadowBlur = 0;
+    }
+    // Luces A–Z en la franja superior; con un personaje elegido se encienden fijas las letras de su nombre (13-nov-2026).
+    var letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    var paso = escena.nivel === "puerta" ? 0.25 : escena.nivel === "cerca" ? 0.6 : 3;
+    var nombre = escena.cara ? String(escena.cara.quien).toUpperCase().normalize("NFD").replace(/[^A-Z]/g, "") : "";
+    for (var li = 0; li < letters.length; li++) {
+      var lx = W * 0.05 + li * (W * 0.9 / 25);
+      var ly = H * 0.026; var lr = 12;
+      if (lleno) { ly = L.luzY; lr = L.luzR; }
+      var on = nombre ? nombre.indexOf(letters.charAt(li)) >= 0 : ((s + li * 0.37) % paso) / paso < 0.7;
+      g.globalAlpha = on ? 1 : (nombre ? 0.12 : 0.18);
+      g.fillStyle = colores[li % 5];
+      g.shadowColor = colores[li % 5];
+      g.shadowBlur = on ? (nombre ? 26 : 18) : 0;
+      g.beginPath();
+      g.arc(lx, ly, lr, 0, 7);
+      g.fill();
+      g.shadowBlur = 0;
+      g.fillStyle = "#1a0a0a";
+      g.font = "700 " + (lleno ? L.luzF : 13) + "px Georgia, serif";
+      g.textAlign = "center";
+      g.fillText(letters.charAt(li), lx, ly + (lleno ? 6 : 4.5));
+      g.globalAlpha = 1;
+    }
+    g.font = (lleno ? L.pieF : 18) + "px ui-monospace, monospace";
+    g.textAlign = "right";
+    g.fillStyle = "rgba(255,255,255,.45)";
+    g.fillText(conContenido && lista[idx] ? "admira.tv \u00B7 " + String(lista[idx].title || listaNombre).slice(0, 60) + (listaSlug ? " \u00B7 PIEZA DE " + listaSlug.toUpperCase() : "") : escena.quien || escena.cara ? "admira.tv \u00B7 maqueta en admira.store" : "admira.tv \u00B7 sin se\u00F1al", W - 16, H - 12);
+    hud();
+  }
+
+  // Latido en la flota (Carlos, 13-nov-2026): este kiosko ES la pantalla LED del Hotel Creel y late en /signage/now
+  // como «hotel-creel», con la pieza en antena (el personaje en pantalla) y un productor estable, igual que el Galleon.
+  var SCREEN = (function () { var v = qs("screen"); return /^[a-z0-9][a-z0-9-]{1,79}$/.test(v) ? v : "hotel-creel"; })();
+  var NOW_API = "https://api.admira.store/signage/now";
+  var version = "";
+  try { fetch("/version.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) { version = String(d && d.version || ""); }).catch(function () {}); } catch (e) {}
+  // Contenido de admira.tv de fondo (Carlos, 13-nov-2026): la playlist de esta pantalla (/api/playlist?screen=hotel-creel,
+  // la del mando) se reproduce en bucle detrás del título, con tinte Hawkins para que todo siga leyéndose. Vídeo mudo;
+  // las imágenes duran su tiempo. Sin playlist, el fondo rojo de siempre. Se vuelve a leer cada minuto.
+  // ?playlist=<pantalla> (Carlos, 14-nov-2026): emitir la playlist de OTRA pantalla (p. ej. corsair-galleon-100, el
+  // teclado del Mac Studio) sin cambiar de identidad: el latido y las órdenes siguen siendo de hotel-creel.
+  var PLAYLIST_SCREEN = (function () { var v = qs("playlist"); return /^[a-z0-9][a-z0-9-]{1,79}$/.test(v) ? v : SCREEN; })();
+  var lista = [], listaBase = [], listaSlug = "", listaNombre = "", listaRev = null, idx = -1, media = null, mediaOk = false, mediaTimer = null;
+  // Botón «📺 Pantallas» del mando (Carlos, 14-nov-2026): pantallas-on / pantallas-off / pantallas-toggle por la cola
+  // /locations/cmd (la misma que el resto de players, con acuse). OFF para el vídeo y deja el fondo Stranger Things.
+  var pantallasOn = SOLO_FIGURA || (function () { try { return localStorage.getItem("creel-pantallas") !== "0"; } catch (e) { return true; } })();
+  function pantallas(on) {
+    pantallasOn = !!on || SOLO_FIGURA; // en la TCL solo-figura, contenido-off no vacía los vídeos de figura
+    try { localStorage.setItem("creel-pantallas", pantallasOn ? "1" : "0"); } catch (e) {}
+    if (!pantallasOn) { lista = []; listaBase = []; listaSlug = ""; listaRev = null; siguiente(); } else cargaLista();
+    return pantallasOn;
+  }
+  // Pantalla ON/OFF desde admira.store (Carlos, 15-nov-2026): pantalla-off deja la pared LED en NEGRO total (sin escena,
+  // sin vídeo, sin audio); pantalla-on vuelve exactamente a lo que había (personaje, hotel/intro o fondo). Se recuerda.
+  var negro = (function () { try { return localStorage.getItem("creel-negro") === "1"; } catch (e) { return false; } })();
+  function pantallaNegra(on) {
+    negro = !!on;
+    try { localStorage.setItem("creel-negro", negro ? "1" : "0"); } catch (e) {}
+    if (media && media.tagName === "VIDEO") { try { if (negro) media.pause(); else media.play().catch(function () {}); } catch (e) {} }
+    return negro;
+  }
+  // Sonido ON/OFF desde admira.store (Carlos, 15-nov-2026): sonido-off silencia el vídeo de la pared (intro incluida)
+  // y se recuerda al recargar, como pantalla-off; sonido-on lo restaura. Antes el kiosko dejaba todo el vídeo en mudo.
+  var mudo = (function () { try { return localStorage.getItem("creel-mudo") === "1"; } catch (e) { return false; } })();
+  function aplicarMudo(on) {
+    mudo = !!on;
+    try { localStorage.setItem("creel-mudo", mudo ? "1" : "0"); } catch (e) {}
+    if (media && media.tagName === "VIDEO") { try { media.muted = mudo; } catch (e) {} }
+    return mudo;
+  }
+  var CMD_HOSTS = ["https://api.admira.store/locations/cmd", "https://brain.digitalavatar.ai/locations/cmd"], cmdHost = 0;
+  // ?cola=<id> (15-nov-2026): la pared puede ir DENTRO de un player de admira.tv (pieza interactiva de la playlist
+  // hotel-creel-pared). Ese player ya obedece tag-* de su propia cola (filtra su playlist), así que la pared escucha
+  // otra cola, la que le manda el detector de Casa Creel: hotel-creel-pared-led. Sin ?cola=, la de su pantalla.
+  var COLA = (function () { var v = qs("cola"); return /^[a-z0-9][a-z0-9-]{1,79}$/.test(v) ? v : SCREEN; })();
+  // Personajes de la maqueta (creel-escena.js): slug -> nombre. Las órdenes del detector y de admira.store al iPhone.
+  var PERSONAJES = { will: "Will", mike: "Mike", lucas: "Lucas", dustin: "Dustin", nancy: "Nancy", jonathan: "Jonathan", steve: "Steve",
+    robin: "Robin", holly: "Holly", "sr-whatsit": "Sr. Whatsit", max: "Max", vecna: "Vecna", once: "Once" };
+  var FOTO_SIN = { vecna: 1 }; // sin minifigura en fotos/: retrato con el nombre, como en la maqueta
+  var truenos = null;
+  function personaje(slug) {
+    if (!slug) { escena.nivel = "lejos"; escena.quien = ""; escena.caraZona = null; eligeCara(); return; }
+    var quien = PERSONAJES[slug];
+    escena.nivel = "puerta"; escena.quien = quien;
+    escena.caraZona = { slug: slug, quien: quien, foto: FOTO_SIN[slug] ? "" : "https://admira.store/portaventura/hotel/casa-creel/fotos/lego-" + slug + ".webp", texto: "EN LA PUERTA" };
+    eligeCara();
+  }
+  // Intro de Stranger Things (Carlos, 15-nov-2026): sin ninguna figura en la puerta, la pared emite la cabecera de la
+  // serie a pantalla llena (pieza del Stock etiquetada «intro»), en bucle, hasta que entra alguien. Orden: tag-intro.
+  var INTRO = { asset: "https://stock.admira.store/stock/1794742551326-cff0q6/asset.mp4?v=5100674", assetType: "video", seconds: 54,
+    title: "Stranger Things \u00B7 Intro", stockId: "1794742551326-cff0q6", tags: ["intro"] };
+  var intro = { on: false };
+  function modoIntro(on) {
+    on = !!on; if (intro.on === on) return; intro.on = on;
+    if (on) { listaSlug = "intro"; lista = [INTRO]; idx = -1; siguiente(); } else { listaSlug = null; filtraPorPersonaje(); }
+  }
+  function pintaIntro() {
+    if (!media || !mediaOk || media.tagName !== "VIDEO" || media.readyState < 2) return false;
+    var mw = media.videoWidth, mh = media.videoHeight; if (!mw || !mh) return false;
+    var k = Math.max(W / mw, H / mh), dw = mw * k, dh = mh * k;
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    try { g.drawImage(media, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch (e) { return false; }
+    return true;
+  }
+  function ordenPersonaje(cmd) {
+    if (SOLO_FIGURA) { // TCL: intro/fondo = bucle de la intro; figura = su corto (sin pasar por modoIntro(false), que relanzaría la intro)
+      if (cmd === "tag-intro" || cmd === "tag-creel-intro" || cmd === "tag-creel-fondo") { personaje(""); return true; }
+      var sf = cmd === "tag-vecna-truenos" ? "vecna" : (/^tag-creel-([a-z0-9-]+)$/.exec(cmd) || [])[1];
+      if (sf && PERSONAJES[sf]) { intro.on = false; personaje(sf); return true; }
+      return false;
+    }
+    if (cmd === "tag-intro" || cmd === "tag-creel-intro") { personaje(""); modoIntro(true); return true; }
+    if (/^tag-(creel-[a-z0-9-]+|vecna-truenos)$/.test(cmd)) modoIntro(false);
+    if (cmd === "tag-creel-fondo") { personaje(""); return true; }
+    if (cmd === "tag-vecna-truenos") {
+      personaje("vecna"); clima.forzado = "tormenta";
+      if (truenos) clearTimeout(truenos);
+      truenos = setTimeout(function () { clima.forzado = ICONO[f] ? f : null; truenos = null; }, 16000);
+      return true;
+    }
+    var m = /^tag-creel-([a-z0-9-]+)$/.exec(cmd);
+    if (m && PERSONAJES[m[1]]) { personaje(m[1]); return true; }
+    return false;
+  }
+  var cmdState = { since: 0, init: false }, cmdBusy = false, cmdIdle = 0;
+  function ejecutaOrden(c) {
+    var cmd = String(c && c.cmd || "").replace(/^\//, "").split(/\s+/)[0].toLowerCase();
+    if (cmd === "pantallas-on" || cmd === "pantallas" || cmd === "contenido-on") { pantallas(true); return "executed"; }
+    if (cmd === "pantallas-off" || cmd === "contenido-off") { pantallas(false); return "executed"; }
+    if (cmd === "pantallas-toggle") { pantallas(!pantallasOn); return "executed"; }
+    if (cmd === "pantalla-off" || cmd === "pared-off" || cmd === "negro-on") { pantallaNegra(true); return "executed"; }
+    if (cmd === "pantalla-on" || cmd === "pared-on" || cmd === "negro-off") { pantallaNegra(false); return "executed"; }
+    if (cmd === "sonido-off" || cmd === "sound-off" || cmd === "audio-off") { aplicarMudo(true); return "executed"; }
+    if (cmd === "sonido-on" || cmd === "sound-on" || cmd === "audio-on") { aplicarMudo(false); return "executed"; }
+    if (cmd === "playout-sync" || cmd === "reload" || cmd === "recargar") { cargaLista(); return "executed"; }
+    if (ordenPersonaje(cmd)) return "executed";
+    return "failed";
+  }
+  function acusa(c, status) {
+    var body = JSON.stringify({ id: COLA, screen: COLA, cid: c.cid, action: c.action, status: status, queuedAt: Date.now() });
+    return fetch(CMD_HOSTS[cmdHost] + "/ack", { method: "POST", headers: { "Content-Type": "application/json" }, body: body }).catch(function () {});
+  }
+  function sondeaOrdenes() {
+    if (cmdBusy || typeof fetch !== "function") return;
+    cmdBusy = true;
+    fetch(CMD_HOSTS[cmdHost] + "?id=" + encodeURIComponent(COLA) + "&since=" + cmdState.since + "&t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (d) {
+        if (!d) return;
+        if (!cmdState.init) {
+          cmdState.since = d.seq || 0; cmdState.init = true; // el atraso anterior al arranque no se ejecuta…
+          // …salvo quién está en la puerta: la última orden de personaje (≤ 30 min) se pinta sin acusarla, para que la
+          // pared no se quede vacía cada vez que el player estrena la pieza.
+          var prev = (Array.isArray(d.commands) ? d.commands : []).filter(function (c) { var k = String(c && c.cmd || ""); return /^tag-(creel-[a-z0-9-]+|vecna-truenos|intro)$/.test(k) && (!c.screen || String(c.screen).toLowerCase() === COLA); });
+          var ult = prev[prev.length - 1], ts = ult && Number(ult.ts || ult.queuedAt || 0); if (ts && ts < 1e12) ts *= 1000; // la cola da segundos
+          if (ult && (!ts || Date.now() - ts < 30 * 60000) && ult.cmd !== "tag-vecna-truenos") ordenPersonaje(String(ult.cmd));
+          var pw = (Array.isArray(d.commands) ? d.commands : []).filter(function (c) { return /^pantalla-(on|off)$/.test(String(c && c.cmd || "")); }).pop();
+          if (pw) pantallaNegra(String(pw.cmd) === "pantalla-off");
+          var sw = (Array.isArray(d.commands) ? d.commands : []).filter(function (c) { return /^sonido-(on|off)$/.test(String(c && c.cmd || "")); }).pop();
+          if (sw) aplicarMudo(String(sw.cmd) === "sonido-off");
+          return;
+        }
+        var cmds = Array.isArray(d.commands) ? d.commands : [], seq = Promise.resolve(), activo = false;
+        cmds.forEach(function (c) {
+          if (typeof c.cid !== "number" || c.cid <= cmdState.since) return;
+          if (c.screen && String(c.screen).toLowerCase() !== COLA) { cmdState.since = c.cid; return; }
+          activo = true;
+          seq = seq.then(function () { var st = ejecutaOrden(c); cmdState.since = c.cid; return acusa(c, st); });
+        });
+        cmdIdle = activo ? 0 : cmdIdle + 1;
+        return seq;
+      })
+      .catch(function () { cmdHost = (cmdHost + 1) % CMD_HOSTS.length; cmdIdle++; })
+      .then(function () { cmdBusy = false; setTimeout(sondeaOrdenes, cmdIdle >= 40 ? 5000 : 1500); });
+  }
+  sondeaOrdenes();
+  function siguiente() {
+    if (mediaTimer) { clearTimeout(mediaTimer); mediaTimer = null; }
+    if (media && media.tagName === "VIDEO") { try { media.pause(); media.removeAttribute("src"); media.load(); } catch (e) {} }
+    media = null; mediaOk = false;
+    if (SOLO_FIGURA && !intro.on && lista.length && idx >= lista.length - 1) { modoIntro(true); return; } // TCL: una pasada y vuelta a la intro
+    if (!lista.length) return;
+    idx = (idx + 1) % lista.length;
+    var it = lista[idx], esVideo = it.assetType !== "image", el = document.createElement(esVideo ? "video" : "img");
+    el.crossOrigin = "anonymous";
+    if (esVideo) {
+      el.muted = mudo; el.playsInline = true; el.preload = "auto"; el.loop = false;
+      el.onended = siguiente; el.onerror = siguiente;
+      el.oncanplay = function () { mediaOk = true; if (negro) return; try { el.play().catch(function () {}); } catch (e) {} };
+      mediaTimer = setTimeout(siguiente, (Math.max(2, Number(it.seconds) || 10) + 8) * 1000); // por si el vídeo se atasca
+    } else {
+      el.onload = function () { mediaOk = true; mediaTimer = setTimeout(siguiente, Math.max(2, Number(it.seconds) || 10) * 1000); };
+      el.onerror = siguiente;
+    }
+    el.src = it.asset; media = el;
+  }
+  function cargaLista() {
+    if (typeof fetch !== "function" || !pantallasOn) return;
+    fetch("/api/playlist?screen=" + PLAYLIST_SCREEN, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      var dr = d && d.draft; if (!d || !d.ok || !dr || !dr.items || dr.rev === listaRev) return;
+      listaRev = dr.rev; listaNombre = String(dr.name || "");
+      var todas = dr.items.filter(function (i) { return i && /^https:\/\//.test(i.asset || "") && (i.assetType === "video" || i.assetType === "image" || i.assetType === "animation"); });
+      // La LED es apaisada: si la playlist trae parejas H·V (como la del Galleon), se emiten solo las horizontales.
+      var esVertical = function (i) { return (i.tags || []).some(function (t) { return t === "vertical" || t === "portrait"; }); };
+      var horizontales = todas.filter(function (i) { return !esVertical(i); });
+      listaBase = horizontales.length ? horizontales : todas;
+      listaSlug = null; filtraPorPersonaje();
+    }).catch(function () {});
+  }
+  // Piezas por personaje (como pantalla.js, 14-nov-2026): las piezas etiquetadas personaje:<slug> se emiten solas
+  // mientras ese personaje manda en la pared; sin ninguna suya, la playlist entera.
+  function piezasDe(slug) { return slug ? listaBase.filter(function (i) { return (i.tags || []).indexOf("personaje:" + slug) >= 0; }) : []; }
+  function filtraPorPersonaje() {
+    if (intro && intro.on) return;
+    var slug = escena.cara && escena.cara.slug && piezasDe(escena.cara.slug).length ? escena.cara.slug : "";
+    if (SOLO_FIGURA && !slug) { modoIntro(true); return; } // TCL: sin vídeo de figura, la intro en bucle
+    if (slug === listaSlug) return;
+    listaSlug = slug; lista = slug ? piezasDe(slug) : (SOLO_FIGURA ? [] : listaBase); idx = -1; siguiente();
+  }
+  cargaLista();
+  setInterval(cargaLista, 60000);
+  if (SOLO_FIGURA) modoIntro(true); // TCL: arranca con la intro en bucle
+  function fondoContenido() {
+    if (!media || !mediaOk || (media.tagName === "VIDEO" && media.readyState < 2)) return false;
+    var mw = media.videoWidth || media.naturalWidth, mh = media.videoHeight || media.naturalHeight;
+    if (!mw || !mh) return false;
+    var k = Math.max(W / mw, H / mh), dw = mw * k, dh = mh * k;
+    try { g.drawImage(media, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch (e) { return false; }
+    g.fillStyle = "rgba(140,11,20,.42)"; g.fillRect(0, 0, W, H); // tinte Hawkins
+    return true;
+  }
+  function piezaEnAntena() {
+    var it = lista[idx]; if (!it) return null;
+    return { id: String(it.stockId || it.id || ""), title: String(it.title || ""), type: it.assetType, url: it.asset, playlist: { name: listaNombre, index: idx + 1, total: lista.length } };
+  }
+
+  function beat() {
+    if (typeof fetch !== "function") return;
+    var c = escena.cara, pieza = piezaEnAntena();
+    var item = c ? { id: "creel-" + String(c.quien).toLowerCase().replace(/[^a-z0-9]+/g, "-"), title: "Stranger Things \u00B7 " + c.quien + " \u00B7 " + (c.texto || "EN LA PUERTA"), type: "image", url: c.foto || "", playlist: pieza && pieza.playlist }
+                 : pieza || { id: "creel-fondo", title: "Stranger Things \u00B7 Hawkins \u00B7 Hotel Creel", type: "animation", url: location.origin + "/creel/" };
+    var body = { screen: SCREEN, producer: "creel-led-" + SCREEN, item: item, standby: false, role: "creel", version: version,
+      device: { display: { width: W, height: H, cssWidth: innerWidth, cssHeight: innerHeight, viewportWidth: innerWidth, viewportHeight: innerHeight, devicePixelRatio: window.devicePixelRatio || 1, orientation: "landscape" },
+        system: { os: "", platform: navigator.platform || "", language: navigator.language || "", timezone: (Intl.DateTimeFormat().resolvedOptions().timeZone || "") },
+        hardware: { dedicated: false, model: "Hotel Creel \u00B7 LED" },
+        software: { player: "Hotel Creel \u00B7 LED", playerVersion: "creel-1", webRelease: version, engine: "", userAgent: navigator.userAgent },
+        audio: { muted: !!mudo, playing: !!(media && media.tagName === "VIDEO" && !media.paused && !mudo) }, network: { online: navigator.onLine !== false } },
+      health: { source: "live", clima: clima.tipo || "", presencia: escena.nivel, quien: escena.quien || (c ? c.quien : ""), personaje: listaSlug || "", embebido: window.parent !== window, pantallas: pantallasOn ? "on" : "off" },
+      loc: "portaventura", locName: "Hotel Creel \u00B7 LED (PortAventura)", machine: "" };
+    try { fetch(NOW_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(function () {}); } catch (e) {}
+  }
+  setTimeout(beat, 2000);
+  setInterval(beat, 10000);
+
+  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (fn) { return setTimeout(function () { fn(Date.now()); }, 16); };
+  function loop(t) { pinta(t || Date.now()); raf(loop); }
+  raf(loop);
+})();
+</script>
+</body>
+</html>
