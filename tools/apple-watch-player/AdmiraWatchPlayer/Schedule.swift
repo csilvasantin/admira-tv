@@ -84,6 +84,8 @@ struct Slot {
     var guessed: Bool
     /// En la esfera va la vertical si la hay (pickTrack).
     var face: Track? { trackOf(portrait ?? landscape) }
+    /// En la pared extendida va la horizontal, que es la que cubre la pared (288 × 152 mm).
+    var wide: Track? { trackOf(landscape ?? portrait) }
 }
 
 private func secondsOf(_ item: PlaylistItem?) -> Double { max(0, item?.seconds ?? 0) }
