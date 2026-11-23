@@ -59,6 +59,8 @@ final class PlayerClient: ObservableObject {
     @Published private(set) var playlistName = ""
     @Published var flash = ""
     @Published private(set) var wallMode = "own"   // own | sync | extended (/api/wall); la pantalla efectiva cambia en sync/extended
+    @Published private(set) var wallGroup = ""     // trio | iphone-galleon | …
+    @Published private(set) var wallScreen = ""    // pantalla cuya playlist se comparte en sync/extended
 
     private var tasks: [Task<Void, Never>] = []
     private var clockOffset = 0.0
@@ -135,20 +137,25 @@ final class PlayerClient: ObservableObject {
     }
 
     /// Pantalla cuya playlist se emite: la propia, o la compartida de la pared en sync/extended.
-    var effectiveScreen: String { Wall.isMember(PlayerClient.screen) && wallMode != "own" ? Wall.screen : PlayerClient.screen }
-    /// Trozo de la composición que pinta este aparato (sólo en extendido).
+    var effectiveScreen: String { wallMode != "own" && !wallScreen.isEmpty ? wallScreen : PlayerClient.screen }
+    /// Trozo de la composición que pinta este aparato (sólo en el mural extendido, nunca en el espejo iPhone·Galleon).
     func wallSlice(sourceW: Double, sourceH: Double) -> WallRect? {
-        wallMode == "extended" ? Wall.slice(for: PlayerClient.screen, sourceW: sourceW, sourceH: sourceH) : nil
+        wallMode == "extended" ? Wall.slice(group: wallGroup, for: PlayerClient.screen, sourceW: sourceW, sourceH: sourceH) : nil
     }
 
-    // ── Pared: modo compartido ──
+    // ── Pared: modo compartido (el servidor resuelve qué grupo manda para esta pantalla) ──
     private func refreshWall() async {
         guard Wall.isMember(PlayerClient.screen) else { return }
-        guard let state = await get(PlayerClient.base.appendingPathComponent("api/wall").appending(queryItems: [.init(name: "group", value: Wall.group)]), WallState.self),
-              let mode = state.mode, ["own", "sync", "extended"].contains(mode), mode != wallMode else { return }
+        guard let state = await get(PlayerClient.base.appendingPathComponent("api/wall").appending(queryItems: [.init(name: "screen", value: PlayerClient.screen)]), WallState.self),
+              let mode = state.mode, ["own", "sync", "extended"].contains(mode) else { return }
+        let group = state.group ?? ""
+        let screen = state.screen ?? ""
+        guard mode != wallMode || group != wallGroup || screen != wallScreen else { return }
         let before = effectiveScreen
         wallMode = mode
-        NSLog("[AdmiraWatch] pared: modo %@", mode)
+        wallGroup = group
+        wallScreen = screen
+        NSLog("[AdmiraWatch] pared: grupo %@ modo %@", group, mode)
         program() // misma playlist, otra rendición (vertical ↔ horizontal) al instante
         if effectiveScreen != before {
             // Otra playlist: se vacía lo compuesto y se recarga al instante.

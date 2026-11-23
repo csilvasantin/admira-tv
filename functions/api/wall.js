@@ -1,9 +1,9 @@
-// Pared de aparatos (reloj + iPhone + Fold): modo compartido que los tres players consultan (último hito de la misión
-// «Apple Watch Ultra Digital Twin», 22-nov-2026).
-//   GET  ?group=trio → {group, mode: own|sync|extended, screen: 'trio', devices, box, updatedAt}
-//   POST (mismo origen + sesión con permiso de reproductor) {group, mode} → 202. Igual que las órdenes del gemelo.
+// Paredes de aparatos: modo compartido que los players consultan.
+//   GET  ?group=trio|iphone-galleon → {group, mode: own|sync|extended, screen, devices, box, updatedAt}
+//   GET  ?screen=<pantalla> → la pared que manda para esa pantalla (espejo sync preferido al mural extended).
+//   POST (mismo origen + sesión con permiso de reproductor) {group, mode} → 202.
 import { accessFor, authHeaders, sessionEmail } from '../_auth-session.js';
-import { WALLS, validWallMode, wallBox } from '../../assets/wall.mjs';
+import { WALLS, defaultWallMode, resolveWall, validWallMode, wallBox, wallsOf } from '../../assets/wall.mjs';
 
 const reply = (data, status = 200) => Response.json(data, { status, headers: authHeaders() });
 
@@ -20,16 +20,37 @@ function write(db, slot, payload) {
 
 export function describe(group, state) {
   const wall = WALLS[group];
-  return { group, mode: state?.mode && validWallMode(state.mode) ? state.mode : 'own', screen: wall.screen, devices: wall.devices, box: wallBox(wall), updatedAt: Number(state?.updatedAt) || 0 };
+  const stored = state?.mode && validWallMode(state.mode) ? state.mode : null;
+  return { group, mode: stored || defaultWallMode(group), screen: wall.screen, devices: wall.devices, box: wallBox(wall), updatedAt: Number(state?.updatedAt) || 0 };
+}
+
+async function stateOf(env, group) {
+  try {
+    return await read(env.PROGRAMACION_DB, 'wall:' + group);
+  } catch (error) {
+    if (String(error).includes('no such table')) return null;
+    throw error;
+  }
 }
 
 export async function onRequestGet({ request, env }) {
-  const group = new URL(request.url).searchParams.get('group') || 'trio';
-  if (!Object.hasOwn(WALLS, group)) return reply({ error: 'group' }, 404);
+  const params = new URL(request.url).searchParams;
+  const requested = params.get('group');
+  const screen = String(params.get('screen') || '').trim().toLowerCase();
   try {
-    return reply(describe(group, await read(env.PROGRAMACION_DB, 'wall:' + group)));
-  } catch (error) {
-    return String(error).includes('no such table') ? reply(describe(group, null)) : reply({ error: 'unavailable' }, 503);
+    if (!requested && screen) {
+      const groups = wallsOf(screen);
+      if (!groups.length) return reply({ error: 'screen' }, 404);
+      const states = {};
+      for (const group of groups) states[group] = await stateOf(env, group);
+      const chosen = resolveWall(screen, group => describe(group, states[group]).mode);
+      return reply(describe(chosen.group, states[chosen.group]));
+    }
+    const group = requested || 'trio';
+    if (!Object.hasOwn(WALLS, group)) return reply({ error: 'group' }, 404);
+    return reply(describe(group, await stateOf(env, group)));
+  } catch (_) {
+    return reply({ error: 'unavailable' }, 503);
   }
 }
 

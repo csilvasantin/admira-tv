@@ -1,7 +1,7 @@
 // Pared de aparatos: geometría en mm, recorte por aparato y /api/wall.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { WALLS, layerFrame, sliceFor, sourceRect, wallBox, wallOf } from './assets/wall.mjs';
+import { WALLS, defaultWallMode, layerFrame, resolveWall, sliceFor, sourceRect, wallBox, wallOf, wallsOf } from './assets/wall.mjs';
 import { onRequestGet, onRequestPost } from './functions/api/wall.js';
 
 test('la pared trío envuelve las tres pantallas y cada una sabe a qué pared pertenece', () => {
@@ -49,4 +49,52 @@ test('/api/wall: por defecto cada uno a lo suyo; con sesión se cambia a sync o 
   wall = await (await get()).json();
   assert.equal(wall.mode, 'extended');
   assert.equal((await onRequestGet({ request: new Request('https://admira.tv/api/wall?group=nevera'), env: env(db) })).status, 404);
+});
+
+
+test('el espejo iPhone·Galleon comparte la playlist del iPhone y no altera el recorte del Fold', () => {
+  assert.equal(WALLS['iphone-galleon'].screen, 'iphone-pro-max');
+  assert.deepEqual(wallsOf('iphone-pro-max'), ['trio', 'iphone-galleon']);
+  assert.equal(wallOf('iphone-pro-max'), 'trio', 'wallOf sigue siendo la primera pared (el mural)');
+  assert.equal(wallOf('corsair-galleon-100'), 'iphone-galleon');
+  assert.deepEqual(wallsOf('corsair-galleon-100'), ['iphone-galleon']);
+  assert.equal(defaultWallMode('iphone-galleon'), 'sync');
+  assert.equal(defaultWallMode('trio'), 'own');
+  const fold = sliceFor(WALLS.trio, 'samsung-fold', 1920, 1080);
+  assert.ok(Math.abs(fold.w - 143 / 288) < 1e-9 && Math.abs(fold.x - 145 / 288) < 1e-9);
+  assert.deepEqual(wallBox(WALLS.trio), { w: 288, h: 152 });
+  const modes = { trio: 'extended', 'iphone-galleon': 'sync' };
+  assert.deepEqual(resolveWall('iphone-pro-max', g => modes[g]), { group: 'iphone-galleon', mode: 'sync' });
+  assert.deepEqual(resolveWall('samsung-fold', g => modes[g]), { group: 'trio', mode: 'extended' });
+  assert.deepEqual(resolveWall('corsair-galleon-100', g => modes[g]), { group: 'iphone-galleon', mode: 'sync' });
+  assert.deepEqual(resolveWall('iphone-pro-max', () => 'own'), { group: 'trio', mode: 'own' });
+  assert.equal(resolveWall('nevera'), null);
+});
+
+test('/api/wall?screen= resuelve el espejo del iPhone sin cambiar el mural del Fold', async () => {
+  const db = fakeDb();
+  const envFor = db => env(db);
+  const headers = { Origin: 'https://admira.tv', Cookie: '__Host-atv_session=abc' };
+  const post = (body) => onRequestPost({ request: new Request('https://admira.tv/api/wall', { method: 'POST', headers, body: JSON.stringify(body) }), env: envFor(db) });
+  assert.equal((await post({ group: 'trio', mode: 'extended' })).status, 202);
+  const phone = await (await onRequestGet({ request: new Request('https://admira.tv/api/wall?screen=iphone-pro-max'), env: envFor(db) })).json();
+  assert.equal(phone.group, 'iphone-galleon');
+  assert.equal(phone.mode, 'sync');
+  assert.equal(phone.screen, 'iphone-pro-max');
+  const fold = await (await onRequestGet({ request: new Request('https://admira.tv/api/wall?screen=samsung-fold'), env: envFor(db) })).json();
+  assert.equal(fold.group, 'trio');
+  assert.equal(fold.mode, 'extended');
+  const galleon = await (await onRequestGet({ request: new Request('https://admira.tv/api/wall?screen=corsair-galleon-100'), env: envFor(db) })).json();
+  assert.equal(galleon.group, 'iphone-galleon');
+  assert.equal(galleon.mode, 'sync');
+  assert.equal(galleon.screen, 'iphone-pro-max');
+  const missing = await onRequestGet({ request: new Request('https://admira.tv/api/wall?screen=nevera'), env: envFor(db) });
+  assert.equal(missing.status, 404);
+  const byGroup = await (await onRequestGet({ request: new Request('https://admira.tv/api/wall?group=iphone-galleon'), env: envFor(db) })).json();
+  assert.equal(byGroup.mode, 'sync');
+  // Si se apaga el espejo, el iPhone vuelve al mural.
+  assert.equal((await post({ group: 'iphone-galleon', mode: 'own' })).status, 202);
+  const back = await (await onRequestGet({ request: new Request('https://admira.tv/api/wall?screen=iphone-pro-max'), env: envFor(db) })).json();
+  assert.equal(back.group, 'trio');
+  assert.equal(back.mode, 'extended');
 });
