@@ -9,42 +9,43 @@
 // a esa pieza (window.admiraGalleonJump). Cede siempre el teclado: si Elgato Stream Deck
 // o ese controlador tienen el USB, espera sin tocarlo; mantener la tecla 12 un segundo lo devuelve a Elgato.
 // Guarda en ~/.admira-galleon lo último que salió por USB (last-lcd.png, last-keys.png): la captura real.
-// Suena por los altavoces del Mac Studio. Rueda izquierda = volumen (girar sube o baja a saltos de 5 %, pulsar silencia;
+// Multiplataforma desde el 23-nov-2026 (usb-11, Woz, Carlos t1372u/t1373u): macOS y Windows (PCs AdmiraNeXT01…05 de
+// Planeta 7). Lo que cambia entre sistemas vive en galleon-platform.cjs. Sólo late quien tiene el teclado enchufado:
+// sin Galleon en el USB no hay Chrome ni latido (standby honesto en status.json) y el latido lleva el nombre real
+// de la máquina (machineName), ya no 'MacStudio' fijo.
+// Suena por los altavoces del ordenador donde está enchufado. Rueda izquierda = volumen (girar sube o baja a saltos de 5 %, pulsar silencia;
 // anillo verde con el nivel, rojo en silencio). Rueda derecha = transporte (pulsar pausa o reanuda, girar a la derecha
 // pasa a la siguiente pieza y a la izquierda a la anterior; anillo azul en marcha, ámbar en pausa). Si hay un reloj
 // LaMetric configurado (lametric.json), enseña el título de la pieza en antena. Cuando entra una pieza nueva en la
 // playlist: jingle de recreativa por los altavoces y anillos parpadeando.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
-const { execFile, execFileSync } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
+const platform = require('./galleon-platform.cjs');
 const { LCD, MOSAIC, dataUrlToBuffer, keyTiles, createExitGesture, createKeyTaps, createVolumeControl, createTransportControl, ringColors, transportRing, clampVolume, lametricText, arcadeFlicker, arcadeJingle, newPieces } = require('./galleon-frames.cjs');
 
 const RUNTIME = process.env.ADMIRA_GALLEON_HOME || path.join(os.homedir(), '.admira-galleon');
 const SCREEN = /^[a-z0-9][a-z0-9-]{1,79}$/.test(process.env.ADMIRA_GALLEON_SCREEN || '') ? process.env.ADMIRA_GALLEON_SCREEN : 'corsair-galleon-100';
 const PAGE_URL = process.env.ADMIRA_GALLEON_URL || ('https://admira.tv/galleon?screen=' + SCREEN + '&native=1');
 /**
- * Chrome propio del adaptador: Chrome for Testing, que instala macstudio-galleon.command en ~/.admira-galleon/browsers.
- * No vale el Google Chrome de /Applications: lanzado sin ventana, macOS lo daba por «ya abierto» y el Dock, Spotlight y
- * los enlaces dejaban de abrir el Chrome de Carlos (16-nov-2026). El de pruebas tiene otro bundle id y no interfiere.
+ * Chrome propio del adaptador: Chrome for Testing, que instala el instalador (macos-galleon.command o
+ * admiranext-galleon.ps1) en <RUNTIME>/browsers. No vale el Google Chrome del usuario: lanzado sin ventana, macOS lo
+ * daba por «ya abierto» y el Dock, Spotlight y los enlaces dejaban de abrir el Chrome de Carlos (16-nov-2026). El de
+ * pruebas tiene otro bundle id y no interfiere. En Windows no hay último recurso: sin Chrome for Testing no arranca.
  */
-function chromeForTesting() {
-  const root = path.join(RUNTIME, 'browsers', 'chrome');
-  let versions = [];
-  try { versions = fs.readdirSync(root).filter(name => name.startsWith('mac')).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })); } catch { return ''; }
-  for (const name of versions.reverse()) {
-    const binary = path.join(root, name, name.startsWith('mac_arm') ? 'chrome-mac-arm64' : 'chrome-mac-x64', 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
-    if (fs.existsSync(binary)) return binary;
-  }
-  return '';
-}
-const CHROME = process.env.ADMIRA_GALLEON_CHROME || chromeForTesting() || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const OS = process.platform;
+const CHROME = process.env.ADMIRA_GALLEON_CHROME || platform.chromeForTesting(RUNTIME, { platform: OS, readdir: dir => fs.readdirSync(dir), exists: file => fs.existsSync(file) }) || platform.chromeFallback(OS);
+// Nombre del equipo en el latido: ADMIRA_GALLEON_MACHINE, o machine.txt (lo deja el instalador con -Maquina), o el hostname mapeado.
+const MACHINE = platform.machineName(os.hostname(), { ADMIRA_GALLEON_MACHINE: process.env.ADMIRA_GALLEON_MACHINE || (() => { try { return fs.readFileSync(path.join(RUNTIME, 'machine.txt'), 'utf8').trim(); } catch { return ''; } })() });
+const FEATURES = platform.features(OS);
+const ICUE = process.env.ADMIRA_GALLEON_ICUE === 'compartir' ? 'compartir' : 'ceder';
+const ABSENT_CLOSE_MS = Math.max(1000, Number(process.env.ADMIRA_GALLEON_ABSENT_MS) || 30000); // sin teclado 30 s seguidos: se cierra Chrome (no decodifica vídeo para nadie)
 const FPS = Math.min(15, Math.max(2, Number(process.env.ADMIRA_GALLEON_FPS) || 10));
-const VERSION = 'usb-10';
+const VERSION = 'usb-11';
 const ARCADE_FILE = path.join(RUNTIME, 'arcade.wav');
 const LAMETRIC_FILE = path.join(RUNTIME, 'lametric.json');
 const VOLUME_FILE = path.join(RUNTIME, 'volume.json');
-const ELGATO_APP = '/Applications/Elgato Stream Deck.app';
-const ELGATO_BIN = ELGATO_APP + '/Contents/MacOS/Stream Deck';
-const STARBUCKS_READY = path.join(os.homedir(), 'Library/Application Support/AdmiraCorsair/fullscreen/ready.json');
+const STOP_FILE = path.join(RUNTIME, 'stop.flag'); // el instalador de Windows pide la parada limpia así (no hay SIGTERM)
+const STARBUCKS_READY = platform.starbucksReadyFile(os.homedir(), OS, process.env);
 
 fs.mkdirSync(RUNTIME, { recursive: true });
 const load = name => require(require.resolve(name, { paths: [RUNTIME, __dirname] }));
@@ -55,15 +56,23 @@ const puppeteer = load('puppeteer-core');
 const log = message => fs.appendFileSync(path.join(RUNTIME, 'player.log'), new Date().toISOString() + ' ' + message + '\n');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const processAlive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
-const elgatoRunning = () => { try { return execFileSync('/bin/ps', ['-axo', 'comm='], { encoding: 'utf8' }).split('\n').some(line => line.trim() === ELGATO_BIN); } catch { return false; } };
 const starbucksRunning = () => { try { const ready = JSON.parse(fs.readFileSync(STARBUCKS_READY, 'utf8')); return Number.isInteger(ready.pid) && processAlive(ready.pid); } catch { return false; } };
 
 let holderAt = 0, holderName = '';
-/** Quién tiene el teclado ahora (se mira una vez por segundo: ps cuesta). */
-function holder() {
+/**
+ * Quién tiene el teclado ahora: Elgato Stream Deck, Corsair iCUE o el controlador Starbucks. Se mira como mucho una vez
+ * por segundo y sin bloquear (ps en macOS, tasklist en Windows, siempre sin ventana: windowsHide).
+ */
+function processList() {
+  const command = platform.processCommand(OS);
+  return new Promise(resolve => execFile(command.file, command.args, { encoding: 'utf8', windowsHide: true, timeout: 5000, maxBuffer: 4 << 20 },
+    (error, stdout) => resolve(error ? null : command.parse(stdout))));
+}
+async function holder() {
   if (Date.now() - holderAt < 1000) return holderName;
   holderAt = Date.now();
-  holderName = elgatoRunning() ? 'Elgato Stream Deck' : starbucksRunning() ? 'controlador Starbucks (AdmiraCorsair)' : '';
+  const list = await processList();
+  if (list) holderName = platform.holderFrom(list, { platform: OS, icue: ICUE, starbucks: starbucksRunning() });
   return holderName;
 }
 
@@ -71,10 +80,14 @@ let device = null, serial = '', browser = null, page = null, closing = false, la
 let told = null, toldAt = 0, hookWaitSince = Date.now();
 let arrowHelper = null, arrowsReady = false;
 function startArrows() {
-  arrowHelper = require('node:child_process').spawn(path.join(RUNTIME, 'galleon-arrows'), [], {stdio:['ignore','pipe','pipe']});
+  // Ctrl+flechas sólo en macOS (helper IOKit). En Windows el HID del teclado lo abre el sistema en exclusiva: no hay flechas.
+  if (!FEATURES.arrows || arrowHelper) return;
+  const helper = path.join(RUNTIME, 'galleon-arrows');
+  if (!fs.existsSync(helper)) { log('flechas: sin helper galleon-arrows'); return; }
+  arrowHelper = spawn(helper, [], {stdio:['ignore','pipe','pipe'], windowsHide: true});
   arrowHelper.on('error', error => log('flechas: ' + error.message));
   arrowHelper.stderr.on('data', line => log('flechas: ' + String(line).trim()));
-  arrowHelper.on('close', () => { arrowsReady = false; });
+  arrowHelper.on('close', () => { arrowsReady = false; arrowHelper = null; });
   require('node:readline').createInterface({input:arrowHelper.stdout}).on('line', action => {
     if (action === 'ready') { arrowsReady = true; return; }
     if (device && !closing && ['first','last','prev','next'].includes(action))
@@ -83,7 +96,10 @@ function startArrows() {
 }
 let wheelPageReady = false;
 let knownPieces = null; // ids de la playlist que ya conocemos (para celebrar las nuevas)
+let present = false, absentSince = Date.now();
+const presence = platform.createPresence({ misses: 2 });
 const status = extra => fs.writeFileSync(path.join(RUNTIME, 'status.json'), JSON.stringify({ pid: process.pid, screen: SCREEN, url: PAGE_URL,
+  machine: MACHINE, platform: OS, features: FEATURES, icue: ICUE, present, standby: !device ? (present ? (yielding ? 'cedido' : 'preparando') : 'sin teclado') : '', browser: Boolean(browser),
   serial, connected: Boolean(device), yielding, wheelPageReady, arrowsReady, frames: sent, fps: FPS, version: VERSION, chrome: CHROME, audio, paused, lametric: lametric ? { host: lametric.host, shown: lametricShown } : null,
   pieces: knownPieces || [], at: Date.now(), ...extra })); // pieces: ids de la playlist (la tinta china repinta solo con piezas nuevas)
 
@@ -159,11 +175,23 @@ function lametricShow(text) {
 // volumen del player, en silencio si el player está en silencio) y los anillos de los dos diales parpadeando 2 s. ──
 let celebrating = false;
 try { fs.writeFileSync(ARCADE_FILE, arcadeJingle()); } catch (error) { log('arcade-error ' + error.message); }
+/** Jingle: afplay en macOS; en el resto, por el propio Chrome headless (mismo altavoz que el vídeo, sin procesos ni ventanas). */
+function playJingle(volume) {
+  if (FEATURES.jingle === 'afplay') {
+    execFile('/usr/bin/afplay', ['-v', String(volume), ARCADE_FILE], error => { if (error) log('afplay-error ' + error.message); });
+    return;
+  }
+  if (!page) return;
+  let wav = '';
+  try { wav = 'data:audio/wav;base64,' + fs.readFileSync(ARCADE_FILE).toString('base64'); } catch (error) { log('arcade-error ' + error.message); return; }
+  page.evaluate((src, level) => { const sound = new Audio(src); sound.volume = Math.min(1, Math.max(0, level)); return sound.play().then(() => true, () => false); }, wav, volume)
+    .then(played => { if (!played) log('jingle: Chrome no lo reprodujo'); }, error => log('jingle-error ' + error.message));
+}
 async function celebrate(count) {
   if (celebrating) return;
   celebrating = true;
   log('pieza nueva ×' + count + ': arcade');
-  if (!audio.muted && audio.volume > 0) execFile('/usr/bin/afplay', ['-v', String(Math.max(0.2, audio.volume)), ARCADE_FILE], error => { if (error) log('afplay-error ' + error.message); });
+  if (!audio.muted && audio.volume > 0) playJingle(Math.max(0.2, audio.volume));
   try {
     for (let frame = 0; frame < 24 && device; frame++) {
       const colors = arcadeFlicker(frame);
@@ -231,14 +259,28 @@ async function releaseDevice(reason) {
 async function returnToElgato() {
   log('menu-corsair: tecla 12 mantenida → devuelvo el teclado a Elgato');
   await releaseDevice('menu-corsair');
-  try { execFileSync('/usr/bin/open', ['-g', '-j', '-a', ELGATO_APP, '--args', '--runinbk']); } catch (error) { log('open-elgato-error ' + error.message); }
+  const launcher = platform.elgatoLauncher(OS, process.env, file => fs.existsSync(file));
+  if (!launcher) log('open-elgato: Elgato Stream Deck no está instalado aquí');
+  else try {
+    // En segundo plano y sin ventana (--runinbk; macOS: open -g -j), sin robar el foco.
+    const child = spawn(launcher.file, launcher.args, { detached: Boolean(launcher.detached), stdio: 'ignore', windowsHide: true });
+    child.on('error', error => log('open-elgato-error ' + error.message));
+    child.unref();
+  } catch (error) { log('open-elgato-error ' + error.message); }
   holderAt = 0;
 }
 
+/** Teclado(s) Galleon a la vista en el USB (sólo enumera, no abre: no molesta a Elgato ni a iCUE). */
+async function galleonsOnUsb() {
+  try { return platform.galleonCandidates(await listStreamDecks()); } catch (error) { log('usb-list-error ' + error.message); return []; }
+}
 async function openDevice() {
-  const found = (await listStreamDecks()).find(entry => entry.model === 'galleon-k100');
-  if (!found) return false;
-  const opened = await openStreamDeck(found.path);
+  // En Windows hidapi da una entrada por colección HID: se prueba cada candidato hasta que uno abre.
+  let found = null, opened = null;
+  for (const candidate of await galleonsOnUsb()) {
+    try { opened = await openStreamDeck(candidate.path); found = candidate; break; } catch (error) { log('usb-open-error ' + candidate.path + ' ' + error.message); }
+  }
+  if (!opened) return false;
   opened.on('error', error => { log('usb-error ' + error.message); void releaseDevice('usb-error'); });
   // Teclas: un toque salta a la pieza que enseña (también en la 12, si se suelta antes del segundo); las ruedas, volumen.
   const gesture = createExitGesture(() => void returnToElgato(), { onTap: index => void jumpTo(index) });
@@ -254,7 +296,7 @@ async function openDevice() {
   await showTransport(opened);
   lastFrame = -1;
   lastKeys = -1;
-  log('usb-open ' + found.model + ' ' + serial);
+  log('usb-open ' + found.model + ' ' + serial + ' en ' + MACHINE);
   status();
   return true;
 }
@@ -269,9 +311,10 @@ async function openBrowser() {
     '--window-size=760,1100'];
   // Sólo para probar en local una copia de /galleon servida en 127.0.0.1 (la API de admira.tv no da CORS): nunca en producción.
   if (process.env.ADMIRA_GALLEON_INSECURE === '1' && /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(PAGE_URL)) args.push('--disable-web-security');
+  if (!CHROME) throw new Error('sin Chrome for Testing en ' + path.join(RUNTIME, 'browsers') + ' (ejecuta el instalador: navegador)');
   browser = await puppeteer.launch({ executablePath: CHROME, headless: true, userDataDir: path.join(RUNTIME, 'chrome-profile'), args,
     ignoreDefaultArgs: ['--' + 'mute-audio'] });
-  browser.on('disconnected', () => { if (!closing) { log('chrome-disconnected'); process.exit(1); } });
+  browser.on('disconnected', () => { if (!closing && !closingBrowser) { log('chrome-disconnected'); process.exit(1); } });
   page = await browser.newPage();
   await page.setViewport({ width: 740, height: 1100 });
   page.on('pageerror', error => log('page-error ' + error.message));
@@ -279,16 +322,29 @@ async function openBrowser() {
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForFunction(() => typeof window.admiraGalleonFrames === 'function', {timeout:30000});
   await page.setCacheEnabled(true);
+  hookWaitSince = Date.now();
   log('page-open ' + PAGE_URL);
+}
+let closingBrowser = false;
+/** Sin teclado en este equipo: fuera Chrome (y con él el latido). Vuelve a abrirse en cuanto se enchufe. */
+async function closeBrowser(reason) {
+  if (!browser) return;
+  closingBrowser = true;
+  try { await browser.close(); } catch {}
+  browser = null; page = null; told = null; wheelPageReady = false; closingBrowser = false;
+  log('chrome cerrado: ' + reason);
+  status();
 }
 
 /** Dice a la página si el teclado recibe la señal (así su latido en la flota cuenta la verdad) y el volumen de las ruedas. */
 async function tell(connected) {
-  const key = [connected, audio.volume, audio.muted, wheelAck].join('|');
+  const key = [connected, present, audio.volume, audio.muted, wheelAck].join('|');
   if (told === key && Date.now() - toldAt < 1000) return;
   told = key;
   toldAt = Date.now();
-  try { await page.evaluate(state => { window.admiraGalleonOutput = state; }, { connected, serial, wheelAck, wheelControl:true, version: VERSION, at: Date.now(), volume: audio.volume, muted: audio.muted }); } catch {}
+  if (!page) return;
+  // present: el teclado está enchufado aquí. Si no, la página NO late (otro equipo puede tenerlo y emitir).
+  try { await page.evaluate(state => { window.admiraGalleonOutput = state; }, { connected, present, machine: MACHINE, os: platform.osLabel(OS), serial, wheelAck, wheelControl:true, version: VERSION, at: Date.now(), volume: audio.volume, muted: audio.muted }); } catch {}
 }
 
 /** Toque en una tecla: la página salta a la pieza que esa tecla enseña (si está en su playlist). */
@@ -373,13 +429,45 @@ process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('uncaughtException', error => { log('exception ' + error.message); void releaseDevice('exception').then(() => process.exit(1)); });
 process.on('unhandledRejection', error => { log('rejection ' + String(error?.message || error)); void releaseDevice('rejection').then(() => process.exit(1)); });
 
+/**
+ * Una sola copia del adaptador por usuario (la tarea programada o launchd podrían lanzar otra): se reserva un puerto
+ * local (sólo 127.0.0.1, sin aviso del cortafuegos). Si ya está cogido, otro adaptador vive: se sale sin tocar nada.
+ * El sistema lo libera solo si el proceso muere (un pid en fichero podía reutilizarse tras reiniciar Windows).
+ */
+const LOCK_PORT = Number(process.env.ADMIRA_GALLEON_LOCK_PORT) || 47219;
+function singleInstance() {
+  return new Promise(resolve => {
+    const server = require('node:net').createServer(socket => socket.end(JSON.stringify({ pid: process.pid, machine: MACHINE, version: VERSION })));
+    server.once('error', error => { log('ya hay un adaptador vivo (' + error.code + ' en 127.0.0.1:' + LOCK_PORT + '): salgo'); process.exit(0); });
+    server.listen(LOCK_PORT, '127.0.0.1', () => { server.unref(); resolve(); });
+  });
+}
+
 (async () => {
-  log('arranque ' + VERSION + ' fps=' + FPS + ' pantalla=' + SCREEN + ' chrome=' + CHROME + ' volumen=' + Math.round(audio.volume * 100) + '%' + (audio.muted ? ' · silencio' : ''));
+  await singleInstance();
+  try { fs.unlinkSync(STOP_FILE); } catch {}
+  log('arranque ' + VERSION + ' ' + OS + ' máquina=' + MACHINE + ' fps=' + FPS + ' pantalla=' + SCREEN + ' chrome=' + (CHROME || '—') + ' icue=' + ICUE + ' volumen=' + Math.round(audio.volume * 100) + '%' + (audio.muted ? ' · silencio' : ''));
   status();
-  await openBrowser();
-  startArrows();
+  let lastState = '';
   while (!closing) {
-    const who = holder();
+    if (fs.existsSync(STOP_FILE)) { try { fs.unlinkSync(STOP_FILE); } catch {} await shutdown('stop.flag'); return; }
+    // Detección en caliente: sin el teclado abierto se mira el USB cada vuelta; abierto, un error de USB lo suelta.
+    const wasPresent = present;
+    present = presence(device ? true : (await galleonsOnUsb()).length > 0);
+    if (present !== wasPresent) { log(present ? 'teclado enchufado en ' + MACHINE : 'teclado desenchufado: standby'); if (!present) absentSince = Date.now(); status(); }
+    if (!present) {
+      if (device) await releaseDevice('desenchufado');
+      await tell(false);
+      if (browser && Date.now() - absentSince > ABSENT_CLOSE_MS) await closeBrowser('sin teclado ' + Math.round(ABSENT_CLOSE_MS / 1000) + ' s');
+      if (lastState !== 'ausente') { lastState = 'ausente'; status(); }
+      await sleep(2000);
+      continue;
+    }
+    if (!browser) {
+      try { await openBrowser(); startArrows(); lastState = ''; status(); }
+      catch (error) { log('chrome-error ' + error.message); await closeBrowser('fallo al abrir'); for (let i = 0; i < 30 && !fs.existsSync(STOP_FILE); i++) await sleep(1000); continue; }
+    }
+    const who = await holder();
     if (who) {
       if (device) await releaseDevice('cede a ' + who);
       if (yielding !== who) { yielding = who; log('cede: ' + who + ' tiene el teclado; espero'); status(); }

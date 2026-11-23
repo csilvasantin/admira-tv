@@ -2,6 +2,9 @@ import {authHeaders} from '../_auth-session.js';
 
 const screen = 'corsair-galleon-100';
 const producer = 'galleon-usb-' + screen;
+// El teclado ya no es sólo del Mac Studio (23-nov-2026): el adaptador late desde el equipo donde está enchufado
+// (AdmiraNeXT01…05 en Planeta 7, MacStudio, MacMini…). Se exige un nombre de equipo con forma, no uno concreto.
+const validMachine = machine => typeof machine === 'string' && /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/.test(machine);
 const reply = (data, status=200) => Response.json(data,{status,headers:authHeaders()});
 
 export async function onRequestGet({env}) {
@@ -20,7 +23,7 @@ export async function onRequestPost({request,env}) {
   if (raw.length > 24000) return reply({error:'too_large'},413);
   let body;
   try { body = JSON.parse(raw); } catch { return reply({error:'invalid_json'},400); }
-  if (body?.screen !== screen || body.producer !== producer || body.machine !== 'MacStudio' ||
+  if (body?.screen !== screen || body.producer !== producer || !validMachine(body.machine) ||
       body.role !== 'galleon' || body.loc !== 'corsair') return reply({error:'device'},400);
   const playback = body.item?.playback;
   const received = Date.now();

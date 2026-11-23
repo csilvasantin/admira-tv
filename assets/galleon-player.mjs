@@ -10,10 +10,10 @@ import './import-priorities.js';
 //   · autónomo: la playlist propia del teclado (/api/playlist?screen=…) emparejada H·V y anclada al reloj del
 //     servidor (assets/galleon-schedule.mjs); un salto por tecla desplaza ese reloj hasta la siguiente revisión.
 // El gemelo de admira.store se suscribe por postMessage (subscribe/select/live → frame/ended). El adaptador USB
-// del Mac Studio (tools/galleon-player) carga esta página con ?native=1: sólo él late en /signage/now, lee los
+// (tools/galleon-player, en el Mac o PC AdmiraNeXT donde esté enchufado) carga esta página con ?native=1: sólo él late en /signage/now, lee los
 // fotogramas con window.admiraGalleonFrames(sinceKeys), salta con window.admiraGalleonJump(tecla) y maneja el
 // transporte con window.admiraGalleonTransport('toggle'|'next'|'prev') desde la rueda derecha. Sólo en ese modo
-// suena (por el Mac Studio), con el volumen que el adaptador escribe en window.admiraGalleonOutput desde la rueda
+// suena (por los altavoces de ese equipo), con el volumen que el adaptador escribe en window.admiraGalleonOutput desde la rueda
 // izquierda; en el gemelo va mudo.
 import { paintPlaylistCounter, playlistCounter, paintPlaylistTiming, playlistTiming } from './galleon-counter.mjs';
 import { createExclusions } from './galleon-exclusions.mjs';
@@ -831,10 +831,16 @@ if (NATIVE) {
   // pantalla frente a su propia carga anterior (pasó el 13-nov-2026 entre la prueba local y la de producción).
   const producer = 'galleon-usb-' + SCREEN;
   fetch(API + '/version.json', { cache: 'no-store' }).then(r => r.json()).then(data => { version = String(data?.version || ''); }).catch(() => {});
+  // Máquina del latido (23-nov-2026): la manda el adaptador (usb-11, hostname mapeado: AdmiraNeXT01…05, MacStudio, MacMini…).
+  // Un adaptador anterior (usb-10) no la manda; sólo estuvo instalado en el Mac Studio, de ahí el valor heredado.
+  const machineOf = output => typeof output.machine === 'string' && /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/.test(output.machine) ? output.machine : 'MacStudio';
   const beat = () => {
     // window.admiraGalleonOutput lo escribe el adaptador: si el teclado no recibe la señal (Elgato o el
     // controlador Starbucks tienen el USB) la flota lo ve en reposo, no «en antena» por lo que diga la API.
     const output = window.admiraGalleonOutput && typeof window.admiraGalleonOutput === 'object' ? window.admiraGalleonOutput : { connected: false };
+    // Varios equipos con adaptador: sólo late el que tiene el teclado enchufado. Sin teclado aquí (present === false)
+    // no se late ni en reposo: el reposo de este equipo pisaría el «en antena» del que sí lo tiene (mismo productor).
+    if (output.present === false) return;
     const ready = readiness();
     const item = onAir.id || onAir.title ? { id: onAir.id, title: onAir.title, type: tracks.landscape?.video ? 'video' : 'image',
       playback: {wheelControl:output.wheelControl === true, wheelMuted:output.muted === true, seconds:tracks.landscape?.media.currentTime || 0, at:Date.now(), paused:pausedAt !== null, muted:audio.muted},
@@ -849,14 +855,14 @@ if (NATIVE) {
       screen: SCREEN, producer, item, standby: !(playing && output.connected), role: 'galleon', version,
       device: {
         display: { width: 720, height: 384, cssWidth: 720, cssHeight: 384, viewportWidth: innerWidth, viewportHeight: innerHeight, devicePixelRatio: 1, orientation: 'landscape', keys: '3×4 · 160 px · navegador', mosaic: '480×640' },
-        system: { os: 'macOS', platform: window.navigator.platform || '', language: window.navigator.language || '', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '' },
+        system: { os: typeof output.os === 'string' && output.os ? output.os.slice(0, 20) : 'macOS', platform: window.navigator.platform || '', language: window.navigator.language || '', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '' },
         hardware: { dedicated: true, model: 'Corsair Galleon 100 SD', serial: String(output.serial || '') },
         software: { player: 'Corsair Galleon 100 SD', playerVersion: String(output.version || ''), webRelease: version, engine: 'Chromium headless', userAgent: window.navigator.userAgent },
         audio: { muted: audio.muted, volume: audio.volume, playing: playing && !audio.muted && pausedAt === null },
         network: { online: window.navigator.onLine !== false },
       },
       health: { source: 'live', ready, output: output.connected ? 'usb' : 'yielded', frame: frameCount, jump: jump.ms !== 0, paused: pausedAt !== null },
-      loc: 'corsair', locName: 'Corsair Galleon 100 SD', machine: 'MacStudio',
+      loc: 'corsair', locName: 'Corsair Galleon 100 SD', machine: machineOf(output),
     }) };
     if (SCREEN !== 'corsair-galleon-100') { void fetch(NOW_API,options).catch(()=>{}); return; }
     void fetch(usbStateEndpoint,options).then(response => {

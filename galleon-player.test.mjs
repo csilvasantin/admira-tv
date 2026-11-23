@@ -9,7 +9,9 @@ const player = read('./assets/galleon-player.mjs');
 const players = read('./players.html');
 const mando = read('./mando.html');
 const usb = read('./tools/galleon-player/galleon-usb.cjs');
-const launcher = read('./tools/galleon-player/macstudio-galleon.command');
+const launcher = read('./tools/galleon-player/macos-galleon.command');
+const platformJs = read('./tools/galleon-player/galleon-platform.cjs');
+const windows = read('./tools/galleon-player/admiranext-galleon.ps1');
 
 test('el player emite en autónomo desde su playlist propia y cede al playout (Custom · Dual H·V / extendido)', () => {
   assert.match(player, /from '\.\/galleon-schedule\.mjs'/);
@@ -26,10 +28,14 @@ test('el gemelo puede volver a la señal real y el adaptador USB lee los fotogra
   assert.match(player, /window\.admiraGalleonOutput/);
   const native = player.indexOf('if (NATIVE) {');
   assert.ok(native > 0);
-  assert.ok(player.indexOf('fetch(NOW_API') > native, 'el latido vive dentro del bloque nativo');
+  assert.ok(player.indexOf('fetch(NOW_API,options)') > native, 'el latido vive dentro del bloque nativo');
   assert.ok(player.indexOf('window.admiraGalleonFrames = ') > native, 'el gancho de fotogramas sólo existe en modo nativo');
   assert.match(player, /standby: !\(playing && output\.connected\)/);
-  assert.match(player, /locName: 'Corsair Galleon 100 SD', machine: 'MacStudio'/);
+  // 23-nov-2026: el equipo lo manda el adaptador (ya no 'MacStudio' fijo) y sin teclado enchufado aquí no se late.
+  assert.match(player, /locName: 'Corsair Galleon 100 SD', machine: machineOf\(output\)/);
+  assert.doesNotMatch(player, /machine: 'MacStudio'/);
+  assert.match(player, /if \(output\.present === false\) return;/);
+  assert.ok(player.indexOf('if (output.present === false) return;') < player.indexOf('const options = { method: \'POST\''), 'el corte va antes de construir el latido');
   assert.match(player, /const producer = 'galleon-usb-' \+ SCREEN;/);
   assert.doesNotMatch(player, /adtv_galleon_producer/);
 });
@@ -49,10 +55,13 @@ test('/players y el mando dan de alta el Galleon aunque el adaptador USB no est�
 
 test('el adaptador USB cede el teclado, no roba el foco y sólo relaja la seguridad web en pruebas locales', () => {
   execFileSync(process.execPath, ['--check', new URL('./tools/galleon-player/galleon-usb.cjs', import.meta.url).pathname]);
-  assert.match(usb, /model === 'galleon-k100'/);
+  assert.match(platformJs, /model === 'galleon-k100'/);
   assert.match(usb, /headless: true/);
-  assert.match(usb, /Elgato Stream Deck/);
-  assert.match(usb, /AdmiraCorsair\/fullscreen\/ready\.json/);
+  assert.match(platformJs, /Elgato Stream Deck/);
+  assert.match(platformJs, /streamdeck\.exe/);
+  assert.match(platformJs, /icue\.exe/);
+  assert.match(usb, /windowsHide: true/);
+  assert.match(platformJs, /AdmiraCorsair\/fullscreen\/ready\.json/);
   assert.match(usb, /createExitGesture\(\(\) => void returnToElgato\(\), \{ onTap: index => void jumpTo\(index\) \}\)/);
   assert.match(usb, /ADMIRA_GALLEON_INSECURE === '1' && \/\^http:\\\/\\\/\(127\\\.0\\\.0\\\.1\|localhost\)/);
   assert.match(usb, /last-lcd\.png/);
@@ -79,8 +88,10 @@ test('el player suena por el Mac Studio (sólo la pista horizontal) y la rueda i
 });
 
 test('el adaptador usa su Chrome for Testing (otro bundle id) para no dejar «abierto» el Chrome de Carlos sin ventana', () => {
-  assert.match(usb, /function chromeForTesting\(\)/);
-  assert.match(usb, /process\.env\.ADMIRA_GALLEON_CHROME \|\| chromeForTesting\(\) \|\| '\/Applications\/Google Chrome\.app/);
+  assert.match(platformJs, /function chromeForTesting\(runtime/);
+  assert.match(usb, /process\.env\.ADMIRA_GALLEON_CHROME \|\| platform\.chromeForTesting\(RUNTIME, /);
+  assert.match(platformJs, /platform === 'darwin' \? '\/Applications\/Google Chrome\.app/); // en Windows no hay Chrome de reserva
+  assert.match(windows, /chrome@stable --path \(Join-Path \$Runtime 'browsers'\)/);
   assert.match(launcher, /browsers install chrome@stable --path "\$RUNTIME\/browsers"/);
   assert.match(launcher, /ADMIRA_GALLEON_CHROME<\/key><string>\$chrome<\/string>/);
   assert.match(launcher, /navegador\) navegador ;;/);
@@ -152,7 +163,8 @@ test('cuando entra una pieza nueva en la playlist suena un jingle de recreativa 
   assert.match(usb, /const added = newPieces\(knownPieces, frames\.pieces\);/); // la primera lectura es la base: no celebra
   assert.match(usb, /if \(added\.length\) void celebrate\(added\.length\);/);
   assert.match(usb, /fs\.writeFileSync\(ARCADE_FILE, arcadeJingle\(\)\)/);
-  assert.match(usb, /if \(!audio\.muted && audio\.volume > 0\) execFile\('\/usr\/bin\/afplay', \['-v', String\(Math\.max\(0\.2, audio\.volume\)\), ARCADE_FILE\]/);
+  assert.match(usb, /if \(!audio\.muted && audio\.volume > 0\) playJingle\(Math\.max\(0\.2, audio\.volume\)\);/);
+  assert.match(usb, /execFile\('\/usr\/bin\/afplay', \['-v', String\(volume\), ARCADE_FILE\]/); // macOS; en Windows por Chrome
   assert.match(usb, /device\.setEncoderRingColors\(index, colors\)/);
   assert.match(usb, /if \(!target \|\| celebrating\) return;/); // el volumen no pisa el parpadeo
 });
@@ -162,4 +174,22 @@ test('al recomponer la playlist o aprender una duración, la pieza en antena no 
   assert.match(player, /jump = \{ ms: keep >= 0 \? rebaseMs\(slots, keep, before\.offsetMs, serverNow\(\)\) : 0, rev \};/);
   assert.match(player, /if \(at\) jump = \{ ms: rebaseMs\(playlist\.slots, at\.index, at\.offsetMs, serverNow\(\)\), rev: playlist\.rev \};/);
   assert.match(player, /learnDuration\(at\.slot, tracks\.landscape, at\);/);
+});
+
+test('portátil (23-nov-2026): instalador de Windows sin admin, oculto, con parada limpia; el de Mac sirve para cualquier Mac', () => {
+  assert.match(windows, /ValidateSet\('instalar', 'navegador', 'arrancar', 'parar', 'estado', 'captura'\)/);
+  assert.match(windows, /Join-Path \$env:USERPROFILE '\.admira-galleon'/);
+  assert.match(windows, /New-ScheduledTaskTrigger -AtLogOn -User \$user/);
+  assert.match(windows, /New-ScheduledTaskSettingsSet -Hidden/);
+  assert.match(windows, /-RunLevel Limited/);
+  assert.match(windows, /SHASUMS256/); // Node portable comprobado
+  assert.match(windows, /, 0, False/); // wscript: ventana oculta
+  assert.match(windows, /stop\.flag/);
+  assert.doesNotMatch(windows, /RunLevel Highest|Start-Process[^\n]*-Verb RunAs/);
+  assert.match(launcher, /galleon-platform\.cjs/);
+  assert.match(read('./tools/galleon-player/macstudio-galleon.command'), /exec .*macos-galleon\.command/); // nombre antiguo
+  const usbState = read('./functions/api/galleon-usb-state.js');
+  assert.doesNotMatch(usbState, /body\.machine !== 'MacStudio'/);
+  assert.match(usbState, /validMachine\(body\.machine\)/);
+  assert.match(players, /const where=p\.machine\?' en '\+p\.machine:''/);
 });
