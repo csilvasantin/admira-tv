@@ -16,10 +16,15 @@ const windows = read('./tools/galleon-player/admiranext-galleon.ps1');
 test('el player emite en autónomo desde su playlist propia y cede al playout (Custom · Dual H·V / extendido)', () => {
   assert.match(player, /from '\.\/galleon-schedule\.mjs'/);
   assert.match(player, /\/api\/playlist\?screen=' \+ effectiveScreen\(\)/);
+  assert.match(player, /defaultWallMode\(wallOf\(SCREEN\)\)/);
+  assert.match(player, /composeMirrorSlots\(items, leadOrientation\(\)\)/);
+  assert.match(player, /\/api\/playout\?screen=' \+ \(isMirrorGroup\(\) \? effectiveScreen\(\) : SCREEN\)/);
+  assert.match(player, /jump = \{ ms: mirroring \? 0/);
+
   assert.match(player, /\/api\/wall\?screen=' \+ SCREEN/);
   assert.match(player, /from '\.\/wall\.mjs'/);
   assert.match(player, /slotAt\(playlist\.slots, serverNow\(\) \+ jump\.ms\)/);
-  assert.match(player, /if \(plan\.variants \|\| plan\.item\)/);
+  assert.match(player, /if \(\(plan\.variants \|\| plan\.item\) && !\(isMirrorGroup\(\) && plan\.screen && plan\.screen !== effectiveScreen\(\)\)\)/);
   assert.match(player, /plan\.power === 'off'/);
   assert.match(player, /clockOffset = Number\(next\.serverNow\)/);
 });
@@ -141,8 +146,9 @@ test('las piezas del Stock etiquetadas corsair-galleon-100 (índice del Stock o 
   assert.match(player, /const STOCK_INDEX = 'https:\/\/stock\.admira\.store\/stock\/index\.json';/);
   assert.match(player, /taggedForScreen\(rows, effectiveScreen\(\)\)/);
   assert.match(player, /for \(const item of \[\.\.\.sources\.auto, \.\.\.sources\.tagged\]\)/); // detrás de la manual, sin repetir
-  assert.match(player, /const baseItems = \[\.\.\.draft\.items, \.\.\.extra\]\.filter\(item => !exclusions\.has\(item\)\);/);
-  assert.match(player, /const baseRevision = String\(draft\.rev\) \+ \(extra\.length \? '\+' \+ extra\.map\(item => item\.stockId \|\| item\.id\)\.join\(','\) : ''\) \+ '\|excluded:' \+ exclusions\.revision\(\);/); // cambia al entrar o salir una
+  assert.match(player, /const baseItems = \(mirroring \? \[\.\.\.draft\.items, \.\.\.extra\] : \[\.\.\.draft\.items, \.\.\.extra\]\.filter\(item => !exclusions\.has\(item\)\)\)/);
+  assert.match(player, /const mirroring = Boolean\(isMirrorGroup\(\)\)/);
+  assert.match(player, /mirroring \? '\|mirror:' \+ leadOrientation\(\) : '\|excluded:' \+ exclusions\.revision\(\)/); // cambia al entrar o salir una
   assert.match(player, /learnDuration\(at\.slot, tracks\.landscape, at\);/);
   assert.match(player, /slot\.seconds = Math\.max\(2, Math\.ceil\(duration\)\);/);
   assert.match(player, /void refreshStock\(\);/);
@@ -172,8 +178,8 @@ test('cuando entra una pieza nueva en la playlist suena un jingle de recreativa 
 });
 
 test('al recomponer la playlist o aprender una duración, la pieza en antena no salta: se rebasa el reloj (16-nov-2026)', () => {
-  assert.match(player, /const before = onAir\.source === 'playlist' && pausedAt === null \? slotAt\(playlist\.slots, serverNow\(\) \+ jump\.ms\) : null;/);
-  assert.match(player, /jump = \{ ms: keep >= 0 \? rebaseMs\(slots, keep, before\.offsetMs, serverNow\(\)\) : 0, rev \};/);
+  assert.match(player, /const before = onAir\.source === 'playlist' && pausedAt === null && !mirroring \? slotAt\(playlist\.slots, serverNow\(\) \+ jump\.ms\) : null;/);
+  assert.match(player, /jump = \{ ms: mirroring \? 0 : \(keep >= 0 \? rebaseMs\(slots, keep, before\.offsetMs, serverNow\(\)\) : 0\), rev \};/);
   assert.match(player, /if \(at\) jump = \{ ms: rebaseMs\(playlist\.slots, at\.index, at\.offsetMs, serverNow\(\)\), rev: playlist\.rev \};/);
   assert.match(player, /learnDuration\(at\.slot, tracks\.landscape, at\);/);
 });

@@ -12,7 +12,7 @@ test('el player emite en autónomo desde la playlist del reloj (vertical en la e
   assert.match(player, /from '\.\/galleon-schedule\.mjs'/);
   assert.match(player, /\/api\/playlist\?screen=' \+ effectiveScreen\(\)/, 'en pared, la playlist compartida');
   assert.match(player, /slotAt\(playlist\.slots, serverNow\(\) \+ jump\.ms\)/);
-  assert.match(player, /if \(plan\.variants \|\| plan\.item\)/);
+  assert.match(player, /if \(\(plan\.variants \|\| plan\.item\) && !\(isMirrorGroup\(\) && plan\.screen && plan\.screen !== effectiveScreen\(\)\)\)/);
   assert.match(player, /plan\.variants\?\.portrait \|\| plan\.variants\?\.landscape \|\| plan\.item/);
   assert.match(player, /trackOf\(pickFor\(at\.slot\)\)/, "la vertical en la esfera; en pared extendida, la horizontal");
   assert.match(player, /title: piece\?\.title \|\| at\.slot\.title/, 'el rótulo es el de la pieza vertical en antena');
@@ -52,7 +52,8 @@ test('/players da de alta el Apple Watch Ultra aunque el reloj no esté emitiend
 });
 
 test('pared: el player consulta /api/wall, cambia de playlist al entrar en sync y recorta su trozo en extendido', () => {
-  assert.match(player, /const wall = \{ group: wallOf\(SCREEN\), mode: 'own' \}/);
+  assert.match(player, /const wall = \{ group: wallOf\(SCREEN\), mode: defaultWallMode\(wallOf\(SCREEN\)\) \}/);
+  assert.match(player, /composeMirrorSlots\(items, leadOrientation\(\)\)/);
   assert.match(player, /fetch\(API \+ '\/api\/wall\?screen=' \+ SCREEN/);
   assert.match(player, /wall\.group = next\.group/);
   assert.match(player, /admira:watch:wall/, 'la escena manda el modo por postMessage y el player lo escribe en /api/wall');
