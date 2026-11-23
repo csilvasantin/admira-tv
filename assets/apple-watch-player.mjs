@@ -10,10 +10,10 @@
 // la telemetría del reloj físico (app watchOS, tools/apple-watch-player) vuelve por la misma ruta y este player la
 // sigue (pausa y pieza) cuando no hay una orden pendiente. Aquí no hay latido: late el reloj de verdad.
 import { containFrame } from './galleon-layout.mjs';
-import { jumpOffsetMs, pairPlaylist, rebaseMs, slotAt, taggedForScreen, trackOf } from './galleon-schedule.mjs';
+import { composeMirrorSlots, jumpOffsetMs, pairPlaylist, rebaseMs, slotAt, taggedForScreen, trackOf } from './galleon-schedule.mjs';
 import { paintWatch } from './apple-watch-layout.mjs';
 import { COMMAND_TTL_MS, DEVICES, controlPhase, deviceScreen, mirrorDecision, physicalOnline, pickTrack, validCommand } from './apple-watch-sync.mjs';
-import { WALLS, sliceFor, validWallMode, wallOf } from './wall.mjs';
+import { WALLS, defaultWallMode, sliceFor, validWallMode, wallOf } from './wall.mjs';
 
 const params = new URLSearchParams(location.search);
 const face = document.querySelector('#watch-face');
@@ -34,8 +34,13 @@ const sound = { on: DEVICE_MODE };
 // Pared (reloj + iPhone + Fold): en «sync» los tres emiten la playlist compartida (anclada al reloj del servidor → al
 // fotograma); en «extended», además, cada uno pinta su trozo de la composición (assets/wall.mjs). /api/wall manda.
 const WALL_MS = 5000;
-const wall = { group: wallOf(SCREEN), mode: 'own' };
-const effectiveScreen = () => wall.group && wall.mode !== 'own' ? WALLS[wall.group].screen : SCREEN;
+const wall = { group: wallOf(SCREEN), mode: defaultWallMode(wallOf(SCREEN)) };
+const isMirrorGroup = () => wall.group && wall.mode === 'sync' && WALLS[wall.group];
+const effectiveScreen = () => isMirrorGroup() || (wall.group && wall.mode !== 'own' && WALLS[wall.group]) ? WALLS[wall.group].screen : SCREEN;
+const leadOrientation = () => {
+  const group = WALLS[wall.group], lead = group?.devices?.[group.screen];
+  return lead && lead.w >= lead.h ? 'landscape' : 'portrait';
+};
 // Rendición del turno: la vertical en la esfera; en pared extendida la horizontal, que es la que cubre la pared (288 × 152 mm).
 const pickFor = slot => (wall.mode === 'extended' && slot ? slot.landscape || slot.portrait || null : pickTrack(slot));
 // En modo aparato el lienzo es la pantalla real del teléfono (sin bandas ni rótulos: pantalla completa y limpia como en el
@@ -154,7 +159,7 @@ function clear(source) {
 function program() {
   if (!plan || pausedAt !== null) return;
   if (plan.power === 'off') return clear('off');
-  if (plan.variants || plan.item) {
+  if ((plan.variants || plan.item) && !(isMirrorGroup() && plan.screen && plan.screen !== effectiveScreen())) {
     setTrack(plan.variants?.portrait || plan.variants?.landscape || plan.item);
     const elapsed = serverNow() - Number(plan.updatedAt);
     if (plan.updatedAt && Number.isFinite(elapsed)) syncTrack(Math.max(0, elapsed));
@@ -175,7 +180,7 @@ function program() {
 async function refreshPlayout() {
   const start = Date.now();
   try {
-    const response = await fetch(API + '/api/playout?screen=' + SCREEN, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    const response = await fetch(API + '/api/playout?screen=' + (isMirrorGroup() ? effectiveScreen() : SCREEN), { cache: 'no-store', signal: AbortSignal.timeout(5000) });
     if (response.ok) {
       const next = await response.json();
       if (next.ok) {
@@ -233,11 +238,12 @@ function composePlaylist() {
   const rev = String(draft.rev) + (extra.length ? '+' + extra.map(item => item.stockId || item.id).join(',') : '');
   if (rev === playlist.rev) return;
   const items = [...draft.items, ...extra];
-  const before = onAir.source === 'playlist' && pausedAt === null ? slotAt(playlist.slots, serverNow() + jump.ms) : null;
-  const slots = pairPlaylist(items);
+  const mirroring = Boolean(isMirrorGroup());
+  const before = onAir.source === 'playlist' && pausedAt === null && !mirroring ? slotAt(playlist.slots, serverNow() + jump.ms) : null;
+  const slots = mirroring ? composeMirrorSlots(items, leadOrientation()) : pairPlaylist(items);
   playlist = { rev, name: String(draft.name || ''), slots, ids: slots.map(slot => String(trackOf(pickFor(slot))?.id || '')) };
   const keep = before && onAir.id ? slots.findIndex(slot => String(trackOf(pickFor(slot))?.id || '') === onAir.id) : -1;
-  jump = { ms: keep >= 0 ? rebaseMs(slots, keep, before.offsetMs, serverNow()) : 0, rev };
+  jump = { ms: mirroring ? 0 : (keep >= 0 ? rebaseMs(slots, keep, before.offsetMs, serverNow()) : 0), rev };
   program();
   persist();
   // Pseudostreaming: en una pared se bajan las dos rendiciones (la vertical de la esfera y la horizontal de la pared).

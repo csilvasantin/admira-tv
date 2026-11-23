@@ -7,8 +7,9 @@ import './import-priorities.js';
 // (dos filas de arriba) y las 6 siguientes (dos de abajo); tocar una tecla salta a esa pieza. Sólo hay una pista de
 // vídeo (la horizontal): la vertical ya no se decodifica, y las teclas sólo se repintan al cambiar de pieza.
 //   · playout (/api/playout): Custom · Dual H·V o extendido mandan, como en cualquier pantalla (sin saltos);
-//   · pared /api/wall (grupo iphone-galleon, modo sync): la playlist del iPhone Pro Max, mismo reloj de servidor
-//     (espejo, no mural extendido);
+//   · pared /api/wall (grupo iphone-galleon, modo sync): exactamente la playlist del iPhone Pro Max (mismos ítems,
+//     orden y duraciones), anclada al reloj del servidor, sin tagged/playout propios del Galleon ni emparejado por
+//     vecindad (23-nov-2026, t1380u);
 //   · autónomo: la playlist propia del teclado (/api/playlist?screen=…) emparejada H·V y anclada al reloj del
 //     servidor (assets/galleon-schedule.mjs); un salto por tecla desplaza ese reloj hasta la siguiente revisión.
 // El gemelo de admira.store se suscribe por postMessage (subscribe/select/live → frame/ended). El adaptador USB
@@ -21,14 +22,19 @@ import { paintPlaylistCounter, playlistCounter, paintPlaylistTiming, playlistTim
 import { createExclusions } from './galleon-exclusions.mjs';
 import { wrapTitle } from './galleon-layout.mjs';
 import { paintLcd, paintKeys } from './galleon-layout.mjs';
-import { jumpOffsetMs, navigatorWindow, pairPlaylist, rebaseMs, slotAt, taggedForScreen, trackOf } from './galleon-schedule.mjs';
-import { WALLS, validWallMode, wallOf } from './wall.mjs';
+import { composeMirrorSlots, jumpOffsetMs, navigatorWindow, pairPlaylist, rebaseMs, slotAt, taggedForScreen, trackOf } from './galleon-schedule.mjs';
+import { WALLS, defaultWallMode, validWallMode, wallOf } from './wall.mjs';
 
 const params = new URLSearchParams(location.search);
 const SCREEN = /^[a-z0-9][a-z0-9-]{1,79}$/.test(params.get('screen') || '') ? params.get('screen') : 'corsair-galleon-100';
 const WALL_MS = 5000;
-const wall = { group: wallOf(SCREEN), mode: 'own' };
-const effectiveScreen = () => wall.group && wall.mode !== 'own' && WALLS[wall.group] ? WALLS[wall.group].screen : SCREEN;
+const wall = { group: wallOf(SCREEN), mode: defaultWallMode(wallOf(SCREEN)) };
+const isMirrorGroup = () => wall.group && wall.mode === 'sync' && WALLS[wall.group];
+const effectiveScreen = () => isMirrorGroup() || (wall.group && wall.mode !== 'own' && WALLS[wall.group]) ? WALLS[wall.group].screen : SCREEN;
+const leadOrientation = () => {
+  const group = WALLS[wall.group], lead = group?.devices?.[group.screen];
+  return lead && lead.w >= lead.h ? 'landscape' : 'portrait';
+};
 const exclusions = createExclusions({ getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) }, SCREEN);
 const NATIVE = params.get('native') === '1';
 const API = /^https:\/\/(www\.)?admira\.tv$/.test(location.origin) ? '' : 'https://admira.tv';
@@ -532,7 +538,8 @@ function program() {
   priorityTurn=null;
   if (twinSelection !== null || !plan || pausedAt !== null) return;
   if (plan.power === 'off') return clear('off');
-  if (plan.variants || plan.item) {
+  // En espejo no manda un playout clavado en la pantalla propia (corsair-galleon-100); sólo el de la líder.
+  if ((plan.variants || plan.item) && !(isMirrorGroup() && plan.screen && plan.screen !== effectiveScreen())) {
     setTrack('landscape', plan.variants?.landscape || plan.item);
     const elapsed = serverNow() - Number(plan.updatedAt);
     if (plan.updatedAt && Number.isFinite(elapsed)) syncTrack(tracks.landscape, Math.max(0, elapsed));
@@ -556,15 +563,18 @@ async function pollWall() {
     const next = await fetch(API + '/api/wall?screen=' + SCREEN, { cache: 'no-store', signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.json() : null);
     if (next && next.group && Object.hasOwn(WALLS, next.group) && validWallMode(next.mode) && (next.mode !== wall.mode || next.group !== wall.group)) {
       const before = effectiveScreen();
+      const wasMirror = isMirrorGroup();
       wall.group = next.group;
       wall.mode = next.mode;
-      if (effectiveScreen() !== before) {
+      if (effectiveScreen() !== before || wasMirror !== Boolean(isMirrorGroup())) {
         sources = { draft: null, auto: [], tagged: [] };
         playlist = { rev: null, name: '', slots: [], ids: [] };
         jump = { ms: 0, rev: null };
-        if (onAir.source === 'playlist') clear('playlist');
+        plan = null;
+        if (onAir.source === 'playlist' || onAir.source === 'playout') clear('playlist');
         void refreshPlaylist();
         void refreshStock();
+        void refreshPlayout();
       } else { composePlaylist(); }
     }
   } catch {
@@ -577,7 +587,7 @@ async function pollWall() {
 async function refreshPlayout() {
   const start = Date.now();
   try {
-    const response = await fetch(API + '/api/playout?screen=' + SCREEN, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    const response = await fetch(API + '/api/playout?screen=' + (isMirrorGroup() ? effectiveScreen() : SCREEN), { cache: 'no-store', signal: AbortSignal.timeout(5000) });
     if (response.ok) {
       const next = await response.json();
       if (next.ok) {
@@ -649,21 +659,24 @@ function composePlaylist() {
     seen.add(id);
     extra.push(item);
   }
-  const baseRevision = String(draft.rev) + (extra.length ? '+' + extra.map(item => item.stockId || item.id).join(',') : '') + '|excluded:' + exclusions.revision();
+  const mirroring = Boolean(isMirrorGroup());
+  const baseRevision = String(draft.rev) + (extra.length ? '+' + extra.map(item => item.stockId || item.id).join(',') : '') + (mirroring ? '|mirror:' + leadOrientation() : '|excluded:' + exclusions.revision());
   const events=[priorityState.emergency,...priorityState.front,...priorityState.tail].filter(Boolean);
   const rev=baseRevision+'|priority:'+events.map(item=>item.event).join(',');
   if (rev === playlist.rev) return;
-  const baseItems = [...draft.items, ...extra].filter(item => !exclusions.has(item));
-  const items = AdmiraImportPriority.ordered(baseItems,priorityState);
+  // En espejo no aplican las exclusiones locales del Galleon: la lista tiene que ser la de la líder.
+  const baseItems = (mirroring ? [...draft.items, ...extra] : [...draft.items, ...extra].filter(item => !exclusions.has(item)));
+  const items = mirroring ? baseItems : AdmiraImportPriority.ordered(baseItems,priorityState);
   // Continuidad: si la pieza en antena sigue en la playlist nueva, sigue por donde iba (el ciclo anclado al reloj
   // saltaría a cualquier sitio al cambiar de longitud). Si no está, se vuelve al reloj puro.
-  const before = onAir.source === 'playlist' && pausedAt === null ? slotAt(playlist.slots, serverNow() + jump.ms) : null;
-  const slots = pairPlaylist(items);
+  // En espejo el reloj es sólo el del servidor: un salto antiguo del Galleon no secuestra el turno.
+  const before = onAir.source === 'playlist' && pausedAt === null && !mirroring ? slotAt(playlist.slots, serverNow() + jump.ms) : null;
+  const slots = mirroring ? composeMirrorSlots(items, leadOrientation()) : pairPlaylist(items);
   // ids de todas las piezas (el adaptador celebra las que entran nuevas: jingle de recreativa y anillos parpadeando)
   playlist = { rev, name: String(draft.name || ''), slots, ids: [...new Set(items.map(item => String(item.stockId || item.id || '')).filter(Boolean))] };
   const sameId = slot => String(trackOf(slot.landscape)?.id || '') === onAir.id;
   const keep = before && onAir.id ? slots.findIndex(sameId) : -1;
-  jump = { ms: keep >= 0 ? rebaseMs(slots, keep, before.offsetMs, serverNow()) : 0, rev };
+  jump = { ms: mirroring ? 0 : (keep >= 0 ? rebaseMs(slots, keep, before.offsetMs, serverNow()) : 0), rev };
   program();
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cycleMs, familyKey, jumpOffsetMs, linked, navigatorWindow, orientationOf, pairPlaylist, rebaseMs, screenTagKeys, slotAt, taggedForScreen, trackOf, SCREEN_ALIASES } from './assets/galleon-schedule.mjs';
+import { composeMirrorSlots, cycleMs, familyKey, jumpOffsetMs, linked, navigatorWindow, orientationOf, pairPlaylist, rebaseMs, screenTagKeys, slotAt, taggedForScreen, trackOf, SCREEN_ALIASES } from './assets/galleon-schedule.mjs';
 
 const H = { id: '1794501557972-tiftm4', stockId: '1794501557972-tiftm4', title: 'Así Sonaba 1985… Cuando los 80s No Tenían Competencia · Adaptación · 16:9 · Admira', seconds: 183, asset: 'https://api.admira.store/stock/asset/1794501557972-tiftm4?v=51154428', assetType: 'video', tags: ['horizontal', 'good'] };
 const V = { id: '1794427190641-t7e6p3', stockId: '1794427190641-t7e6p3', title: 'Así Sonaba 1985… Cuando los 80s No Tenían Competencia · 16:9 · subtítulos ES · 9:16', seconds: 179, asset: 'https://api.admira.store/stock/asset/1794427190641-t7e6p3?v=76206571', assetType: 'video', tags: ['vertical', 'formato-alterno'] };
@@ -30,7 +30,7 @@ test('dos piezas están enlazadas por par-<id> o externalRef en cualquier sentid
   assert.equal(linked(H, ZOO_V), false);
 });
 
-test('la playlist se empareja H·V por enlace, por familia o por vecindad; sin pareja la pieza ocupa las dos superficies', () => {
+test('la playlist se empareja H·V por enlace o por familia; sin pareja la pieza ocupa las dos superficies', () => {
   const solo = { id: 'solo', title: 'Pieza sola', seconds: 10, asset: 'https://stock.admira.store/stock/solo/asset.mp4', assetType: 'video', tags: ['vertical'] };
   const vecinoH = { id: 'vh', title: 'Vecino horizontal', seconds: 8, asset: 'https://stock.admira.store/stock/vh/asset.mp4', assetType: 'video', tags: ['horizontal'] };
   const vecinoV = { id: 'vv', title: 'Otro título', seconds: 12, asset: 'https://stock.admira.store/stock/vv/asset.mp4', assetType: 'video', tags: ['vertical'] };
@@ -39,11 +39,59 @@ test('la playlist se empareja H·V por enlace, por familia o por vecindad; sin p
     [H.id, V.id, true, 183],
     [ZOO_H.id, ZOO_V.id, true, 23],
     ['solo', 'solo', false, 10],
-    ['vh', 'vv', true, 12],
+    ['vh', 'vh', false, 8],
+    ['vv', 'vv', false, 12],
   ]);
   assert.equal(slots[0].title, V.title);
+  // El emparejado por vecindad (títulos distintos, sin par-) queda opt-in: era el que unía 1985 con ROCKY.
+  const legacy = pairPlaylist([V, ZOO_V, H, solo, ZOO_H, vecinoH, vecinoV], { allowNeighbor: true });
+  assert.deepEqual(legacy.map(slot => [slot.landscape.id, slot.portrait.id, slot.paired, slot.seconds]), [
+    [H.id, V.id, true, 183],
+    [ZOO_H.id, ZOO_V.id, true, 23],
+    ['solo', 'solo', false, 10],
+    ['vh', 'vv', true, 12],
+  ]);
   assert.deepEqual(pairPlaylist([]), []);
   assert.deepEqual(pairPlaylist(null), []);
+});
+
+test('en espejo el Galleon no emite ROCKY en el turno de Así Sonaba 1985 (t1380u)', () => {
+  const landscape1985 = { id: '1794501557972-tiftm4', title: 'Así Sonaba 1985… Cuando los 80s No Tenían Competencia · Adaptación · 16:9 · Admira', seconds: 183, asset: 'https://stock.admira.store/stock/1794501557972-tiftm4/asset.mp4', assetType: 'video', tags: ['horizontal', 'landscape', 'par-1794420054070-qsvrm2', '1985'] };
+  const portrait1985 = { id: '1794420054070-qsvrm2', title: 'Así Sonaba 1985… Cuando los 80s No Tenían Competencia', seconds: 183, asset: 'https://stock.admira.store/stock/1794420054070-qsvrm2/asset.mp4', assetType: 'video', tags: ['vertical', 'portrait', 'par-1794420054070-qsvrm2', '1985'] };
+  const rocky = { id: '1795370751141-pg7txq', title: 'ROCKY music compilation for training', seconds: 10, secondsGuessed: true, asset: 'https://stock.admira.store/stock/1795370751141-pg7txq/asset.mp4', assetType: 'video', tags: ['horizontal', 'iphone'] };
+  const year = (id, title) => ({ id, title, seconds: 10, secondsGuessed: true, asset: 'https://stock.admira.store/stock/' + id + '/asset.mp4', assetType: 'video', tags: ['vertical', 'portrait', 'iphone'] });
+  const y1992 = year('1795372429348-2m7iq7', 'Top 10 de 1992 en 1 Minuto Vol.2');
+  const y1993 = year('1795372650940-zwinsa', 'Top 10 de 1993 en 1 Minuto Vol.3');
+  const y1994 = year('1795372941814-o6h6dv', 'Top 10 best songs of 1994');
+  const y1995 = year('1795373105833-4upjam', 'Top 10 best songs of 1995');
+  const idsOf = slots => slots.map(slot => [slot.landscape.id, slot.portrait.id, slot.seconds, slot.paired]);
+
+  // El emparejado antiguo por vecindad, si faltaba la adaptación 16:9, clavaba ROCKY en el turno 1 con el título de 1985.
+  const hijack = pairPlaylist([portrait1985, rocky, y1992, y1993, y1994, y1995], { allowNeighbor: true });
+  assert.equal(hijack[0].landscape.id, rocky.id);
+  assert.equal(hijack[0].portrait.id, portrait1985.id);
+  assert.equal(hijack[0].title, portrait1985.title);
+  assert.equal(hijack.length, 5);
+
+  const full = composeMirrorSlots([landscape1985, portrait1985, rocky, y1992, y1993, y1994, y1995], 'portrait');
+  assert.deepEqual(idsOf(full), [
+    [landscape1985.id, portrait1985.id, 183, true],
+    [y1992.id, y1992.id, 10, false],
+    [y1993.id, y1993.id, 10, false],
+    [y1994.id, y1994.id, 10, false],
+    [y1995.id, y1995.id, 10, false],
+  ]);
+  assert.equal(full.some(slot => slot.landscape.id === rocky.id || slot.portrait.id === rocky.id), false);
+
+  // Aunque falte la rendición 16:9, el espejo sigue en 1985 (vertical) 183 s y no arrastra a ROCKY.
+  const partial = composeMirrorSlots([portrait1985, rocky, y1992, y1993, y1994, y1995], 'portrait');
+  assert.deepEqual(idsOf(partial), [
+    [portrait1985.id, portrait1985.id, 183, false],
+    [y1992.id, y1992.id, 10, false],
+    [y1993.id, y1993.id, 10, false],
+    [y1994.id, y1994.id, 10, false],
+    [y1995.id, y1995.id, 10, false],
+  ]);
 });
 
 test('el turno en antena se calcula desde la época del servidor: dos players con el mismo reloj coinciden', () => {

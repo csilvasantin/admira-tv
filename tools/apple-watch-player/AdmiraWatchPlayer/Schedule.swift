@@ -90,8 +90,9 @@ struct Slot {
 
 private func secondsOf(_ item: PlaylistItem?) -> Double { max(0, item?.seconds ?? 0) }
 
-/// Turnos H·V: cada pieza busca su pareja de la otra orientación (enlazada, misma familia, vecina). Igual que pairPlaylist.
-func pairPlaylist(_ items: [PlaylistItem]) -> [Slot] {
+/// Turnos H·V: cada pieza busca su pareja de la otra orientación (enlazada o misma familia). Igual que pairPlaylist.
+/// La vecina inmediata (sin enlace ni familia) no se usa por defecto: unía el 1985 vertical con ROCKY (t1380u).
+func pairPlaylist(_ items: [PlaylistItem], allowNeighbor: Bool = false) -> [Slot] {
     var used = [Bool](repeating: false, count: items.count)
     let orientations = items.map(orientationOf)
     var slots: [Slot] = []
@@ -103,7 +104,7 @@ func pairPlaylist(_ items: [PlaylistItem]) -> [Slot] {
             let candidates = items.indices.filter { !used[$0] && orientations[$0] == opposite }
             mate = candidates.first { linked(item, items[$0]) }
                 ?? candidates.first { !familyKey(items[$0]).isEmpty && familyKey(items[$0]) == familyKey(item) }
-                ?? candidates.first { $0 == index + 1 }
+                ?? (allowNeighbor ? candidates.first { $0 == index + 1 } : nil)
         }
         if let mate { used[mate] = true }
         let mateItem = mate.map { items[$0] }
@@ -113,6 +114,29 @@ func pairPlaylist(_ items: [PlaylistItem]) -> [Slot] {
                           guessed: item.secondsGuessed || (mateItem?.secondsGuessed ?? false)))
     }
     return slots
+}
+
+/// Turnos de un espejo (modo sync): misma lista y duraciones que la pantalla líder. Descarta las piezas sueltas
+/// de la orientación contraria (ROCKY horizontal etiquetado #iphone no secuestra el turno de 1985).
+func composeMirrorSlots(_ items: [PlaylistItem], leadOrientation: String = "portrait") -> [Slot] {
+    let lead = leadOrientation == "landscape" ? "landscape" : "portrait"
+    return pairPlaylist(items, allowNeighbor: false).compactMap { slot in
+        if !slot.paired {
+            let piece = (lead == "portrait" ? slot.portrait : slot.landscape) ?? slot.landscape ?? slot.portrait
+            let orientation = piece.map(orientationOf) ?? ""
+            if !orientation.isEmpty && orientation != lead { return nil }
+        }
+        let leadItem: PlaylistItem? = {
+            if let item = (lead == "portrait" ? slot.portrait : slot.landscape), orientationOf(item) == lead { return item }
+            if let item = slot.portrait, orientationOf(item) == lead { return item }
+            if let item = slot.landscape, orientationOf(item) == lead { return item }
+            return (lead == "portrait" ? slot.portrait : slot.landscape) ?? slot.landscape ?? slot.portrait
+        }()
+        var next = slot
+        next.seconds = max(secondsOf(leadItem), 2)
+        next.guessed = leadItem?.secondsGuessed ?? false
+        return next
+    }
 }
 
 // Milisegundos en Int64: en watchOS (arm64_32) Int es de 32 bits y los ms de época lo desbordan (fallo fatal, 22-nov-2026).

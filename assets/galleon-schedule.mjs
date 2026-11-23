@@ -55,11 +55,17 @@ const secondsOf = item => Math.max(0, Number(item?.seconds) || 0);
 const opposite = orientation => orientation === 'landscape' ? 'portrait' : 'landscape';
 
 /**
- * Convierte la playlist en turnos H·V. Cada pieza busca su pareja de la otra orientación: primero la enlazada,
- * luego la de la misma familia (mismo título sin formato), luego la vecina inmediata. Sin pareja, la misma pieza
- * ocupa las dos superficies. El turno dura lo que la versión más larga.
+ * Convierte la playlist en turnos H·V. Cada pieza busca su pareja de la otra orientación: primero la enlazada
+ * (etiqueta par-<id> o externalRef), luego la de la misma familia (mismo título sin formato). Sin pareja, la
+ * misma pieza ocupa las dos superficies. El turno dura lo que la versión más larga.
+ *
+ * La «vecina inmediata» (dos piezas seguidas de orientación contraria, sin enlace ni familia) ya no se usa por
+ * defecto: mezclaba un vertical de la playlist del iPhone («Así Sonaba 1985…») con un horizontal suelto etiquetado
+ * #iphone (ROCKY, 25 min) y el Galleon emitía ese id con el título y el turno del 1985 (23-nov-2026, t1380u).
+ * Pásase { allowNeighbor: true } sólo en pruebas del comportamiento antiguo.
  */
-export function pairPlaylist(items) {
+export function pairPlaylist(items, options = {}) {
+  const allowNeighbor = options?.allowNeighbor === true;
   const rows = (Array.isArray(items) ? items : []).filter(item => item && typeof item === 'object')
     .map((item, index) => ({ item, index, orientation: orientationOf(item), used: false }));
   const slots = [];
@@ -71,7 +77,7 @@ export function pairPlaylist(items) {
       const candidates = rows.filter(other => !other.used && other.orientation === opposite(row.orientation));
       mate = candidates.find(other => linked(row.item, other.item))
         || candidates.find(other => familyKey(other.item) && familyKey(other.item) === familyKey(row.item))
-        || candidates.find(other => other.index === row.index + 1)
+        || (allowNeighbor ? candidates.find(other => other.index === row.index + 1) : null)
         || null;
     }
     if (mate) mate.used = true;
@@ -87,6 +93,32 @@ export function pairPlaylist(items) {
     });
   }
   return slots;
+}
+
+/**
+ * Turnos de un espejo (modo sync): la misma lista, el mismo orden y las mismas duraciones que ve la pantalla
+ * líder. Empareja sólo por enlace o familia. Descarta las piezas sueltas de la orientación contraria a la líder
+ * (un horizontal etiquetado #iphone no entra como turno propio ni impone su duración). La duración es la de la
+ * rendición líder, para que el reloj no se desvíe si la otra rendición dura más.
+ */
+export function composeMirrorSlots(items, leadOrientation = 'portrait') {
+  const lead = leadOrientation === 'landscape' ? 'landscape' : 'portrait';
+  return pairPlaylist(items, { allowNeighbor: false }).filter(slot => {
+    if (slot.paired) return true;
+    const piece = slot[lead] || slot.landscape || slot.portrait;
+    const orientation = orientationOf(piece);
+    return !orientation || orientation === lead;
+  }).map(slot => {
+    const leadItem = orientationOf(slot[lead]) === lead ? slot[lead]
+      : orientationOf(slot.portrait) === lead ? slot.portrait
+      : orientationOf(slot.landscape) === lead ? slot.landscape
+      : slot[lead] || slot.landscape || slot.portrait;
+    return {
+      ...slot,
+      seconds: Math.max(secondsOf(leadItem), 2),
+      guessed: Boolean(leadItem?.secondsGuessed),
+    };
+  });
 }
 
 export function cycleMs(slots) {

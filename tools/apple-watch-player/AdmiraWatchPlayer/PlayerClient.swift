@@ -169,7 +169,7 @@ final class PlayerClient: ObservableObject {
     // ── Señal de la flota ──
     private func refreshPlayout() async {
         let start = Date()
-        guard let next = await get(PlayerClient.base.appendingPathComponent("api/playout").appending(queryItems: [.init(name: "screen", value: PlayerClient.screen)]), PlayoutPlan.self), next.ok == true else {
+        guard let next = await get(PlayerClient.base.appendingPathComponent("api/playout").appending(queryItems: [.init(name: "screen", value: effectiveScreen)]), PlayoutPlan.self), next.ok == true else {
             if Date().timeIntervalSince(lastOk) > 10 { conn = .offline }
             if plan == nil { plan = .autonomous; program() } // sin red y sin nada guardado: la playlist propia manda igual
             return
@@ -216,11 +216,16 @@ final class PlayerClient: ObservableObject {
         for item in auto + tagged where !item.identity.isEmpty && !seen.contains(item.identity) { seen.insert(item.identity); extra.append(item) }
         let nextRev = String(Int64(draft.rev ?? 0)) + (extra.isEmpty ? "" : "+" + extra.map(\.identity).joined(separator: ","))
         guard nextRev != rev else { return }
-        let before = onAir.source == "playlist" && pausedAt == nil ? slotAt(slots, nowMs: serverNowMs + jumpMs) : nil
-        let next = pairPlaylist(draft.items + extra)
+        let mirroring = wallMode == "sync"
+        let before = onAir.source == "playlist" && pausedAt == nil && !mirroring ? slotAt(slots, nowMs: serverNowMs + jumpMs) : nil
+        let lead: String = {
+            if let rect = Wall.groups[wallGroup]?.devices[Wall.groups[wallGroup]?.screen ?? ""] { return rect.w >= rect.h ? "landscape" : "portrait" }
+            return "portrait"
+        }()
+        let next = mirroring ? composeMirrorSlots(draft.items + extra, leadOrientation: lead) : pairPlaylist(draft.items + extra)
         let keep = before != nil && onAir.track != nil ? next.firstIndex { $0.face?.id == onAir.track?.id } : nil
         slots = next; rev = nextRev; playlistName = draft.name ?? ""
-        jumpMs = keep.map { rebaseMs(next, index: $0, offsetMs: before!.offsetMs, nowMs: serverNowMs) } ?? 0
+        jumpMs = mirroring ? 0 : (keep.map { rebaseMs(next, index: $0, offsetMs: before!.offsetMs, nowMs: serverNowMs) } ?? 0)
         jumpRev = rev
         program()
         persist()
