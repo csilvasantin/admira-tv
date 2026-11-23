@@ -15,10 +15,12 @@ export function followingLead(wallMode, effectiveScreen, screen) {
   return wallMode === 'sync' && Boolean(effectiveScreen) && effectiveScreen !== screen;
 }
 
-/** Instante del latido: playback.at, si no lastSeen. */
+/** Instante del latido: el más reciente entre lastSeen y playback.at. */
 export function leadSeenAt(nowDoc) {
-  const at = Number(nowDoc?.item?.playback?.at ?? nowDoc?.lastSeen);
-  return Number.isFinite(at) ? at : null;
+  const at = Number(nowDoc?.item?.playback?.at);
+  const seen = Number(nowDoc?.lastSeen);
+  const candidates = [at, seen].filter(Number.isFinite);
+  return candidates.length ? Math.max(...candidates) : null;
 }
 
 /** El líder está vivo, trae item.id y el latido no tiene más de maxAgeMs. */
@@ -79,4 +81,43 @@ export function shouldSeek(currentSeconds, targetSeconds, tolerance = LEAD_SEEK_
   if (!Number.isFinite(targetSeconds)) return false;
   if (!Number.isFinite(currentSeconds)) return true;
   return Math.abs(currentSeconds - targetSeconds) > tolerance;
+}
+
+/** Latido de /api/device-state (el iPhone lo actualiza cada segundo; /signage/now a veces llega con retraso). */
+export function leadFromDeviceState(doc) {
+  const state = doc?.state;
+  if (!state?.id) return null;
+  const at = Number(state.at ?? state.received);
+  return {
+    item: {
+      id: String(state.id),
+      title: String(state.title || ''),
+      playlist: { index: state.index, total: state.total },
+      playback: { at: Number.isFinite(at) ? at : undefined, paused: Boolean(state.paused) },
+    },
+    lastSeen: Number(state.received ?? state.at) || null,
+    source: 'device-state',
+  };
+}
+
+/**
+ * Combina /signage/now y /api/device-state: manda el más fresco; si los dos hablan de la misma pieza,
+ * se conservan los seconds del now para alinear el segundo.
+ */
+export function mergeLeadDocs(nowDoc, stateDoc, nowMs) {
+  const fromState = leadFromDeviceState(stateDoc);
+  const nowFresh = leadIsFresh(nowDoc, nowMs);
+  const stateFresh = leadIsFresh(fromState, nowMs);
+  const sameId = Boolean(nowDoc?.item?.id && fromState?.item?.id && String(nowDoc.item.id) === String(fromState.item.id));
+  const nowHasSeconds = Number.isFinite(Number(nowDoc?.item?.playback?.seconds));
+  // Aunque /signage/now lleve más de 20 s, si el device-state confirma la misma pieza se pueden extrapolar sus seconds.
+  if (stateFresh && sameId && nowHasSeconds) {
+    const seen = Math.max(leadSeenAt(nowDoc) || 0, leadSeenAt(fromState) || 0);
+    const playback = { ...(nowDoc.item.playback || {}), paused: fromState.item.playback?.paused };
+    return { ...nowDoc, lastSeen: seen, item: { ...nowDoc.item, playback }, source: 'now+state' };
+  }
+  if (nowFresh && stateFresh && !sameId) return fromState;
+  if (stateFresh) return fromState;
+  if (nowFresh) return { ...nowDoc, source: 'now' };
+  return null;
 }

@@ -4,7 +4,7 @@ import { composeMirrorSlots } from './assets/galleon-schedule.mjs';
 import {
   LEAD_FRESH_MS, LEAD_SEEK_TOLERANCE_S,
   followingLead, leadIsFresh, leadSeenAt, slotForLeadItem, slotIds, leadTrack,
-  leadPositionSeconds, shouldSeek,
+  leadPositionSeconds, shouldSeek, leadFromDeviceState, mergeLeadDocs,
 } from './assets/galleon-lead.mjs';
 
 const landscape1985 = { id: '1794501557972-tiftm4', stockId: '1794501557972-tiftm4', title: 'Así Sonaba 1985… Cuando los 80s No Tenían Competencia · Adaptación · 16:9 · Admira', seconds: 183, asset: 'https://stock.admira.store/stock/1794501557972-tiftm4/asset.mp4', assetType: 'video', tags: ['horizontal', 'landscape', 'par-1794420054070-qsvrm2'] };
@@ -73,4 +73,42 @@ test('si el líder se queda mudo más de 20 s el seguimiento no aplica (cae al r
   assert.equal(leadIsFresh(stale, now), false);
   // Con el líder fresco sí habría slot; el player sólo lo usa si leadIsFresh es verdadero.
   assert.equal(slotForLeadItem(slots, stale.item).index, 1);
+});
+
+test('si /signage/now se queda atrás, se sigue el device-state fresco del iPhone', () => {
+  const now = 1_800_000_100_000;
+  const staleNow = { item: { id: '1992', title: '1992', playback: { at: now - 60_000, seconds: 3.8, paused: false } }, lastSeen: now - 60_000 };
+  const state = { state: { received: now - 800, at: now - 820, id: '1993', title: '1993', index: 2, total: 5, paused: false } };
+  assert.equal(leadIsFresh(staleNow, now), false);
+  assert.equal(leadFromDeviceState(state).item.id, '1993');
+  assert.equal(leadIsFresh(leadFromDeviceState(state), now), true);
+  const merged = mergeLeadDocs(staleNow, state, now);
+  assert.equal(merged.item.id, '1993');
+  assert.equal(merged.source, 'device-state');
+});
+
+test('si now y device-state coinciden en la pieza, se conservan los seconds del now', () => {
+  const now = 1_800_000_100_000;
+  const freshNow = { item: { id: '1992', title: '1992', playback: { at: now - 3_000, seconds: 8, paused: false } }, lastSeen: now - 3_000 };
+  const state = { state: { received: now - 400, at: now - 420, id: '1992', title: '1992', index: 1, total: 5, paused: false } };
+  const merged = mergeLeadDocs(freshNow, state, now);
+  assert.equal(merged.item.id, '1992');
+  assert.equal(merged.item.playback.seconds, 8);
+  assert.equal(merged.source, 'now+state');
+  assert.equal(leadPositionSeconds(merged.item.playback, now), 11);
+  assert.equal(mergeLeadDocs(freshNow, { state: {} }, now).source, 'now');
+  assert.equal(mergeLeadDocs({ item: {} }, {}, now), null);
+});
+
+test('aunque /signage/now lleve más de 20 s, si es la misma pieza se extrapolan sus seconds', () => {
+  const now = 1_800_000_100_000;
+  const staleNow = { item: { id: '1993', title: '1993', playback: { at: now - 60_000, seconds: 3.8, paused: false } }, lastSeen: now - 60_000 };
+  const state = { state: { received: now - 500, at: now - 520, id: '1993', title: '1993', index: 2, total: 5, paused: false } };
+  assert.equal(leadIsFresh(staleNow, now), false);
+  const merged = mergeLeadDocs(staleNow, state, now);
+  assert.equal(merged.source, 'now+state');
+  assert.equal(merged.item.id, '1993');
+  assert.equal(merged.item.playback.seconds, 3.8);
+  assert.ok(leadIsFresh(merged, now));
+  assert.ok(Math.abs(leadPositionSeconds(merged.item.playback, now) - 63.8) < 0.01);
 });
