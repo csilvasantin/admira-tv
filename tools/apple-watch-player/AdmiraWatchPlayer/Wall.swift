@@ -20,7 +20,7 @@ enum Wall {
     ]
     static func isMember(_ screen: String) -> Bool { groups.values.contains { $0.devices[screen] != nil } }
     static func box(of group: String) -> (w: Double, h: Double) {
-        let devices = groups[group]?.devices.values ?? []
+        let devices: [WallRect] = groups[group].map { Array($0.devices.values) } ?? []
         return (devices.map { $0.x + $0.w }.max() ?? 0, devices.map { $0.y + $0.h }.max() ?? 0)
     }
 
