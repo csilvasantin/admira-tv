@@ -24,7 +24,7 @@ import { createExclusions } from './galleon-exclusions.mjs';
 import { wrapTitle } from './galleon-layout.mjs';
 import { paintLcd, paintKeys } from './galleon-layout.mjs';
 import { composeMirrorSlots, jumpOffsetMs, navigatorWindow, pairPlaylist, rebaseMs, slotAt, taggedForScreen, trackOf } from './galleon-schedule.mjs';
-import { LEAD_OVERRIDE_MS, LEAD_POLL_MS, followingLead, leadIsFresh, leadPositionSeconds, leadTrack, shouldSeek, slotForLeadItem } from './galleon-lead.mjs';
+import { LEAD_OVERRIDE_MS, LEAD_POLL_MS, followingLead, leadIsFresh, leadPositionSeconds, leadTrack, mergeLeadDocs, shouldSeek, slotForLeadItem } from './galleon-lead.mjs';
 import { WALLS, defaultWallMode, validWallMode, wallOf } from './wall.mjs';
 
 const params = new URLSearchParams(location.search);
@@ -55,7 +55,7 @@ let exporting = false;
 let playing = false;
 let twinSelection = null;
 let plan = null;
-let leadNow = null; // último /signage/now de la pantalla efectiva (iphone-pro-max)
+let leadNow = null; // latido combinado /signage/now + /api/device-state de la pantalla efectiva
 let leadOverrideUntil = 0; // tras una tecla o la rueda, se sujeta el salto local unos segundos
 let physical = null;
 const requestedWheels = new Map();
@@ -584,11 +584,14 @@ function program() {
 async function refreshLead() {
   try {
     if (!followingLead(wall.mode, effectiveScreen(), SCREEN)) { leadNow = null; return; }
-    const response = await fetch(NOW_API + '?screen=' + encodeURIComponent(effectiveScreen()), { cache: 'no-store', signal: AbortSignal.timeout(5000) });
-    if (response.ok) {
-      const next = await response.json();
-      if (next && next.item) leadNow = next;
-    }
+    const screen = encodeURIComponent(effectiveScreen());
+    const options = { cache: 'no-store', signal: AbortSignal.timeout(5000) };
+    const [nowDoc, stateDoc] = await Promise.all([
+      fetch(NOW_API + '?screen=' + screen, options).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(API + '/api/device-state?screen=' + screen, options).then(r => r.ok ? r.json() : null).catch(() => null),
+    ]);
+    const merged = mergeLeadDocs(nowDoc, stateDoc, serverNow());
+    if (merged) leadNow = merged;
   } catch {
     // Sin red: se conserva el último latido; a los 20 s deja de estar fresco y se vuelve al reloj de servidor.
   } finally {

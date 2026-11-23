@@ -21,13 +21,16 @@ test('el player emite en autónomo desde su playlist propia y cede al playout (C
   assert.match(player, /\/api\/playout\?screen=' \+ \(isMirrorGroup\(\) \? effectiveScreen\(\) : SCREEN\)/);
   assert.match(player, /jump = \{ ms: mirroring \? 0/);
   assert.match(player, /from '\.\/galleon-lead\.mjs'/);
-  assert.match(player, /NOW_API \+ '\?screen=' \+ encodeURIComponent\(effectiveScreen\(\)\)/);
+  assert.match(player, /NOW_API \+ '\?screen=' \+ screen/);
   assert.match(player, /followingLead\(wall\.mode, effectiveScreen\(\), SCREEN\) && leadIsFresh\(leadNow, serverNow\(\)\)/);
   assert.match(player, /slotForLeadItem\(playlist\.slots, leadNow\.item\)/);
   assert.match(player, /leadPositionSeconds\(playback, serverNow\(\), playback\.paused\)/);
   assert.match(player, /shouldSeek\(media\.currentTime, target\)/);
   assert.match(player, /void refreshLead\(\)/);
   assert.match(player, /leadOverrideUntil = serverNow\(\) \+ LEAD_OVERRIDE_MS/);
+  assert.match(player, /mergeLeadDocs\(nowDoc, stateDoc, serverNow\(\)\)/);
+  assert.match(player, /\/api\/device-state\?screen=' \+ screen/);
+
 
 
   assert.match(player, /\/api\/wall\?screen=' \+ SCREEN/);
