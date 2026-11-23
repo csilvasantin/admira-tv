@@ -20,6 +20,15 @@ test('el player emite en autónomo desde su playlist propia y cede al playout (C
   assert.match(player, /composeMirrorSlots\(items, leadOrientation\(\)\)/);
   assert.match(player, /\/api\/playout\?screen=' \+ \(isMirrorGroup\(\) \? effectiveScreen\(\) : SCREEN\)/);
   assert.match(player, /jump = \{ ms: mirroring \? 0/);
+  assert.match(player, /from '\.\/galleon-lead\.mjs'/);
+  assert.match(player, /NOW_API \+ '\?screen=' \+ encodeURIComponent\(effectiveScreen\(\)\)/);
+  assert.match(player, /followingLead\(wall\.mode, effectiveScreen\(\), SCREEN\) && leadIsFresh\(leadNow, serverNow\(\)\)/);
+  assert.match(player, /slotForLeadItem\(playlist\.slots, leadNow\.item\)/);
+  assert.match(player, /leadPositionSeconds\(playback, serverNow\(\), playback\.paused\)/);
+  assert.match(player, /shouldSeek\(media\.currentTime, target\)/);
+  assert.match(player, /void refreshLead\(\)/);
+  assert.match(player, /leadOverrideUntil = serverNow\(\) \+ LEAD_OVERRIDE_MS/);
+
 
   assert.match(player, /\/api\/wall\?screen=' \+ SCREEN/);
   assert.match(player, /from '\.\/wall\.mjs'/);
@@ -180,7 +189,7 @@ test('cuando entra una pieza nueva en la playlist suena un jingle de recreativa 
 test('al recomponer la playlist o aprender una duración, la pieza en antena no salta: se rebasa el reloj (16-nov-2026)', () => {
   assert.match(player, /const before = onAir\.source === 'playlist' && pausedAt === null && !mirroring \? slotAt\(playlist\.slots, serverNow\(\) \+ jump\.ms\) : null;/);
   assert.match(player, /jump = \{ ms: mirroring \? 0 : \(keep >= 0 \? rebaseMs\(slots, keep, before\.offsetMs, serverNow\(\)\) : 0\), rev \};/);
-  assert.match(player, /if \(at\) jump = \{ ms: rebaseMs\(playlist\.slots, at\.index, at\.offsetMs, serverNow\(\)\), rev: playlist\.rev \};/);
+  assert.match(player, /if \(at && !\(followingLead\(wall\.mode, effectiveScreen\(\), SCREEN\) && leadIsFresh\(leadNow, serverNow\(\)\)\)\) jump = \{ ms: rebaseMs\(playlist\.slots, at\.index, at\.offsetMs, serverNow\(\)\), rev: playlist\.rev \};/);
   assert.match(player, /learnDuration\(at\.slot, tracks\.landscape, at\);/);
 });
 
