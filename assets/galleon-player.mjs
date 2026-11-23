@@ -7,9 +7,10 @@ import './import-priorities.js';
 // (dos filas de arriba) y las 6 siguientes (dos de abajo); tocar una tecla salta a esa pieza. Sólo hay una pista de
 // vídeo (la horizontal): la vertical ya no se decodifica, y las teclas sólo se repintan al cambiar de pieza.
 //   · playout (/api/playout): Custom · Dual H·V o extendido mandan, como en cualquier pantalla (sin saltos);
-//   · pared /api/wall (grupo iphone-galleon, modo sync): exactamente la playlist del iPhone Pro Max (mismos ítems,
-//     orden y duraciones), anclada al reloj del servidor, sin tagged/playout propios del Galleon ni emparejado por
-//     vecindad (23-nov-2026, t1380u);
+//   · pared /api/wall (grupo iphone-galleon, modo sync): exactamente la playlist del iPhone Pro Max, y si el latido
+//     de iphone-pro-max es reciente (<20 s) el teclado pinta ese mismo turno (rendición landscape si la hay) al mismo
+//     segundo; si el líder se cae, vuelve al reloj de servidor (23-nov-2026). Una tecla o la rueda sujetan el salto
+//     local 8 s y luego el seguimiento se reanuda;
 //   · autónomo: la playlist propia del teclado (/api/playlist?screen=…) emparejada H·V y anclada al reloj del
 //     servidor (assets/galleon-schedule.mjs); un salto por tecla desplaza ese reloj hasta la siguiente revisión.
 // El gemelo de admira.store se suscribe por postMessage (subscribe/select/live → frame/ended). El adaptador USB
@@ -23,6 +24,7 @@ import { createExclusions } from './galleon-exclusions.mjs';
 import { wrapTitle } from './galleon-layout.mjs';
 import { paintLcd, paintKeys } from './galleon-layout.mjs';
 import { composeMirrorSlots, jumpOffsetMs, navigatorWindow, pairPlaylist, rebaseMs, slotAt, taggedForScreen, trackOf } from './galleon-schedule.mjs';
+import { LEAD_OVERRIDE_MS, LEAD_POLL_MS, followingLead, leadIsFresh, leadPositionSeconds, leadTrack, shouldSeek, slotForLeadItem } from './galleon-lead.mjs';
 import { WALLS, defaultWallMode, validWallMode, wallOf } from './wall.mjs';
 
 const params = new URLSearchParams(location.search);
@@ -53,6 +55,8 @@ let exporting = false;
 let playing = false;
 let twinSelection = null;
 let plan = null;
+let leadNow = null; // último /signage/now de la pantalla efectiva (iphone-pro-max)
+let leadOverrideUntil = 0; // tras una tecla o la rueda, se sujeta el salto local unos segundos
 let physical = null;
 const requestedWheels = new Map();
 let physicalSeen = 0;
@@ -504,7 +508,7 @@ function learnDuration(slot, track, at) {
   if (!Number.isFinite(duration) || duration <= 0) return;
   slot.seconds = Math.max(2, Math.ceil(duration));
   slot.guessed = false;
-  if (at) jump = { ms: rebaseMs(playlist.slots, at.index, at.offsetMs, serverNow()), rev: playlist.rev };
+  if (at && !(followingLead(wall.mode, effectiveScreen(), SCREEN) && leadIsFresh(leadNow, serverNow()))) jump = { ms: rebaseMs(playlist.slots, at.index, at.offsetMs, serverNow()), rev: playlist.rev };
 }
 
 function paintable(track) {
@@ -547,6 +551,25 @@ function program() {
     refreshNavigator();
     return;
   }
+  if (followingLead(wall.mode, effectiveScreen(), SCREEN) && leadIsFresh(leadNow, serverNow()) && serverNow() >= leadOverrideUntil) {
+    const found = slotForLeadItem(playlist.slots, leadNow.item);
+    if (found) {
+      const landscape = leadTrack(found.slot);
+      setTrack('landscape', landscape);
+      const playback = leadNow.item.playback || {};
+      const seconds = leadPositionSeconds(playback, serverNow(), playback.paused);
+      const media = tracks.landscape?.video && tracks.landscape.media;
+      if (media && Number.isFinite(seconds)) {
+        const target = Number.isFinite(media.duration) && media.duration > 0 ? Math.min(seconds, media.duration) : seconds;
+        if (shouldSeek(media.currentTime, target)) media.currentTime = target;
+        if (playback.paused) media.pause();
+        else if (media.paused) void media.play().catch(() => {});
+      }
+      onAir = { source: 'playlist', id: String(landscape?.id || ''), title: contentName(found.slot.landscape || found.slot.portrait, found.slot.title), tags: capsuleTags(found.slot.landscape || found.slot.portrait), index: found.index, total: found.total, paired: found.slot.paired };
+      refreshNavigator();
+      return;
+    }
+  }
   if (jump.rev !== playlist.rev) jump = { ms: 0, rev: playlist.rev };
   const at = slotAt(playlist.slots, serverNow() + jump.ms);
   if (!at) return clear('playlist');
@@ -556,6 +579,22 @@ function program() {
   learnDuration(at.slot, tracks.landscape, at);
   onAir = { source: 'playlist', id: String(landscape?.id || ''), title: contentName(at.slot.landscape || at.slot.portrait, at.slot.title), tags: capsuleTags(at.slot.landscape || at.slot.portrait), index: at.index, total: at.total, paired: at.slot.paired };
   refreshNavigator();
+}
+
+async function refreshLead() {
+  try {
+    if (!followingLead(wall.mode, effectiveScreen(), SCREEN)) { leadNow = null; return; }
+    const response = await fetch(NOW_API + '?screen=' + encodeURIComponent(effectiveScreen()), { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    if (response.ok) {
+      const next = await response.json();
+      if (next && next.item) leadNow = next;
+    }
+  } catch {
+    // Sin red: se conserva el último latido; a los 20 s deja de estar fresco y se vuelve al reloj de servidor.
+  } finally {
+    try { program(); } catch {}
+    setTimeout(refreshLead, LEAD_POLL_MS);
+  }
 }
 
 async function pollWall() {
@@ -779,6 +818,7 @@ function jumpToSlot(index) {
   if (onAir.source !== 'playlist' || twinSelection !== null || !Number.isInteger(index) || index < 0 || index >= playlist.slots.length) return false;
   if (pausedAt !== null) resume();
   jump = { ms: jumpOffsetMs(playlist.slots, index, serverNow()), rev: playlist.rev };
+  if (followingLead(wall.mode, effectiveScreen(), SCREEN)) leadOverrideUntil = serverNow() + LEAD_OVERRIDE_MS;
   program();
   return true;
 }
@@ -972,4 +1012,5 @@ if (!NATIVE) { void readPhysical(); void readUsbState(); }
 void pollWall();
 void refreshPlayout();
 void refreshPlaylist();
+void refreshLead();
 void refreshStock();
