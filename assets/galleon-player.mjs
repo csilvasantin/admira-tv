@@ -7,6 +7,8 @@ import './import-priorities.js';
 // (dos filas de arriba) y las 6 siguientes (dos de abajo); tocar una tecla salta a esa pieza. Sólo hay una pista de
 // vídeo (la horizontal): la vertical ya no se decodifica, y las teclas sólo se repintan al cambiar de pieza.
 //   · playout (/api/playout): Custom · Dual H·V o extendido mandan, como en cualquier pantalla (sin saltos);
+//   · pared /api/wall (grupo iphone-galleon, modo sync): la playlist del iPhone Pro Max, mismo reloj de servidor
+//     (espejo, no mural extendido);
 //   · autónomo: la playlist propia del teclado (/api/playlist?screen=…) emparejada H·V y anclada al reloj del
 //     servidor (assets/galleon-schedule.mjs); un salto por tecla desplaza ese reloj hasta la siguiente revisión.
 // El gemelo de admira.store se suscribe por postMessage (subscribe/select/live → frame/ended). El adaptador USB
@@ -20,9 +22,13 @@ import { createExclusions } from './galleon-exclusions.mjs';
 import { wrapTitle } from './galleon-layout.mjs';
 import { paintLcd, paintKeys } from './galleon-layout.mjs';
 import { jumpOffsetMs, navigatorWindow, pairPlaylist, rebaseMs, slotAt, taggedForScreen, trackOf } from './galleon-schedule.mjs';
+import { WALLS, validWallMode, wallOf } from './wall.mjs';
 
 const params = new URLSearchParams(location.search);
 const SCREEN = /^[a-z0-9][a-z0-9-]{1,79}$/.test(params.get('screen') || '') ? params.get('screen') : 'corsair-galleon-100';
+const WALL_MS = 5000;
+const wall = { group: wallOf(SCREEN), mode: 'own' };
+const effectiveScreen = () => wall.group && wall.mode !== 'own' && WALLS[wall.group] ? WALLS[wall.group].screen : SCREEN;
 const exclusions = createExclusions({ getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) }, SCREEN);
 const NATIVE = params.get('native') === '1';
 const API = /^https:\/\/(www\.)?admira\.tv$/.test(location.origin) ? '' : 'https://admira.tv';
@@ -545,6 +551,29 @@ function program() {
   refreshNavigator();
 }
 
+async function pollWall() {
+  try {
+    const next = await fetch(API + '/api/wall?screen=' + SCREEN, { cache: 'no-store', signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.json() : null);
+    if (next && next.group && Object.hasOwn(WALLS, next.group) && validWallMode(next.mode) && (next.mode !== wall.mode || next.group !== wall.group)) {
+      const before = effectiveScreen();
+      wall.group = next.group;
+      wall.mode = next.mode;
+      if (effectiveScreen() !== before) {
+        sources = { draft: null, auto: [], tagged: [] };
+        playlist = { rev: null, name: '', slots: [], ids: [] };
+        jump = { ms: 0, rev: null };
+        if (onAir.source === 'playlist') clear('playlist');
+        void refreshPlaylist();
+        void refreshStock();
+      } else { composePlaylist(); }
+    }
+  } catch {
+    // Sin red: el modo que había.
+  } finally {
+    setTimeout(pollWall, WALL_MS);
+  }
+}
+
 async function refreshPlayout() {
   const start = Date.now();
   try {
@@ -566,7 +595,7 @@ async function refreshPlayout() {
 
 async function refreshPlaylist() {
   try {
-    const response = await fetch(API + '/api/playlist?screen=' + SCREEN, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    const response = await fetch(API + '/api/playlist?screen=' + effectiveScreen(), { cache: 'no-store', signal: AbortSignal.timeout(8000) });
     if (response.ok) {
       const data = await response.json();
       const draft = data?.draft;
@@ -596,7 +625,7 @@ async function refreshStock() {
       stockTitles = new Map(rows.filter(row => row?.id).map(row => [String(row.id), globalThis.AdmiraContentTitle(row)]));
       stockTags = new Map(rows.filter(row => row?.id).map(row => [String(row.id), capsuleTags(row)]));
       if (stockTitles.get(onAir.id)) onAir.title = stockTitles.get(onAir.id);
-      const tagged = taggedForScreen(rows, SCREEN);
+      const tagged = taggedForScreen(rows, effectiveScreen());
       if (tagged.map(item => item.stockId).join(',') !== sources.tagged.map(item => item.stockId).join(',')) {
         sources = { ...sources, tagged };
         composePlaylist();
@@ -927,6 +956,7 @@ AdmiraImportPriority.watch({screen:SCREEN,origin:API,onChange(state){
   composePlaylist();program();
 }});
 if (!NATIVE) { void readPhysical(); void readUsbState(); }
+void pollWall();
 void refreshPlayout();
 void refreshPlaylist();
 void refreshStock();

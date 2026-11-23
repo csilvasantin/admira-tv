@@ -8,7 +8,7 @@ contenido **horizontal** y las **12 teclas-pantalla** (3 columnas × 4 filas, 16
 
 | Pieza | Dónde | Qué hace |
 |---|---|---|
-| `/galleon` (`galleon.html` + `assets/galleon-player.mjs`) | admira.tv | Pinta las dos superficies desde la señal de la flota. Playout (Custom · Dual H·V / extendido) manda; en autónomo usa la playlist propia del teclado emparejada H·V (`assets/galleon-schedule.mjs`) y anclada al reloj del servidor. |
+| `/galleon` (`galleon.html` + `assets/galleon-player.mjs`) | admira.tv | Pinta las dos superficies desde la señal de la flota. Playout (Custom · Dual H·V / extendido) manda; si `/api/wall?screen=corsair-galleon-100` resuelve el grupo `iphone-galleon` en `sync`, emite la playlist del iPhone Pro Max anclada al mismo reloj de servidor (espejo, no mural); en autónomo usa la playlist propia del teclado emparejada H·V (`assets/galleon-schedule.mjs`) y anclada al reloj del servidor. |
 | `galleon-platform.cjs` | este directorio → `~/.admira-galleon` | Lo que cambia entre macOS y Windows: quién tiene el USB (Elgato, iCUE), lista de procesos (`ps` / `tasklist`), Chrome for Testing propio, nombre del equipo, jingle, flechas. |
 | `galleon-supervisor.cjs` | Windows | Vigilante: relanza el adaptador si cae (lo que hace launchd en macOS); una salida limpia lo termina. |
 | `galleon-usb.cjs` | este directorio → `~/.admira-galleon` | Adaptador USB: un **Chrome for Testing propio, sin ventana** carga `/galleon?native=1`, lee los fotogramas (`window.admiraGalleonFrames()`) y los vuelca al teclado con `@elgato-stream-deck/node`. Guarda `last-lcd.png` y `last-keys.png` (lo que salió por USB) y el volumen en `volume.json`. |

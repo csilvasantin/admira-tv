@@ -53,7 +53,8 @@ test('/players da de alta el Apple Watch Ultra aunque el reloj no esté emitiend
 
 test('pared: el player consulta /api/wall, cambia de playlist al entrar en sync y recorta su trozo en extendido', () => {
   assert.match(player, /const wall = \{ group: wallOf\(SCREEN\), mode: 'own' \}/);
-  assert.match(player, /fetch\(API \+ '\/api\/wall\?group=' \+ wall\.group/);
+  assert.match(player, /fetch\(API \+ '\/api\/wall\?screen=' \+ SCREEN/);
+  assert.match(player, /wall\.group = next\.group/);
   assert.match(player, /admira:watch:wall/, 'la escena manda el modo por postMessage y el player lo escribe en /api/wall');
   assert.match(player, /sliceFor\(WALLS\[wall\.group\], SCREEN, sourceW, sourceH\)/);
   assert.match(read('./assets/apple-watch-layout.mjs'), /slice\.x \* sourceWidth, slice\.y \* sourceHeight, slice\.w \* sourceWidth, slice\.h \* sourceHeight, 0, 0, width, height/);

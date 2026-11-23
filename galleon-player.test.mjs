@@ -15,7 +15,9 @@ const windows = read('./tools/galleon-player/admiranext-galleon.ps1');
 
 test('el player emite en autónomo desde su playlist propia y cede al playout (Custom · Dual H·V / extendido)', () => {
   assert.match(player, /from '\.\/galleon-schedule\.mjs'/);
-  assert.match(player, /\/api\/playlist\?screen=' \+ SCREEN/);
+  assert.match(player, /\/api\/playlist\?screen=' \+ effectiveScreen\(\)/);
+  assert.match(player, /\/api\/wall\?screen=' \+ SCREEN/);
+  assert.match(player, /from '\.\/wall\.mjs'/);
   assert.match(player, /slotAt\(playlist\.slots, serverNow\(\) \+ jump\.ms\)/);
   assert.match(player, /if \(plan\.variants \|\| plan\.item\)/);
   assert.match(player, /plan\.power === 'off'/);
@@ -137,7 +139,7 @@ test('la rueda derecha es el transporte: pulsar pausa o reanuda (anillo ámbar/a
 
 test('las piezas del Stock etiquetadas corsair-galleon-100 (índice del Stock o lista auto de la API) se emiten detrás de la manual y el vídeo enseña su duración real (Carlos, 16-nov-2026)', () => {
   assert.match(player, /const STOCK_INDEX = 'https:\/\/stock\.admira\.store\/stock\/index\.json';/);
-  assert.match(player, /taggedForScreen\(Array\.isArray\(data\) \? data : data\?\.items \|\| data\?\.assets \|\| \[\], SCREEN\)/);
+  assert.match(player, /taggedForScreen\(rows, effectiveScreen\(\)\)/);
   assert.match(player, /for \(const item of \[\.\.\.sources\.auto, \.\.\.sources\.tagged\]\)/); // detrás de la manual, sin repetir
   assert.match(player, /const baseItems = \[\.\.\.draft\.items, \.\.\.extra\]\.filter\(item => !exclusions\.has\(item\)\);/);
   assert.match(player, /const baseRevision = String\(draft\.rev\) \+ \(extra\.length \? '\+' \+ extra\.map\(item => item\.stockId \|\| item\.id\)\.join\(','\) : ''\) \+ '\|excluded:' \+ exclusions\.revision\(\);/); // cambia al entrar o salir una

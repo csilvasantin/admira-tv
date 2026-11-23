@@ -38,11 +38,14 @@ del iPhone emparejado (cable al Mac o misma red), no por el USB-C del reloj.
    --device <UDID> com.admira.tv.watchplayer`. El túnel con el reloj sólo vive mientras tiene la pantalla encendida.
 
 ## El mismo player en el iPhone (target **AdmiraPhonePlayer**, iOS 17+)
-Mismo código (`AdmiraWatchPlayer/`), bundle `com.admira.tv.phoneplayer`: para ver la playlist del reloj en el iPhone conectado
-por USB-C antes de ir al reloj (Carlos, 22-nov-2026). Navega deslizando (derecha siguiente, izquierda anterior) y
-pausa con un toque. **No late ni obedece al gemelo** (sólo el reloj es la pantalla `apple-watch-ultra` de la flota). Lo que es
-de WatchKit vive tras `#if os(watchOS)` (Device.swift, Navigation en ContentView). La primera vez, en el iPhone: Ajustes →
-General → VPN y gestión de dispositivos → el perfil de desarrollador → **Confiar**.
+Mismo código (`AdmiraWatchPlayer/`), bundle `com.admira.tv.phoneplayer`, pantalla `iphone-pro-max`. Navega deslizando
+(derecha siguiente, izquierda anterior) y pausa con un toque. Consulta `/api/wall?screen=iphone-pro-max`: si el grupo
+`iphone-galleon` está en `sync` (por defecto), emite su propia playlist a la vez que el Corsair Galleon, sin recortar
+(Carlos, 23-nov-2026, t1377u: «sincronizados, no extendido»). El mural `trio` (reloj + iPhone + Fold) sigue existiendo
+para el Fold; el espejo manda sobre ese mural en el iPhone. Lo que es de WatchKit vive tras `#if os(watchOS)`
+(Device.swift, Navigation en ContentView). La primera vez, en el iPhone: Ajustes → General → VPN y gestión de
+dispositivos → el perfil de desarrollador → **Confiar**. Hay que reinstalar la app para que deje de consultar sólo
+`group=trio`.
 
 ## Pseudostreaming y sin internet (Carlos, 22-nov-2026)
 - **Descarga previa**: cada pieza de la playlist se baja a `Library/Caches/admira-media` del aparato (`MediaCache.swift`,

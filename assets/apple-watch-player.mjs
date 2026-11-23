@@ -281,11 +281,11 @@ function transport(action) {
 
 // ── Pared: modo compartido (own | sync | extended) ──
 async function pollWall() {
-  if (!wall.group) return;
   try {
-    const next = await fetch(API + '/api/wall?group=' + wall.group, { cache: 'no-store', signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.json() : null);
-    if (next && validWallMode(next.mode) && next.mode !== wall.mode) {
+    const next = await fetch(API + '/api/wall?screen=' + SCREEN, { cache: 'no-store', signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.json() : null);
+    if (next && next.group && Object.hasOwn(WALLS, next.group) && validWallMode(next.mode) && (next.mode !== wall.mode || next.group !== wall.group)) {
       const before = effectiveScreen();
+      wall.group = next.group;
       wall.mode = next.mode;
       if (effectiveScreen() !== before) {
         // Otra playlist: se vacía lo compuesto y se recarga al instante (la etiquetada del Stock entra en su ciclo).
@@ -296,7 +296,7 @@ async function pollWall() {
         void fetchPlaylist();
       }
       else { playlist = { ...playlist, rev: null }; composePlaylist(); } // misma playlist, otra rendición (vertical ↔ horizontal)
-      controlNotice(wall.mode === 'own' ? 'Cada aparato con su playlist' : wall.mode === 'sync' ? 'Pared sincronizada: los tres emiten lo mismo' : 'Pared extendida: una composición en las tres pantallas');
+      controlNotice(wall.mode === 'own' ? 'Cada aparato con su playlist' : wall.mode === 'sync' ? (wall.group === 'iphone-galleon' ? 'Espejo iPhone · Galleon: la misma playlist a la vez' : 'Pared sincronizada: los tres emiten lo mismo') : 'Pared extendida: una composición en las tres pantallas');
     }
   } catch { /* sin red: el modo que había */ } finally { setTimeout(pollWall, WALL_MS); }
 }

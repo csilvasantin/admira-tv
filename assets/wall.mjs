@@ -1,9 +1,12 @@
-// Pared de aparatos (misión «Apple Watch Ultra Digital Twin», último hito; DeepAgent Neo, 22-nov-2026): el Apple Watch
-// Ultra, el iPhone Pro Max y el Samsung Galaxy Fold sobre la mesa, con sus pantallas medidas en milímetros reales.
-//   · «sync»: los tres emiten la MISMA playlist (la de la pantalla compartida `trio`) anclada al reloj del servidor → al fotograma.
-//   · «extended»: además, una sola composición cubre la caja de la pared y cada aparato pinta su trozo (recorte en mm),
-//     como si las tres pantallas fueran una. · «own»: cada uno con su playlist, como siempre.
-// Misma matemática en la app nativa (tools/apple-watch-player/AdmiraWatchPlayer/Wall.swift).
+// Paredes de aparatos:
+//   · «trio» (misión «Apple Watch Ultra Digital Twin», 22-nov-2026): Apple Watch Ultra, iPhone Pro Max y Samsung
+//     Galaxy Fold sobre la mesa, con sus pantallas medidas en milímetros reales.
+//   · «iphone-galleon» (Carlos, 23-nov-2026, t1377u): el iPhone Pro Max y el Corsair Galleon en espejo. No es un
+//     mural: «sync» (por defecto) emite la playlist del iPhone (`iphone-pro-max`) en los dos, anclada al reloj del
+//     servidor. Sin geometría de recorte; no se usa «extended». El iPhone sigue figurando en «trio» para que el
+//     trozo del Fold no cambie, pero si este grupo está en «sync» manda sobre el mural.
+// Modos: «sync» = misma playlist y mismo elemento a la vez; «extended» = una composición recortada; «own» = cada
+// uno con su playlist. Misma matemática en la app nativa (tools/apple-watch-player/AdmiraWatchPlayer/Wall.swift).
 export const WALL_MODES = Object.freeze(['own', 'sync', 'extended']);
 
 /** Pantallas en mm (x, y desde la esquina superior izquierda de la pared; w, h del área visible), alineadas por abajo. */
@@ -16,7 +19,20 @@ export const WALLS = Object.freeze({
       'samsung-fold': Object.freeze({ x: 145, y: 0, w: 143, h: 152 }),
     }),
   }),
+  // Membresía de espejo, no mural: las medidas no se usan para recortar (el modo por defecto es sync).
+  'iphone-galleon': Object.freeze({
+    screen: 'iphone-pro-max',
+    devices: Object.freeze({
+      'iphone-pro-max': Object.freeze({ x: 0, y: 0, w: 70, h: 152 }),
+      'corsair-galleon-100': Object.freeze({ x: 80, y: 0, w: 1, h: 1 }),
+    }),
+  }),
 });
+
+/** Modo si el grupo aún no tiene estado en /api/wall. El espejo iPhone·Galleon nace en sync. */
+export function defaultWallMode(group) {
+  return group === 'iphone-galleon' ? 'sync' : 'own';
+}
 
 /** Caja que envuelve todas las pantallas de la pared (mm). */
 export function wallBox(wall) {
@@ -25,9 +41,33 @@ export function wallBox(wall) {
   return { w: Math.max(...rects.map(r => r.x + r.w)), h: Math.max(...rects.map(r => r.y + r.h)) };
 }
 
-/** La pared de la que forma parte una pantalla, si alguna. */
+/** Todas las paredes de las que forma parte una pantalla, en el orden de WALLS. */
+export function wallsOf(screen) {
+  return Object.keys(WALLS).filter(group => Object.hasOwn(WALLS[group].devices, screen));
+}
+
+/** La primera pared de la que forma parte una pantalla, si alguna. */
 export function wallOf(screen) {
-  return Object.keys(WALLS).find(group => Object.hasOwn(WALLS[group].devices, screen)) || null;
+  return wallsOf(screen)[0] || null;
+}
+
+/**
+ * Qué pared manda para una pantalla: si alguna está en «sync» (espejo), esa; si no, una en «extended»;
+ * si no, la primera en «own». Así el iPhone puede espejar al Galleon sin sacar su hueco del mural del Fold.
+ */
+export function resolveWall(screen, modeOf = defaultWallMode) {
+  const groups = wallsOf(screen);
+  if (!groups.length) return null;
+  const mode = group => {
+    const value = modeOf(group);
+    return validWallMode(value) ? value : defaultWallMode(group);
+  };
+  const sync = groups.find(group => mode(group) === 'sync');
+  if (sync) return { group: sync, mode: 'sync' };
+  const extended = groups.find(group => mode(group) === 'extended');
+  if (extended) return { group: extended, mode: 'extended' };
+  const group = groups[0];
+  return { group, mode: mode(group) };
 }
 
 /**
