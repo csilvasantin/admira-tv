@@ -7,6 +7,8 @@
 #   python previos.py --quitar                deshace la instalacion (restaura la copia)
 #   pythonw previos.py --saltar 2037          lo que ejecuta cada tecla: salta a la pieza 2037 del Stock
 #   pythonw previos.py --destino 03 on|off    lo que ejecuta cada selector de la fila 4: marca o desmarca un ordenador
+#   pythonw previos.py --sincronizar          reinstala solo si han cambiado las piezas (tarea programada cada pocos minutos):
+#                                             etiquetar #streamdeck en el Stock de admira.studio basta para que salga la tecla
 #
 # Fila 4: un selector por ordenador (01-05). Se pueden marcar uno, varios o todos; el previo que se pulse
 # sale solo en los marcados. La seleccion vive en seleccion.json (junto a este fichero); recien instalado, los de `de_inicio` (o todos).
@@ -24,6 +26,7 @@ DEFECTO = {
     'playlist': 'https://admira.tv/api/playlist?screen=portaventuranext',
     'presentaciones_activas': True,  # false mientras el player instalado no admita las cápsulas HTML
     'etiqueta_stock': '',     # suma al menú todas las piezas con esta etiqueta de Stock
+    'etiquetas_directas': ['streamdeck'],  # como #corsair/#iphone: lo etiquetado sale primero (lo último importado delante)
     'destinos': [],           # [["01", "screen de admira.tv"], ...]: los selectores de la fila 4 y el player de cada uno
     'sincro': [],              # etiquetas de players que comparten hora de salida en los envíos múltiples
     'bucle': [],              # screens donde la pieza enviada se repite hasta mandar otra (el resto vuelve a su programacion)
@@ -78,6 +81,7 @@ def piezas(a):
     stock = indice if isinstance(indice, list) else (indice.get('items') or [])
     por_id = {str(i['id']): i for i in stock if i.get('id')}
     objetivo = etiqueta(a.get('etiqueta_stock') or '')
+    directas = {etiqueta(t) for t in (a.get('etiquetas_directas') or []) if etiqueta(t)}
     salida = {}
 
     def incluir(sid, original=None):
@@ -96,6 +100,17 @@ def piezas(a):
         salida[sid] = {'id': sid, 'num': int(num), 'titulo': str(original.get('title') or ficha.get('title') or sid),
                        'tipo': tipo, 'poster': poster, 'html': html}
 
+    # #streamdeck (Carlos, 24-nov-2026): igual que #corsair o #iphone, etiquetar en el Stock de admira.studio es el
+    # único paso. Van delante, por prioridad (sin prioridad = 2) y, a igualdad, lo último importado primero, para que
+    # lo nuevo se vea en la primera página sin tocar la playlist.
+    if directas:
+        etiquetadas = [i for i in stock if isinstance(i, dict) and not i.get('oculto') and isinstance(i.get('tags'), list)
+                       and any(etiqueta(tag) in directas for tag in i['tags'])]
+        prioridad = lambda i: i['prioridad'] if isinstance(i.get('prioridad'), int) and 0 <= i['prioridad'] <= 9 else 2
+        etiquetadas.sort(key=lambda i: str(i.get('id') or ''), reverse=True)
+        etiquetadas.sort(key=prioridad)
+        for i in etiquetadas:
+            incluir(str(i.get('id') or ''))
     for i in borrador.get('items') or []:
         incluir(str(i.get('stockId') or i.get('id') or ''), i)
     if objetivo:
@@ -513,8 +528,44 @@ def quitar():
     del acts[pos]; jsave(man_menu, pm); app(True)
     print('quitada la carpeta de la tecla ' + pos)
 
+ESTADO = os.path.join(AQUI, 'previos-estado.json')
+COPIAS_MAX = 12
+
+def firma(a, lista):
+    """Lo que cambia las teclas: piezas (orden, número, título, póster) y destinos."""
+    return json.dumps([[p['id'], p['num'], p['titulo'], p['poster'], bool(p['html'])] for p in lista]
+                      + [list(d) for d in a.get('destinos') or []], ensure_ascii=False)
+
+def podar_copias():
+    copias = sorted(glob.glob(os.path.join(COPIAS, 'perfil-2*.zip')))
+    for vieja in copias[:-COPIAS_MAX]:
+        try: os.unlink(vieja)
+        except OSError: pass
+
+def sincronizar(a, instalar_fn=None):
+    """Reinstala la carpeta solo si cambia la lista de piezas; sin red o sin piezas no toca nada."""
+    try: lista, _ = piezas(a)
+    except Exception as e: return {'ok': False, 'cambio': False, 'error': str(e)[:200]}
+    if not lista: return {'ok': False, 'cambio': False, 'error': 'sin piezas lanzables'}
+    nueva = firma(a, lista)
+    try: anterior = json.load(open(ESTADO, encoding='utf-8')).get('firma')
+    except (OSError, ValueError): anterior = None
+    if nueva == anterior: return {'ok': True, 'cambio': False, 'piezas': len(lista)}
+    (instalar_fn or instalar)(a)
+    open(ESTADO, 'w', encoding='utf-8').write(json.dumps({'firma': nueva, 'cuando': time.strftime('%Y-%m-%d %H:%M:%S'),
+                                                          'piezas': len(lista)}, ensure_ascii=False))
+    podar_copias()
+    return {'ok': True, 'cambio': True, 'piezas': len(lista)}
+
 def main():
     a = ajustes(); arg = sys.argv[1:]
+    if '--sincronizar' in arg:
+        r = sincronizar(a)
+        try:
+            with open(os.path.join(AQUI, 'previos-sincro.log'), 'a', encoding='utf-8') as log:
+                log.write('%s %s\n' % (time.strftime('%Y-%m-%d %H:%M:%S'), json.dumps(r, ensure_ascii=False)))
+        except OSError: pass
+        print(json.dumps(r, ensure_ascii=False)); return
     if '--saltar' in arg:
         print(json.dumps(saltar(arg[arg.index('--saltar') + 1], a), ensure_ascii=False)); return
     if '--destino' in arg:
@@ -531,6 +582,6 @@ def main():
         return
     if '--instalar' in arg: instalar(a); return
     if '--quitar' in arg: quitar(); return
-    print('uso: previos.py --png fichero.png | --instalar | --quitar | --saltar <num> | --destino <01> on|off')
+    print('uso: previos.py --png fichero.png | --instalar | --sincronizar | --quitar | --saltar <num> | --destino <01> on|off')
 
 if __name__ == '__main__': main()
