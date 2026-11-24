@@ -88,8 +88,12 @@
   // viewport desde el primer fotograma. `fit=content` queda como escape explícito.
   const __adtvUA = navigator.userAgent || '';
   const __adtvAndroidWebView = /Android/i.test(__adtvUA) && (/\bwv\b/i.test(__adtvUA) || /AdmiraAndroidPlayer/i.test(__adtvUA));
-  const __adtvScreenFit = __adtvParams.get('fit') === 'screen' || (__adtvParams.get('fit') !== 'content' && __adtvAndroidWebView);
+  // ENCUADRAR (?fit=contain, Carlos 24-nov-2026: «aunque sea vertical tiene que encuadrarse en la pantalla del monitor»):
+  // lienzo completo como fit=screen y la pieza ENTERA dentro, con bandas; ni el mando ni lo guardado la pasan a cubrir.
+  const __adtvContain = __adtvParams.get('fit') === 'contain';
+  const __adtvScreenFit = __adtvContain || __adtvParams.get('fit') === 'screen' || (__adtvParams.get('fit') !== 'content' && __adtvAndroidWebView);
   if (__adtvScreenFit) document.documentElement.classList.add('screen-fit');
+  if (__adtvContain) document.documentElement.classList.add('screen-contain');
 </script>
 <style>
   :root{ --air:#ff4444; --grn:#39d353; --blue:#7db8ff; --bg:#05080c; }
@@ -349,6 +353,9 @@
   /* CUBRIR (fit-cover): el marco ocupa toda la pantalla y la media la LLENA recortando lo que sobre
      (iPad 3:4 con piezas 9:16: sin bandas laterales). «rellenar» (fit-fill) encaja sin recortar. */
   .screen-cover #stage video, .screen-cover #stage img{ object-fit:cover!important; }
+  /* ENCUADRAR: la media mide exactamente el lienzo (en la rejilla de #stage una pieza vertical crecía a su alto
+     intrínseco y se salía por abajo) y se ve entera, centrada, con bandas. */
+  html.screen-contain #stage:not(.extended-tile) > video, html.screen-contain #stage:not(.extended-tile) > img{ position:absolute; inset:0; width:100%!important; height:100%!important; max-width:none; max-height:none; object-fit:contain!important; }
   /* The isolated music player still needs a visible user-gesture control. */
   .clean.xtore-music #tap.show{ display:grid!important; }
   .clean.xtore-music #tap:focus-visible{ outline:3px solid #2bea86; outline-offset:-5px; }
@@ -1568,12 +1575,12 @@ armSurfaceExpiry(); paintSurfaceFaults();
 // (fit-fill / fit-editorial), igual que el giro. Android WebView y `?fit=screen`
 // nacen en «fill»; `?fit=content` o el mando lo devuelven a editorial.
 const DISPLAY_FIT_KEY='adtv_display_fit:'+(scr.screen||scr.circuit||'unbound');
-let displayFit=(()=>{ const v=LS(DISPLAY_FIT_KEY,''); if(v==='fill'||v==='editorial'||v==='cover') return v;
+let displayFit=(()=>{ if(__adtvContain) return 'fill'; const v=LS(DISPLAY_FIT_KEY,''); if(v==='fill'||v==='editorial'||v==='cover') return v;
   return document.documentElement.classList.contains('screen-fit')?'fill':'editorial'; })();
 function setDisplayFit(mode){
   const m=String(mode||'').toLowerCase();
-  displayFit=(m==='cover'||m==='cubrir'||m==='full')?'cover':(m==='fill'||m==='screen'||m==='on'||m==='rellenar')?'fill':'editorial';
-  save(DISPLAY_FIT_KEY,displayFit);
+  displayFit=__adtvContain?'fill':(m==='cover'||m==='cubrir'||m==='full')?'cover':(m==='fill'||m==='screen'||m==='on'||m==='rellenar')?'fill':'editorial';
+  if(!__adtvContain) save(DISPLAY_FIT_KEY,displayFit);
   document.documentElement.classList.toggle('screen-fit',displayFit!=='editorial');
   document.documentElement.classList.toggle('screen-cover',displayFit==='cover');
   try{ if(DEVICE_TELEMETRY&&DEVICE_TELEMETRY.display) DEVICE_TELEMETRY.display.fit=displayFit; }catch(_){}
