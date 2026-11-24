@@ -166,7 +166,7 @@ function lanzarConRespuesta(ctx, argsPy, etiqueta) {
     const ms = Date.now() - t0;
     if (total > 0 && ok === total) { destello(ctx, 'enviado', 1500); }
     else if (ok > 0) destello(ctx, 'parcial', 2500, ok + '/' + total);
-    else { destello(ctx, 'error', 2500, total === 0 && !motivo ? 'sin destino' : ''); }
+    else { destello(ctx, 'error', 2500); }
     log(etiqueta + ' enviado ' + ok + '/' + total + ' en ' + ms + ' ms' + (motivo ? ' (' + motivo + ')' : ''));
   };
   const limite = setTimeout(() => fin(0, -1, 'sin respuesta en 12 s'), 12000);
