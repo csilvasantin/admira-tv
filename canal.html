@@ -174,6 +174,8 @@
     transform-origin:center center; transition:width .35s ease, height .35s ease, transform .35s ease;
     box-shadow:0 0 0 8px #11161d, 0 0 0 10px #060a0f, 0 30px 90px rgba(0,0,0,.65), 0 0 80px rgba(125,184,255,.07); }
   #stage{ position:absolute; inset:0; display:grid; place-items:center; background:#000; }
+  #precioOv{position:fixed;display:none;z-index:40;pointer-events:none;background:rgb(8,15,13);color:#fff;font-family:Helvetica,Arial,'Liberation Sans',Roboto,sans-serif;font-weight:700;overflow:hidden}
+  #precioOv span{position:absolute;line-height:1;white-space:nowrap;letter-spacing:0}
   #stage video, #stage img{ width:100%; height:100%; object-fit:contain; display:block; }
   /* Superficie física del player nativo: el escenario ocupa el viewport entero.
      La media sigue en `contain` para no recortar ni deformar piezas verticales. */
@@ -2275,6 +2277,35 @@ function xtoreMusicKeydown(event){
 }
 // En pausa del operador y sin nada montado: decirlo en vez de dejar «Consultando la playlist…».
 function pausedNotice(){ try{ if(paused&&!_standby&&!stage.querySelector('video,img,audio,iframe')) stage.innerHTML='<div class="empty">⏸ En pausa · ▶ desde el mando para reanudar</div>'; }catch(_){} }
+// CAPA DE PRECIO (JEN-6, 24-nov-2026): el precio y las unidades se pintan ENCIMA del vídeo con HTML a partir
+// del campo `overlay` de la pieza en la playlist ({precio, unidades, etiquetaPrecio, etiquetaUnidades}). Cambiar el
+// precio = reescribir ese dato (sin generar clip): el player lo lee en su sondeo de 5 s y lo repinta al momento.
+// Geometría calcada de la franja de los clips de Voz a Contenido (1280×720): franja x 25–1255, y 558–694.
+const PRECIO_OV=new Map();let _precioOvEl=null,_precioOvKey='';
+function precioOvIngest(raw){PRECIO_OV.clear();(raw||[]).forEach((it,ix)=>{const o=it&&it.overlay;if(!o||o.plantilla!=='precio-unidades'||!isFinite(+o.precio)||!isFinite(+o.unidades))return;PRECIO_OV.set('default:'+String(it.stockId||it.id||ix),o);});precioOvSync();}
+function precioOvFmt(n,dec){try{return Number(n).toLocaleString('de-DE',{minimumFractionDigits:dec,maximumFractionDigits:dec});}catch(_){return String(n);}}
+function precioOvSync(){
+  try{
+    const it=(typeof playlist!=='undefined'&&playlist&&playlist[cur])||null;const o=it&&PRECIO_OV.get(String(it.id));
+    const v=o&&typeof stage!=='undefined'&&stage&&stage.querySelector('video');
+    if(!o||!v||!v.videoWidth||v.readyState<2||(typeof _standby!=='undefined'&&_standby)){if(_precioOvEl)_precioOvEl.style.display='none';return;}
+    const cs=getComputedStyle(v);if(cs.visibility==='hidden'||cs.display==='none'||+cs.opacity<0.5){if(_precioOvEl)_precioOvEl.style.display='none';return;}
+    const r=v.getBoundingClientRect(),ar=v.videoWidth/v.videoHeight;let w=r.width,h=r.height,x=r.left,y=r.top;
+    if(cs.objectFit!=='fill'&&cs.objectFit!=='cover'){if(w/h>ar){const nw=h*ar;x+=(w-nw)/2;w=nw;}else{const nh=w/ar;y+=(h-nh)/2;h=nh;}}
+    if(w<50||h<30){if(_precioOvEl)_precioOvEl.style.display='none';return;}
+    if(!_precioOvEl){_precioOvEl=document.createElement('div');_precioOvEl.id='precioOv';_precioOvEl.setAttribute('aria-hidden','true');
+      _precioOvEl.innerHTML='<span class="pl"></span><span class="pv"></span><span class="ul"></span><span class="uv"></span>';document.body.appendChild(_precioOvEl);}
+    const k=s=>s*w/1280,e=_precioOvEl,q=c=>e.querySelector(c);
+    const key=[o.precio,o.unidades,o.etiquetaPrecio,o.etiquetaUnidades].join('|');
+    if(key!==_precioOvKey){_precioOvKey=key;q('.pl').textContent=String(o.etiquetaPrecio||'Tesla Model 3');q('.ul').textContent=String(o.etiquetaUnidades||'Número de vehículos');
+      q('.pv').textContent=precioOvFmt(o.precio,2)+' €';q('.uv').textContent=precioOvFmt(o.unidades,0);}
+    Object.assign(e.style,{display:'block',left:(x+k(25))+'px',top:(y+k(558))+'px',width:k(1230)+'px',height:k(136)+'px'});
+    q('.pl').style.cssText=q('.ul').style.cssText='font-weight:500;font-size:'+k(30.5)+'px;top:'+k(21.5)+'px';
+    q('.pv').style.cssText=q('.uv').style.cssText='font-size:'+k(61.5)+'px;top:'+k(62.5)+'px';
+    q('.pl').style.left=q('.pv').style.left=k(25)+'px';q('.ul').style.right=q('.uv').style.right=k(27)+'px';
+  }catch(_){}
+}
+setInterval(precioOvSync,250);
 async function loadDefaultDraft(){
   await pairingReady;
   const screen=String(programScreen()||programCircuit()||'').trim();if(!screen||PREVIEW.on)return;
@@ -2298,6 +2329,7 @@ async function loadDefaultDraft(){
     const firstValidRead=!DEFAULT_DRAFT.ready;
     DEFAULT_DRAFT.ready=true;DEFAULT_DRAFT.assigned=raw.length>0||DEFAULT_DRAFT.managedEmpty;
     if(xtoreMusicEnabled())raw=xtoreMusicItems(raw,all);
+    try{precioOvIngest(raw);}catch(_){}
     const mapped=raw.map((it,ix)=>{const type=playlistAssetKind(it);return{id:'default:'+String(it.stockId||it.id||ix),url:it.asset||it.url||'',type,_srcId:String(it.id||it.stockId||''),auth:String(it.auth||''),title:it.title||('Contenido '+(ix+1)),motor:'parrilla-default',category:'por-defecto',_default:true,_fullMusic:DEFAULT_DRAFT.music,_position:ix,_previewSec:Math.max(2,+it.seconds||10),createdAt:'8'+String(1000+ix)}}).filter(x=>x.url);
     const signature=(DEFAULT_DRAFT.music?'music:':'')+(DEFAULT_DRAFT.managedEmpty?'managed-empty:':'')+(xtoreMusicEnabled()?(DEFAULT_DRAFT.assigned?'assigned:':'stock:'):'')+mapped.map(x=>x.id+'|'+x.type+'|'+x.url+'|'+x._previewSec).join('~');
     if(signature===DEFAULT_DRAFT.signature){if(firstValidRead||xtoreMusicEnabled()&&!playlist.length)rebuild(false);pausedNotice();return;}
