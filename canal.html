@@ -4056,10 +4056,19 @@ function bridgeOriginAllowed(origin){
     || origin === 'https://xpaceos.com'
     || origin === 'https://admira.tv'
     || origin === 'https://www.admira.tv'
+    || origin === 'https://www.ainimation.studio'   // gemelo digital del iPhone Duo (teclado ThinkPad)
+    || origin === 'https://ainimation.studio'
     || /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin || '');
 }
-function bridgeReply(event, ok, message){
-  try{ event.source.postMessage({ source:'admira-tv-canal', requestId:event.data&&event.data.requestId, ok, message, ...(XTORE_PARENT?{audio:localInfoRemoteAudio()}:{}) }, event.origin); }catch(_){}
+function bridgeReply(event, ok, message, extra){
+  try{ event.source.postMessage({ source:'admira-tv-canal', requestId:event.data&&event.data.requestId, ok, message, ...(extra||{}), ...(XTORE_PARENT?{audio:localInfoRemoteAudio()}:{}) }, event.origin); }catch(_){}
+}
+// Gemelo del iPhone Duo (24-nov-2026): sólo lectura de lo que ya emite el canal, para su ficha «i».
+function bridgeVideo(){ return (mediaEl&&mediaEl.tagName==='VIDEO')?mediaEl:document.querySelector('#stage video'); }
+function bridgeStateSnapshot(){
+  const v=bridgeVideo(); const f=x=>({ id:String((x&&x.id)||''), title:String((x&&x.title)||'').slice(0,200), type:String((x&&x.type)||''), url:String((x&&x.url)||'').slice(0,300) });
+  return { cur, n:playlist.length, items:playlist.slice(0,80).map(f), w:v?v.videoWidth:0, h:v?v.videoHeight:0,
+    duration:(v&&isFinite(v.duration))?v.duration:0, time:v?v.currentTime:0, muted:!!muted||volume===0 };
 }
 function emitFrameState(it,phase='selected'){
   try{
@@ -4138,9 +4147,15 @@ window.addEventListener('message',event=>{
   if(data.source!=='xpaceos-robot-cli'&&data.source!=='admira-tv-panel') return;   // r65: alias del panel de admira.tv
   const raw=String(data.command||'').trim();
   const cmd=raw.replace(/^\//,'').split(/\s+/)[0].toLowerCase();
-  let ok=true, msg='ok';
+  let ok=true, msg='ok', extra=null;
   try{
-    if(cmd==='playnext'||cmd==='next'){ next(); msg='▶ siguiente'; }
+    if(cmd==='state'){ extra={ state:bridgeStateSnapshot() }; msg='state'; }
+    else if(cmd==='seek'){   // seek ±segundos en el vídeo en emisión, con tope (flechas del gemelo del Duo)
+      const d=parseFloat(raw.replace(/^\s*\/?\S+\s*/,'')); const v=bridgeVideo();
+      if(!v||!isFinite(v.duration)||!isFinite(d)){ ok=false; msg='sin vídeo'; }
+      else { v.currentTime=Math.max(0,Math.min(v.duration-0.25,v.currentTime+d)); msg='seek '+v.currentTime.toFixed(1); }
+    }
+    else if(cmd==='playnext'||cmd==='next'){ next(); msg='▶ siguiente'; }
     else if(cmd==='playprevious'||cmd==='playprev'||cmd==='previous'||cmd==='prev'){ prev(); msg='◀ anterior'; }
     else if(cmd==='playfirst'||cmd==='first'){ if(!directOn&&playlist.length) play(0); msg='▶ primera'; }
     else if(cmd==='playlast'||cmd==='last'){ if(!directOn&&playlist.length) play(playlist.length-1); msg='▶ última'; }
@@ -4169,7 +4184,7 @@ window.addEventListener('message',event=>{
     else if(cmd==='play'||/^play\d+$/.test(cmd)){ runCli(raw); msg='▶ '+raw.replace(/^\//,''); }
     else { ok=false; msg='unsupported command'; }
   }catch(e){ ok=false; msg=(e&&e.message)||'command failed'; }
-  bridgeReply(event,ok,msg);
+  bridgeReply(event,ok,msg,extra);
 });
 // ── CONTROLES OCULTOS DE TESTING (Shift+flechas) ─────────────────────────────
 // Navegación manual del loop para PRUEBAS, protegida con Mayúscula para no
