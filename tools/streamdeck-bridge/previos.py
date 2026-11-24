@@ -413,12 +413,17 @@ def saltar(num, a):
     hecho = salida_programada(int(num), sincronizados, a) if len(sincronizados) > 1 else []
     if hecho:
         destinos = [(e, p) for e, p in destinos if p not in sincronizados]
-    primeras, cerrojo = list(hecho), threading.Lock()
-    def primera(r):
+    primeras, cerrojo, avisado = list(hecho), threading.Lock(), [False]
+    def contestar():
         with cerrojo:
-            primeras.append(r)
-            if len(primeras) == total: avisar(primeras, total)
-    if len(primeras) == total: avisar(primeras, total)
+            if not avisado[0]: avisado[0] = True; avisar(list(primeras), total)
+    def primera(r):
+        with cerrojo: primeras.append(r)
+        if len(primeras) >= total: contestar()
+    if len(primeras) >= total: contestar()
+    # Un portátil apagado tarda hasta 45 s en despertar: la tecla no le espera. A los 2,5 s se contesta con lo
+    # que ya está en la cola (p. ej. PARCIAL 15/16) y el resto sigue intentándolo por detrás.
+    reloj_aviso = threading.Timer(2.5, contestar); reloj_aviso.daemon = True; reloj_aviso.start()
     pedido = [None]
     if any(p in (a.get('arranque') or {}) for _, p in destinos):
         try: pedido[0] = next((str(i.get('id')) for i in (traer(STOCK).get('items') or []) if i.get('num') == int(num)), None)
