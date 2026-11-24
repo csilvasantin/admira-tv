@@ -2301,7 +2301,12 @@ async function loadDefaultDraft(){
     const mapped=raw.map((it,ix)=>{const type=playlistAssetKind(it);return{id:'default:'+String(it.stockId||it.id||ix),url:it.asset||it.url||'',type,_srcId:String(it.id||it.stockId||''),auth:String(it.auth||''),title:it.title||('Contenido '+(ix+1)),motor:'parrilla-default',category:'por-defecto',_default:true,_fullMusic:DEFAULT_DRAFT.music,_position:ix,_previewSec:Math.max(2,+it.seconds||10),createdAt:'8'+String(1000+ix)}}).filter(x=>x.url);
     const signature=(DEFAULT_DRAFT.music?'music:':'')+(DEFAULT_DRAFT.managedEmpty?'managed-empty:':'')+(xtoreMusicEnabled()?(DEFAULT_DRAFT.assigned?'assigned:':'stock:'):'')+mapped.map(x=>x.id+'|'+x.type+'|'+x.url+'|'+x._previewSec).join('~');
     if(signature===DEFAULT_DRAFT.signature){if(firstValidRead||xtoreMusicEnabled()&&!playlist.length)rebuild(false);pausedNotice();return;}
+    const _fsPrev=(!firstValidRead&&playlist[cur])?String(playlist[cur].id||''):'';
     DEFAULT_DRAFT.items=mapped;DEFAULT_DRAFT.signature=signature;rebuild(false);pausedNotice();
+    // CAMBIO RÁPIDO (fastswap, 24-nov-2026): si la pieza en antena ya no está en la lista nueva,
+    // la primera pieza nueva se descarga con prioridad y entra EN CUANTO esté en disco,
+    // cortando la vuelta en curso (antes esperaba al final de vuelta → hasta 2-3 vueltas).
+    try{ if(_fsPrev&&!playlist.some(p=>p&&String(p.id)===_fsPrev)) fastSwapArm(); }catch(_){}
   }catch(_){
     if(!DEFAULT_DRAFT.ready){
       stage.innerHTML='<div class="empty">No se pudo consultar la playlist. Reintentando…</div>';
@@ -2736,8 +2741,26 @@ function maybeResumeCold(){
     if(cacheReadyInPlaylist()>0 || playlist.some(it=>it&&_streamOnly.has(it.id))){ _coldWaiting=false; try{ play(0); }catch(_){} }
   }
 }
+let _fastSwapId=null, _fastSwapT=0;
+function fastSwapBlocked(){ return !!(PREVIEW.on||syncOn||directOn||paused||_standby||_forcedTagPlayback||_asapItemId||(_sdLock&&_sdLock.item)||(_extendedAssignment&&_extendedAssignment.item)||xtoreMusicEnabled()); }
+function fastSwapArm(){
+  if(fastSwapBlocked()||!playlist.length) return;
+  const t=playlist[0]; if(!t) return;
+  _fastSwapId=String(t.id); _fastSwapT=Date.now();
+  if(!fastSwapCheck()) precachePriority(t);
+}
+function fastSwapCheck(){
+  if(!_fastSwapId) return false;
+  if(Date.now()-_fastSwapT>600000||fastSwapBlocked()){ _fastSwapId=null; return false; }
+  const idx=playlist.findIndex(p=>p&&String(p.id)===_fastSwapId);
+  if(idx<0){ _fastSwapId=null; return false; }
+  const t=playlist[idx];
+  if(cacheable(t)&&!_ready.has(t.id)&&!_streamOnly.has(t.id)&&!STREAM_OK) return false;
+  _fastSwapId=null; _coldWaiting=false; _warmWaiting=false; try{ dlLine(null); }catch(_){}
+  try{ play(idx); }catch(_){} return true;
+}
 async function precacheLoop(){ if(_precaching) return; _precaching=true;
-  try{ while(_precQ.length){ const it=_precQ.shift(); if(!it||_ready.has(it.id)||!cacheable(it)) continue; await fetchToCache(it); cacheReport(); maybeResumeCold(); if(_coldWaiting) coldTick(); } }
+  try{ while(_precQ.length){ const it=_precQ.shift(); if(!it||_ready.has(it.id)||!cacheable(it)) continue; await fetchToCache(it); cacheReport(); if(_fastSwapId&&String(it.id)===_fastSwapId) fastSwapCheck(); maybeResumeCold(); if(_coldWaiting) coldTick(); } }
   finally{ _precaching=false; try{ await pruneCache(); }catch(_){} cacheReport(); if(_coldWaiting) coldTick(); }
 }
 // INVENTARIO HEREDADO (r59): lo que quedó en disco de un arranque anterior cuenta desde el
@@ -5263,7 +5286,7 @@ if(PREVIEW.on){
     if(!PREVIEW.on && /^[a-z0-9][a-z0-9-]{1,79}$/.test(screen))
       AdmiraImportPriority.watch({screen,onChange:state=>receiveImportPriority(screen,state)});
   });
-  loadDefaultDraft(); setInterval(loadDefaultDraft, 30000);
+  loadDefaultDraft(); setInterval(loadDefaultDraft, 5000);   // fastswap: lista cada 5 s (antes 30 s)
   startPositionBeat();   // equipos móviles (robot/taxi/bus): latido de posición
   // pseudo-streaming: pre-descarga la playlist a disco y reporta el estado al worker
   setTimeout(()=>{ try{ schedulePrecache(); }catch(_){} }, 3000);
