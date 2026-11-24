@@ -62,7 +62,7 @@ test("[6] el precache va en streaming al disco, con fallback y disco-primero int
   // El buffer doble (chunks[] + Blob del cuerpo original) ya no existe en el camino normal…
   assert.doesNotMatch(canal, /const reader=resp\.body\.getReader\(\); const chunks=\[\];/);
   // …pero el fallback bufferizado para WebKit viejo sí, con re-fetch (el body quedó locked).
-  assert.match(canal, /const r2=await fetch\(it\.url,\{mode:'cors',cache:'force-cache'\}\); if\(!r2\|\|!r2\.ok\) throw err;/);
+  assert.match(canal, /const r2=await fetch\(it\.url,\{mode:'cors',cache:'no-store'\}\); if\(!r2\|\|!r2\.ok\) throw err;/);
   // _ready SOLO tras completar el put (r43: disco-primero).
   assert.match(canal, /\}\n    _dl\.delete\(it\.id\); _ready\.add\(it\.id\); if\(_diskUrls\) _diskUrls\.add\(it\.url\); queueTechnicalAnalysis\(it\); return true;/);
 });

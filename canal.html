@@ -2380,6 +2380,21 @@ const PRECACHE_MAX=Math.max(8, cfg.max||40);   // piezas del loop a mantener baj
 // DISCO-PRIMERO por defecto (r43): sólo se emite lo DESCARGADO. ?stream=1 restaura el
 // fallback online de r42 (emitir la pieza aunque no esté bajada). Escape documentado.
 const STREAM_OK=(function(){ try{ return new URLSearchParams(location.search).get('stream')==='1'; }catch(_){ return false; } })();
+// CUOTA (r-cachefix, 24-nov-2026, Planeta 7 Philips BDL3650Q): en players con poco disco
+// (cuota Chromium ligada al disco libre) la caché se llenaba de piezas viejas y la nueva
+// se quedaba en «0/1» reintentando para siempre. Ahora: antes de guardar se mira
+// navigator.storage.estimate(); si no cabe se poda todo lo que no está en la playlist
+// ni es condicional (aunque haya <PRECACHE_MAX+12 entradas); si falla por cuota se borra
+// la entrada parcial, se poda y se reintenta UNA vez; si aun así no cabe, esa pieza se
+// emite ONLINE (como ?stream=1) en vez de quedarse en «Descargando contenidos».
+const _streamOnly=new Set();
+function _quotaErr(){ const e=new Error('sin sitio en disco'); e.name='QuotaExceededError'; return e; }
+async function storageTight(need){
+  try{ if(!navigator.storage||!navigator.storage.estimate) return false;
+    const e=await navigator.storage.estimate(), q=Number(e.quota)||0, u=Number(e.usage)||0; if(!q) return false;
+    return (q-u) < Math.max(Number(need)||0, 0.10*q);
+  }catch(_){ return false; }
+}
 let _playTok=0;
 let _cache=null, _ready=new Set(), _dl=new Map(), _cBytes=0, _precaching=false, _precQ=[], _objURLs=new Map(), _lastCacheRep=0;
 const CACHE_TECH_KEY='adtv_cache_tech:'+(scr.screen||scr.circuit||scr.machine||'unbound');
@@ -2542,10 +2557,12 @@ async function fetchToCache(it){
   const c=await cacheOpen(); if(!c||!cacheable(it)) return false;
   try{
     if(await c.match(it.url)){ _ready.add(it.id); queueTechnicalAnalysis(it); return true; }
-    const resp=await fetch(it.url,{mode:'cors',cache:'force-cache'});
+    const resp=await fetch(it.url,{mode:'cors',cache:'no-store'});
     if(!resp||!resp.ok) return false;
     if(!resp.body){ await c.put(it.url, resp.clone()); _ready.add(it.id); queueTechnicalAnalysis(it); return true; }
     const total=+(resp.headers.get('content-length')||0);
+    if(await storageTight(total*1.1)){ await pruneCache(true);
+      if(await storageTight(total*1.1)){ try{ resp.body.cancel(); }catch(__){} throw _quotaErr(); } }
     _dl.set(it.id,0);
     const ct=resp.headers.get('content-type')||'application/octet-stream';
     // STREAMING al disco (FLT-1409): antes se bufferizaba el asset ENTERO en chunks[] y
@@ -2573,7 +2590,7 @@ async function fetchToCache(it){
     }catch(err){
       if(streamed) throw err;   // fallo real de red/disco: al catch exterior, como siempre
       // WebKit sin Response(stream): camino bufferizado de siempre (re-fetch: el body original quedó locked por el tee)
-      const r2=await fetch(it.url,{mode:'cors',cache:'force-cache'}); if(!r2||!r2.ok) throw err;
+      const r2=await fetch(it.url,{mode:'cors',cache:'no-store'}); if(!r2||!r2.ok) throw err;
       const reader=r2.body.getReader(); const chunks=[]; let recv=0;
       for(;;){ const {done,value}=await reader.read(); if(done) break;
         chunks.push(value); recv+=value.length; _cBytes+=value.length;
@@ -2582,7 +2599,12 @@ async function fetchToCache(it){
       await c.put(it.url, new Response(blob,{headers:{'content-type':blob.type||'application/octet-stream'}}));
     }
     _dl.delete(it.id); _ready.add(it.id); if(_diskUrls) _diskUrls.add(it.url); queueTechnicalAnalysis(it); return true;
-  }catch(_){ _dl.delete(it.id); return false; }
+  }catch(err){ _dl.delete(it.id);
+    try{ await c.delete(it.url); }catch(__){}            // nunca dejar una entrada parcial ocupando cuota
+    const quota=!!(err&&(err.name==='QuotaExceededError'||/quota/i.test(String(err&&err.message||''))));
+    if(quota&&!it._quotaRetry){ it._quotaRetry=true; try{ await pruneCache(true); }catch(__){} return fetchToCache(it); }
+    if(quota){ _streamOnly.add(it.id); try{ maybeResumeCold(); }catch(__){} }   // no cabe: se emite online
+    return false; }
 }
 // URL reproducible desde la cache (objectURL) o null si la pieza aún no está bajada.
 async function cachedSrc(it){
@@ -2608,7 +2630,7 @@ async function cachedSrc(it){
 async function firstCachedFrom(from){
   const n=playlist.length; if(!n) return null;
   for(let s=0;s<n;s++){ const idx=((from+s)%n+n)%n, it=playlist[idx]; if(!it) continue;
-    if(!cacheable(it)) return { idx, src:null };        // no cacheable: online como siempre
+    if(!cacheable(it)||_streamOnly.has(it.id)) return { idx, src:null };        // no cacheable o sin sitio en disco: online
     const src=await cachedSrc(it); if(src) return { idx, src };
   }
   return null;
@@ -2672,7 +2694,7 @@ function maybeResumeCold(){
   if(_asapItemId){
     const idx=playlist.findIndex(it=>it&&String(it.id)===String(_asapItemId));
     const target=idx>=0?playlist[idx]:null;
-    if(target&&(!cacheable(target)||_ready.has(target.id))){
+    if(target&&(!cacheable(target)||_ready.has(target.id)||_streamOnly.has(target.id))){
       _asapItemId=null; _coldWaiting=false; _warmWaiting=false; dlLine(null);
       if(_forcedTagPlayback&&String(_forcedTagPlayback.id||'')===String(target.id)) _forcedTagPlayback.phase='playing';
       try{ play(idx,target); }catch(_){} return;
@@ -2685,7 +2707,7 @@ function maybeResumeCold(){
     return;
   }
   if(cacheReadyInPlaylist()>0 || _dl.size===0){   // ya hay algo en disco (o no queda nada bajando)
-    if(cacheReadyInPlaylist()>0){ _coldWaiting=false; try{ play(0); }catch(_){} }
+    if(cacheReadyInPlaylist()>0 || playlist.some(it=>it&&_streamOnly.has(it.id))){ _coldWaiting=false; try{ play(0); }catch(_){} }
   }
 }
 async function precacheLoop(){ if(_precaching) return; _precaching=true;
@@ -2759,9 +2781,9 @@ function precacheIds(ids){
   if(_precQ.length) precacheLoop();
 }
 // Mantiene la cache acotada: borra lo que ya no está en la playlist NI es condicional.
-async function pruneCache(){
+async function pruneCache(force){
   const c=await cacheOpen(); if(!c) return;
-  try{ const keys=await c.keys(); if(keys.length<=PRECACHE_MAX+12) return;
+  try{ const keys=await c.keys(); if(!force && keys.length<=PRECACHE_MAX+12 && !(await storageTight(0))) return;
     const keep=new Set([...playlist.map(it=>it&&it.url).filter(Boolean), ..._condUrls]);
     // Lo podado deja de estar «ready»: si vuelve a la playlist se re-descarga (disco-primero
     // r43). Sin esto, una pieza podada que volvía al segmento quedaba VETADA para siempre:
@@ -2873,12 +2895,12 @@ async function play(i, forced){
   // tampoco con ?stream=1 (la app iOS arranca así). Con stream el bucle llegaba a ella
   // por su posición (va delante) y la estrenaba a medio descargar. Se salta hasta que
   // esté entera en disco; maybeResumeCold la arranca entonces (r59).
-  if(!forced&&_asapItemId&&String(it.id)===String(_asapItemId)&&cacheable(it)&&!_csrc){
+  if(!forced&&_asapItemId&&String(it.id)===String(_asapItemId)&&cacheable(it)&&!_csrc&&!_streamOnly.has(it.id)){
     if(playlist.length>1){ play(cur+1); return; }
     if(!stage.querySelector('video,img,audio')) coldStartPlaceholder();
     return;
   }
-  if(!STREAM_OK && !xtoreMusicEnabled() && !syncOn && !forced && cacheable(it) && !_csrc){
+  if(!STREAM_OK && !_streamOnly.has(it.id) && !xtoreMusicEnabled() && !syncOn && !forced && cacheable(it) && !_csrc){
     const found=await firstCachedFrom(cur); if(_tok!==_playTok||paused) return;
     if(found){ if(found.idx!==cur){ cur=found.idx; it=playlist[cur]; } _csrc=found.src; }
     // CONTINUIDAD (r52): si hay emisión viva en pantalla, el placeholder de
