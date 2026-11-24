@@ -7,6 +7,7 @@ import { sombraTrasRespuesta } from "./_programacion/gancho-sombra.js";
 // meta.banderas.espejo. No cambia la respuesta ni su latencia; ver _programacion/espejo.js.
 import { espejar } from "./_programacion/espejo.js";
 import {bindingForScreen,boundDraft,scopedScreenCandidate} from './_programacion/xpace-binding.js';
+import { cleanOverlay } from './_overlay.js';
 import {leerPlaylist} from './_programacion/almacen.js';
 import {replaceBoundDraft,verifyPlaylistGrant} from './_programacion/xpace-playlist.js';
 
@@ -85,7 +86,8 @@ function cleanItem(raw, index) {
     // Elemento URL (20-nov-2026): `auth` dice cómo entra el player si la web tiene bloqueo. "admiranext" = pase de
     // kiosco (/api/kiosko/pase); "none" = nunca. Sin campo: automático para las rutas de kiosco de admiranext.com.
     ...(["admiranext", "none"].includes(String(raw.auth || "").toLowerCase()) ? { auth: String(raw.auth).toLowerCase() } : {}),
-    ...(["url", "web", "webpage"].includes(String(raw.type || raw.assetType || "").toLowerCase()) ? { kind: "url" } : {}) };
+    ...(["url", "web", "webpage"].includes(String(raw.type || raw.assetType || "").toLowerCase()) ? { kind: "url" } : {}),
+    ...(cleanOverlay(raw.overlay) ? { overlay: cleanOverlay(raw.overlay) } : {}) };
 }
 
 async function readDraft(env, screen,legacyOnly=false) {

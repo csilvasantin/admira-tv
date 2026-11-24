@@ -1,4 +1,5 @@
 // MODELO ÚNICO DE PLAYLISTS (E1–E2 · 8-oct-2026): vocabulario, validación y el orden K. Puro.
+import { cleanOverlay } from "../_overlay.js";
 //
 //   Playlist   = QUÉ se emite: fija (piezas a mano), viva (reglas contra el Stock) o mixta (piezas y huecos).
 //   Asignación = A DÓNDE y CUÁNDO: destino por etiquetas de pantalla, programación en hora de Madrid, capa y mezcla.
@@ -58,7 +59,8 @@ export function limpiarPieza(raw, index = 0) {
   const tags = Array.isArray(raw.tags) ? raw.tags.map(t => texto(t, 80)).filter(Boolean).slice(0, 32) : [];
   return { tipo: "pieza", id: texto(raw.id || raw.stockId || `item-${index + 1}`, 160), stockId: texto(raw.stockId, 160),
     title: texto(raw.title || `Contenido ${index + 1}`, 240), sub: texto(raw.sub, 300), lane: raw.lane === "municipal" ? "municipal" : "publicidad",
-    seconds: Math.max(2, Math.min(600, Number(raw.seconds) || 10)), asset, assetType, tags };
+    seconds: Math.max(2, Math.min(600, Number(raw.seconds) || 10)), asset, assetType, tags,
+    ...(cleanOverlay(raw.overlay) ? { overlay: cleanOverlay(raw.overlay) } : {}) };
 }
 function limpiarHueco(raw, reglas) {
   const cuantas = entero(raw.cuantas, 1, 50, 1);
