@@ -163,6 +163,11 @@ function recibir(m) {
   }
   else if (m.event === 'keyDown') {
     const p = teclas.has(ctx) && pieza(teclas.get(ctx));
+    if (p && p.generico) {   // «Volver al player genérico»: los players marcados sueltan la pieza y vuelven a su playlist
+      if (python(['--generico'])) { enviar({ event: 'showOk', context: ctx }); log('generico'); }
+      else enviar({ event: 'showAlert', context: ctx });
+      return;
+    }
     if (!p || !p.num || !CFG.pythonw || !DIR) { enviar({ event: 'showAlert', context: ctx }); return; }
     try {
       const h = spawn(CFG.pythonw, [path.join(DIR, 'previos.py'), '--saltar', String(Number(p.num))],

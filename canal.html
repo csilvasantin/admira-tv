@@ -3730,8 +3730,13 @@ async function scheduleStockPlayback(cmd){
   return 'executed';
 }
 
+// «Volver al player genérico» (Stream Deck, Carlos 24-nov-2026): antes de que una orden
+// play/loop/playat quite la sincro o el condicional, se apunta el modo de la pantalla para
+// poder devolverla a su programación normal con la orden `generico`.
+var _preForcedMode=LS('adtv_pre_forced_mode','')||null;
 async function forcePlayNow(it,label,loop){
   if(!it) return 'ignored';
+  if(!_preForcedMode){ _preForcedMode=_extendedAssignment?'':(syncOn?'sync':String(playoutMode||'local')); save('adtv_pre_forced_mode',_preForcedMode); }
   const forcedState=beginForcedTagPlayback(label||('play:'+String(it.id||'')));
   if(loop){ forcedState.loop=true; forcedState.item=it; }
   disableAdmiraSync();
@@ -3741,6 +3746,23 @@ async function forcePlayNow(it,label,loop){
   _asapItemId=null; markForcedTagPlaying(forcedState,it);
   await play(0,it); return 'executed';
 }
+function volverGenerico(){
+  cancelScheduledStock(); stopForcedLoop();
+  const st=_forcedTagPlayback; _forcedTagPlayback=null; _asapItemId=null;
+  if(directOn){ directOn=false; try{ localStorage.removeItem('adtv_direct'); }catch(_){} }
+  const prev=_preForcedMode; _preForcedMode=null; save('adtv_pre_forced_mode','');
+  const now=syncOn?'sync':String(playoutMode||'local');
+  if(prev&&prev!==now) setAdmiraMode(prev);
+  else { seenSig=''; rebuild(true); }
+  // En local sigue la playlist normal por la pieza siguiente a la que estaba forzada.
+  if(!syncOn&&!_standby&&!paused&&playlist.length){
+    const i=st?playlist.findIndex(it=>it&&String(it.id||'')===st.id):-1;
+    play(i>=0?(i+1)%playlist.length:0);
+  }
+  Promise.resolve().then(()=>pollMode()).catch(()=>{});   // el gobierno remoto (panel /players) vuelve a mandar
+  flashCli('↩ player genérico'); return 'executed';
+}
+const GENERICO_CMDS=['generico','volver-generico','generic','default-playlist'];
 function clearTaggedContent(){
   taggedContentNums=[]; saveTaggedContent(); _asapItemId=null;
   if(_forcedTagPlayback) releaseForcedTagPlayback(_forcedTagPlayback);
@@ -5410,6 +5432,7 @@ async function executeQueuedCommand(c){
   const tagged=/^content-(\d{1,6})$/.exec(cmd);
   if(tagged) return queueTaggedContent(tagged[1]);
   if(cmd==='content-clear') return clearTaggedContent();
+  if(GENERICO_CMDS.includes(cmd)) return volverGenerico();
   // La playlist gráfica del Remote usa la misma cola confirmada que el resto
   // del mando. Sin esta junta, goto-N caía en runCli(), se ignoraba y aun así
   // devolvía un ACK optimista de executed.
@@ -5593,6 +5616,7 @@ async function applyCtrlCmd(cmd){
       const tagged=/^content-(\d{1,6})$/.exec(cmd);
       if(tagged) return queueTaggedContent(tagged[1]);
       if(cmd==='content-clear') return clearTaggedContent();
+  if(GENERICO_CMDS.includes(cmd)) return volverGenerico();
       // goto-<n>: salto directo al item n (0-based) de la playlist desde el mando
       // gráfico. Forzado (orden manual del operador) → por encima del disco-primero,
       // igual que /play<N>.
