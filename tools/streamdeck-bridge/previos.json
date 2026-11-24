@@ -4,21 +4,110 @@
   "etiqueta_stock": "portAventuraNeXT",
   "tecla_menu": "5,1",
   "destinos": [
-    ["01", "metahuman-mupi"],
-    ["02", "admiranext02-a"],
-    ["03", "admiranext03-a"],
-    ["04", "admiranext04-a"],
-    ["05", "admiranext05-a"],
-    ["MBP14", "macbookpronegro14"],
-    ["MBP16", "macbookpro16"],
-    ["TCL", "hotel-creel-pared"]
+    [
+      "01",
+      "admiranext01-a"
+    ],
+    [
+      "02",
+      "admiranext02-a"
+    ],
+    [
+      "03",
+      "admiranext03-a"
+    ],
+    [
+      "04",
+      "admiranext04-a"
+    ],
+    [
+      "05",
+      "admiranext05-a"
+    ],
+    [
+      "01V",
+      "admiranext01-b",
+      "vertical"
+    ],
+    [
+      "03V",
+      "admiranext03-b",
+      "vertical"
+    ],
+    [
+      "05V",
+      "admiranext05-b",
+      "vertical"
+    ],
+    [
+      "MBP14",
+      "macbookpronegro14",
+      "portátil"
+    ],
+    [
+      "MBP16",
+      "macbookpro16",
+      "portátil"
+    ],
+    [
+      "Rosa",
+      "macbookairrosa",
+      "Air"
+    ],
+    [
+      "Crema",
+      "macbookaircrema",
+      "Air"
+    ],
+    [
+      "Plata",
+      "macbookairplata",
+      "Air"
+    ],
+    [
+      "Azul",
+      "macbookairazul",
+      "Air"
+    ],
+    [
+      "Air 16",
+      "macbookair16plata",
+      "Air"
+    ],
+    [
+      "TCL",
+      "hotel-creel-pared",
+      "TV"
+    ]
   ],
-  "sincro": ["01", "02", "03", "04", "05"],
-  "bucle": ["macbookpronegro14", "macbookpro16"],
-  "de_inicio": ["01", "02", "03", "04", "05"],
+  "sincro": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05"
+  ],
+  "bucle": [
+    "macbookpronegro14",
+    "macbookpro16"
+  ],
+  "de_inicio": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05"
+  ],
   "arranque": {
-    "metahuman-mupi": {"proceso": "Admira Signage.exe", "vigilante": "admiranext01-vigilante"},
-    "macbookpronegro14": {"vigilante": "macbookpronegro14-vigilante"},
-    "macbookpro16": {"vigilante": "macbookpro16-vigilante"}
+    "admiranext01-a": {
+      "proceso": "Admira Signage.exe",
+      "vigilante": "admiranext01-vigilante"
+    },
+    "macbookpronegro14": {
+      "vigilante": "macbookpronegro14-vigilante"
+    },
+    "macbookpro16": {
+      "vigilante": "macbookpro16-vigilante"
+    }
   }
 }
