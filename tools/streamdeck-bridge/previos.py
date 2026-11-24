@@ -7,6 +7,8 @@
 #   python previos.py --quitar                deshace la instalacion (restaura la copia)
 #   pythonw previos.py --saltar 2037          lo que ejecuta cada tecla: salta a la pieza 2037 del Stock
 #   pythonw previos.py --destino 03 on|off    lo que ejecuta cada selector de la fila 4: marca o desmarca un ordenador
+#   pythonw previos.py --vigilar              residente: Stock y playlist cada 5 s (ETag); con el plugin com.admira.previos
+#                                             la tecla cambia en vivo, sin cerrar la app (tiempo real, Carlos 24-nov)
 #   pythonw previos.py --sincronizar          reinstala solo si han cambiado las piezas (tarea programada cada pocos minutos):
 #                                             etiquetar #streamdeck en el Stock de admira.studio basta para que salga la tecla
 #
@@ -15,7 +17,7 @@
 #
 # Ajustes en previos.json (junto a este fichero); sin el, valen los de DEFECTO.
 # La pagina se instala como carpeta dentro del menu actual: no se borra ninguna tecla existente.
-import os, sys, io, json, time, glob, shutil, uuid, subprocess, threading, tempfile, re, urllib.request, urllib.parse
+import os, sys, io, json, time, glob, shutil, uuid, hashlib, subprocess, threading, tempfile, re, urllib.request, urllib.error, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -33,6 +35,8 @@ DEFECTO = {
     'de_inicio': None,        # etiquetas marcadas recien instalado (None = todas)
     'arranque': {},           # {"screen": {"proceso": "x.exe", "vigilante": "id"}}: player local que se arranca si esta parado
     'tecla_menu': '',         # posicion "col,fila" de la carpeta en el menu; vacio = primera libre
+    'teclas_vivas': True,     # con el plugin com.admira.previos: las piezas se pintan en vivo, sin reiniciar la app
+    'vigilar_segundos': 5,    # --vigilar: cada cuánto se pregunta al Stock (petición condicional, 0 bytes si no cambia)
 }
 STOCK = 'https://stock.admira.store/stock/index.json'
 TIPOS = {'video', 'animation', 'image', 'digital-twin', 'audio', 'music', 'locucion', 'interactive', 'capsula'}
@@ -43,6 +47,10 @@ CMD = ['https://api.admira.store/locations/cmd', 'https://brain.digitalavatar.ai
 COLS, ROWS, PX = 8, 4, 144   # la LCD del XL es de 96 px por tecla; Elgato guarda los iconos a 144
 LIMITE_PAGINA = COLS * (ROWS - 1) - 1
 PREFIJO = 'com.elgato.streamdeck.'
+PLUGIN = 'com.admira.previos'
+PLUGIN_DIR = os.path.join(os.environ.get('APPDATA', ''), 'Elgato', 'StreamDeck', 'Plugins', PLUGIN + '.sdPlugin')
+VIVAS = os.path.join(AQUI, 'teclas-vivas.json')
+VIVAS_IMG = os.path.join(AQUI, 'vivas')
 MARCA = 'admira-previos'      # nombre de las acciones que instala este guion (para reconocerlas y quitarlas)
 UA = {'User-Agent': 'admira-streamdeck-previos'}
 
@@ -77,7 +85,7 @@ def url_stock(url, sid, nombre):
 def piezas(a):
     """Conserva el orden del canal y añade las piezas de Stock con la etiqueta exacta."""
     borrador = traer(a['playlist']).get('draft') or {}
-    indice = traer(STOCK)
+    indice = traer(STOCK + '?t=%d' % int(time.time() * 1000))   # sin caché de CDN (max-age 60 s)
     stock = indice if isinstance(indice, list) else (indice.get('items') or [])
     por_id = {str(i['id']): i for i in stock if i.get('id')}
     objetivo = etiqueta(a.get('etiqueta_stock') or '')
@@ -426,6 +434,44 @@ def subpaginas(directorio):
                 yield hijo
 
 
+def vivas_activas(a):
+    return bool(a.get('teclas_vivas')) and os.path.exists(os.path.join(PLUGIN_DIR, 'manifest.json'))
+
+def accion_viva(pagina, slot, imagen):
+    return {'ActionID': str(uuid.uuid4()), 'LinkedTitle': False, 'Name': 'Pieza del Stock',
+            'Plugin': {'Name': 'Admira Previos', 'UUID': PLUGIN, 'Version': '1.0.0.0'}, 'Resources': None,
+            'Settings': {'pagina': pagina, 'slot': slot}, 'State': 0,
+            'States': [{'Image': imagen, 'ShowTitle': False}], 'UUID': PLUGIN + '.pieza'}
+
+def escribir_vivas(lista):
+    """teclas-vivas.json + un PNG por tecla: lo que el plugin pinta en vivo (sin tocar el perfil ni la app)."""
+    os.makedirs(VIVAS_IMG, exist_ok=True)
+    trozos = list(paginas(lista))
+    planas = [p for pagina in trozos for p in pagina]
+    def una(args):
+        orden, p = args
+        clave = hashlib.sha1(json.dumps([orden, p['id'], p['num'], p['titulo'], p['poster'], p['html']], ensure_ascii=False).encode()).hexdigest()[:16]
+        ruta = os.path.join(VIVAS_IMG, clave + '.png')
+        if not os.path.exists(ruta):
+            tmp = ruta + '.tmp'; tecla(p, orden).save(tmp, 'PNG'); os.replace(tmp, ruta)
+        return os.path.basename(ruta)
+    with ThreadPoolExecutor(max_workers=6) as workers:
+        nombres = list(workers.map(una, enumerate(planas, 1)))
+    salida, k = [], 0
+    for pagina in trozos:
+        salida.append([{'num': p['num'], 'id': p['id'], 'titulo': p['titulo'], 'img': 'vivas/' + nombres[k + j]} for j, p in enumerate(pagina)])
+        k += len(pagina)
+    tmp = VIVAS + '.tmp'
+    open(tmp, 'w', encoding='utf-8').write(json.dumps({'cuando': time.strftime('%Y-%m-%d %H:%M:%S'), 'paginas': salida}, ensure_ascii=False))
+    os.replace(tmp, VIVAS)
+    usados = set(nombres)
+    for viejo in glob.glob(os.path.join(VIVAS_IMG, '*.png')):   # limpieza: solo lo que ya no sale en ninguna tecla
+        if os.path.basename(viejo) not in usados and time.time() - os.path.getmtime(viejo) > 600:
+            try: os.unlink(viejo)
+            except OSError: pass
+    return len(trozos)
+
+
 def escribir_paginas(a, padre, ids, hojas):
     sel = seleccion(a)
     for i, ((img, lista), identificador) in enumerate(zip(hojas, ids)):
@@ -434,12 +480,18 @@ def escribir_paginas(a, padre, ids, hojas):
         os.makedirs(idir)
         img.crop((0, 0, PX, PX)).save(os.path.join(idir, 'volver.png'))
         acciones = {'0,0': accion('Parent Folder', 'profile.backtoparent', {}, '', 'Images/volver.png')}
-        for n, (pos, pieza) in enumerate(zip(posiciones(len(lista)), lista), 1):
+        vivas = vivas_activas(a)
+        ultima = i + 1 == len(ids)
+        huecos = (LIMITE_PAGINA if ultima else LIMITE_PAGINA - 1) if vivas else len(lista)
+        for n, pos in enumerate(posiciones(huecos), 1):
             c, f = [int(x) for x in pos.split(',')]
             nombre = 'p%02d.png' % n
             img.crop((c * PX, f * PX, (c + 1) * PX, (f + 1) * PX)).save(os.path.join(idir, nombre))
-            acciones[pos] = abrir('--saltar %d' % pieza['num'])
-            acciones[pos]['States'][0]['Image'] = 'Images/' + nombre
+            if vivas:   # tecla del plugin: la imagen y la pieza las pone él en vivo desde teclas-vivas.json
+                acciones[pos] = accion_viva(i, n, 'Images/' + nombre)
+            else:
+                acciones[pos] = abrir('--saltar %d' % lista[n - 1]['num'])
+                acciones[pos]['States'][0]['Image'] = 'Images/' + nombre
         if i == 0:
             for n, (e, _) in enumerate(a['destinos'][:COLS]):
                 acciones['%d,%d' % (n, ROWS - 1)] = selector(e, sel[e], idir)
@@ -542,20 +594,62 @@ def podar_copias():
         try: os.unlink(vieja)
         except OSError: pass
 
+def estructura(a, lista):
+    """Lo único que obliga a reescribir el perfil (y reiniciar la app) con teclas vivas: nº de páginas y destinos."""
+    return json.dumps([len(list(paginas(lista))), [list(d) for d in a.get('destinos') or []]])
+
 def sincronizar(a, instalar_fn=None):
-    """Reinstala la carpeta solo si cambia la lista de piezas; sin red o sin piezas no toca nada."""
+    """Con el plugin: reescribe teclas-vivas.json (la tecla cambia al momento) y solo reinstala si cambia la estructura.
+    Sin plugin: reinstala la carpeta si cambia la lista de piezas. Sin red o sin piezas no toca nada."""
     try: lista, _ = piezas(a)
     except Exception as e: return {'ok': False, 'cambio': False, 'error': str(e)[:200]}
     if not lista: return {'ok': False, 'cambio': False, 'error': 'sin piezas lanzables'}
     nueva = firma(a, lista)
-    try: anterior = json.load(open(ESTADO, encoding='utf-8')).get('firma')
-    except (OSError, ValueError): anterior = None
-    if nueva == anterior: return {'ok': True, 'cambio': False, 'piezas': len(lista)}
-    (instalar_fn or instalar)(a)
-    open(ESTADO, 'w', encoding='utf-8').write(json.dumps({'firma': nueva, 'cuando': time.strftime('%Y-%m-%d %H:%M:%S'),
+    try: estado = json.load(open(ESTADO, encoding='utf-8'))
+    except (OSError, ValueError): estado = {}
+    vivas = vivas_activas(a)
+    forma = estructura(a, lista) if vivas else None
+    if nueva == estado.get('firma') and (not vivas or (estado.get('estructura') == forma and os.path.exists(VIVAS))):
+        return {'ok': True, 'cambio': False, 'piezas': len(lista)}
+    reinicio = not vivas or estado.get('estructura') != forma
+    if vivas: escribir_vivas(lista)
+    if reinicio: (instalar_fn or instalar)(a)
+    open(ESTADO, 'w', encoding='utf-8').write(json.dumps({'firma': nueva, 'estructura': forma, 'cuando': time.strftime('%Y-%m-%d %H:%M:%S'),
                                                           'piezas': len(lista)}, ensure_ascii=False))
-    podar_copias()
-    return {'ok': True, 'cambio': True, 'piezas': len(lista)}
+    if reinicio: podar_copias()
+    return {'ok': True, 'cambio': True, 'piezas': len(lista), 'vivo': vivas and not reinicio}
+
+def vigilar(a):
+    """Proceso residente: pregunta al Stock y a la playlist cada pocos segundos con peticiones condicionales
+    (ETag → 304 sin cuerpo) y sincroniza en cuanto algo cambia. Sustituye a la tarea de cada 3 minutos."""
+    etags = {}
+    def cambiado(url):
+        h = dict(UA)
+        if etags.get(url): h['If-None-Match'] = etags[url]
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url + ('&' if '?' in url else '?') + 't=%d' % int(time.time() * 1000), headers=h), timeout=10) as r:
+                nueva = r.headers.get('ETag') or hashlib.sha1(r.read()).hexdigest()
+        except urllib.error.HTTPError as e:
+            if e.code == 304: return False
+            raise
+        antes = etags.get(url); etags[url] = nueva
+        return nueva != antes
+    registro = os.path.join(AQUI, 'previos-sincro.log')
+    while True:
+        a = a or ajustes()
+        try:
+            a = ajustes()
+            if any([cambiado(STOCK), cambiado(a['playlist'])]):
+                t0 = time.time(); r = sincronizar(a); r['segundos'] = round(time.time() - t0, 1)
+                if r.get('cambio') or not r.get('ok'):
+                    with open(registro, 'a', encoding='utf-8') as log:
+                        log.write('%s %s\n' % (time.strftime('%Y-%m-%d %H:%M:%S'), json.dumps(r, ensure_ascii=False)))
+        except Exception as e:
+            try:
+                with open(registro, 'a', encoding='utf-8') as log:
+                    log.write('%s vigilar: %s\n' % (time.strftime('%Y-%m-%d %H:%M:%S'), str(e)[:200]))
+            except OSError: pass
+        time.sleep(max(2, int(a.get('vigilar_segundos') or 5)))
 
 def main():
     a = ajustes(); arg = sys.argv[1:]
@@ -566,6 +660,8 @@ def main():
                 log.write('%s %s\n' % (time.strftime('%Y-%m-%d %H:%M:%S'), json.dumps(r, ensure_ascii=False)))
         except OSError: pass
         print(json.dumps(r, ensure_ascii=False)); return
+    if '--vigilar' in arg: vigilar(a); return
+    if '--vivas' in arg: print(escribir_vivas(piezas(a)[0]), 'páginas'); return
     if '--saltar' in arg:
         print(json.dumps(saltar(arg[arg.index('--saltar') + 1], a), ensure_ascii=False)); return
     if '--destino' in arg:

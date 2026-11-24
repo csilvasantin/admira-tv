@@ -1,0 +1,8 @@
+teclas-vivas.json
+teclas-vivas.json.tmp
+vivas/
+previos-estado.json
+previos-sincro.log
+plugin/com.admira.previos.sdPlugin/bridge.json
+plugin/com.admira.previos.sdPlugin/plugin.log
+__pycache__/

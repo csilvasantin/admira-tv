@@ -23,7 +23,7 @@ PLAYLIST = {'draft': {'name': 'PortAventuraNeXT', 'items': [{'stockId': '1790000
 
 
 def traer(url, binario=False, espera=12):
-    return STOCK if url == previos.STOCK else PLAYLIST
+    return STOCK if url.split('?')[0] == previos.STOCK else PLAYLIST
 
 
 class EtiquetaStreamDeckTest(unittest.TestCase):
@@ -59,6 +59,31 @@ class EtiquetaStreamDeckTest(unittest.TestCase):
             finally:
                 STOCK['items'].pop()
             self.assertEqual(len(calls), 2)
+
+    def test_live_keys_change_without_restarting_the_app(self):
+        # Tiempo real (Carlos, 24-nov): con el plugin, una pieza nueva solo reescribe teclas-vivas.json;
+        # el perfil (y el reinicio de la app) solo se toca si cambia el número de páginas o los destinos.
+        with tempfile.TemporaryDirectory() as d, patch.object(previos, 'ESTADO', os.path.join(d, 'e.json')), \
+                patch.object(previos, 'VIVAS', os.path.join(d, 'v.json')), \
+                patch.object(previos, 'COPIAS', d), patch.object(previos, 'traer', side_effect=traer), \
+                patch.object(previos, 'vivas_activas', return_value=True), \
+                patch.object(previos, 'escribir_vivas', side_effect=lambda l: open(os.path.join(d, 'v.json'), 'w').write('{}')) as vivas:
+            calls = []
+            a = self.config()
+            self.assertTrue(previos.sincronizar(a, calls.append)['cambio'])      # primera vez: estructura nueva → instala
+            STOCK['items'].append(ficha('1790000000007-ggggg', 16, ['streamdeck']))
+            try:
+                r = previos.sincronizar(a, calls.append)
+            finally:
+                STOCK['items'].pop()
+            self.assertEqual((r['cambio'], r['vivo']), (True, True))
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(vivas.call_count, 2)
+            self.assertEqual([p['num'] for p in vivas.call_args[0][0]][:2], [13, 16])
+
+    def test_live_install_has_a_plugin_key_per_slot(self):
+        acc = previos.accion_viva(1, 7, 'Images/p07.png')
+        self.assertEqual((acc['UUID'], acc['Settings']), ('com.admira.previos.pieza', {'pagina': 1, 'slot': 7}))
 
     def test_sync_without_network_touches_nothing(self):
         with tempfile.TemporaryDirectory() as d, patch.object(previos, 'ESTADO', os.path.join(d, 'e.json')), \
