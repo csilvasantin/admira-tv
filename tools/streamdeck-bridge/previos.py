@@ -133,8 +133,8 @@ def piezas(a):
 
 
 def paginas(lista):
-    """La última tecla de las páginas intermedias abre la siguiente."""
-    while len(lista) > LIMITE_PAGINA:
+    """La última tecla de las páginas intermedias abre la siguiente; en la última va «Volver al player genérico»."""
+    while len(lista) > LIMITE_PAGINA - 1:
         yield lista[:LIMITE_PAGINA - 1]
         lista = lista[LIMITE_PAGINA - 1:]
     yield lista
@@ -225,6 +225,16 @@ def tecla_destino(etiqueta, marcado, grupo=''):
     d.text((PX // 2, PX - 24), 'EMITE' if marcado else 'no emite', fill=tinta, font=fuente(17), anchor='mm')
     return im
 
+def tecla_generico():
+    """«Volver al player genérico» (Carlos, 24-nov): saca del bucle de la pieza enviada a los players marcados."""
+    im = Image.new('RGB', (PX, PX), (18, 40, 70)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle([6, 6, PX - 7, PX - 7], radius=16, outline=(90, 170, 255), width=3)
+    d.text((PX // 2, 40), '↩', fill='#9fd0ff', font=fuente(44), anchor='mm')
+    for k, t in enumerate(('Volver al', 'player', 'genérico')):
+        d.text((PX // 2, 76 + k * 20), t, fill='#ffffff', font=fuente(18), anchor='mm')
+    return im
+GENERICO = {'num': 0, 'id': 'generico', 'titulo': 'Volver al player genérico', 'generico': True}
+
 TODOS = 'TODOS'
 POR_FILA = COLS - 2   # fila de players: ‹ + 6 players + ›
 
@@ -307,6 +317,9 @@ def atlas(a):
         inicio += len(pagina)
         if inicio < len(lista):
             img.paste(tecla_volver('Más', '›'), ((COLS - 1) * PX, (ROWS - 2) * PX))
+        else:
+            c, f = [int(x) for x in posiciones(len(pagina) + 1)[-1].split(',')]
+            img.paste(tecla_generico(), (c * PX, f * PX))
         if not salida:
             if a.get('teclas_vivas'):
                 img.paste(fila_carrusel(a, 0, sel), (0, (ROWS - 1) * PX))
@@ -409,6 +422,16 @@ def saltar(num, a):
     for h in hilos: h.start()
     for h in hilos: h.join()
     return hecho
+
+def generico(a):
+    """«Volver al player genérico»: a los players marcados (carrusel y «Enviar a todos» incluidos) se les manda
+    `generico`: el canal suelta la pieza enviada (también un loop<N>) y vuelve a su programación normal."""
+    sel = seleccion(a)
+    pantallas = [p for e, p in a['destinos'] if sel.get(e)]
+    if not pantallas: return []
+    with ThreadPoolExecutor(max_workers=len(pantallas)) as workers:
+        resultados = list(workers.map(lambda p: orden(p, 'generico'), pantallas))
+    return [dict(r or {}, screen=p) for r, p in zip(resultados, pantallas)]
 
 # ── Instalacion en el perfil Elgato (solo Windows, con la app Stream Deck instalada) ──────────────
 PERFILES = os.path.join(os.environ.get('APPDATA', ''), 'Elgato', 'StreamDeck', 'ProfilesV3')
@@ -538,6 +561,9 @@ def escribir_vivas(lista, a=None):
     for pagina in trozos:
         salida.append([{'num': p['num'], 'id': p['id'], 'titulo': p['titulo'], 'img': 'vivas/' + nombres[k + j]} for j, p in enumerate(pagina)])
         k += len(pagina)
+    ruta = os.path.join(VIVAS_IMG, 'generico.png'); tmp = ruta + '.tmp'
+    tecla_generico().save(tmp, 'PNG'); os.replace(tmp, ruta)
+    salida[-1].append(dict(GENERICO, img='vivas/generico.png'))   # tecla final: el plugin la pinta y, al pulsarla, manda «generico»
     tmp = VIVAS + '.tmp'
     datos = {'cuando': time.strftime('%Y-%m-%d %H:%M:%S'), 'paginas': salida}
     if a: datos['carrusel'] = imagenes_carrusel(a)
@@ -561,7 +587,7 @@ def escribir_paginas(a, padre, ids, hojas):
         acciones = {'0,0': accion('Parent Folder', 'profile.backtoparent', {}, '', 'Images/volver.png')}
         vivas = vivas_activas(a)
         ultima = i + 1 == len(ids)
-        huecos = (LIMITE_PAGINA if ultima else LIMITE_PAGINA - 1) if vivas else len(lista)
+        huecos = (LIMITE_PAGINA if ultima else LIMITE_PAGINA - 1) if vivas else len(lista)   # en la última, tras las piezas va «Volver al player genérico»
         for n, pos in enumerate(posiciones(huecos), 1):
             c, f = [int(x) for x in pos.split(',')]
             nombre = 'p%02d.png' % n
@@ -571,6 +597,10 @@ def escribir_paginas(a, padre, ids, hojas):
             else:
                 acciones[pos] = abrir('--saltar %d' % lista[n - 1]['num'])
                 acciones[pos]['States'][0]['Image'] = 'Images/' + nombre
+        if not vivas and ultima:
+            pos = posiciones(len(lista) + 1)[-1]; c, f = [int(x) for x in pos.split(',')]
+            img.crop((c * PX, f * PX, (c + 1) * PX, (f + 1) * PX)).save(os.path.join(idir, 'generico.png'))
+            acciones[pos] = abrir('--generico'); acciones[pos]['States'][0]['Image'] = 'Images/generico.png'
         if i == 0 and vivas:   # carrusel de players: flechas y 6 huecos que el plugin pinta y pagina sin reiniciar la app
             fila = fila_carrusel(a, 0, sel)
             for c in range(COLS):
@@ -756,6 +786,8 @@ def main():
         for pagina in range(paginas_carrusel(a)):
             destino = '%s-%d%s' % (raiz, pagina + 1, extension); fila_carrusel(a, pagina).save(destino); print(destino)
         return
+    if '--generico' in arg:
+        print(json.dumps(generico(a), ensure_ascii=False)); return
     if '--saltar' in arg:
         print(json.dumps(saltar(arg[arg.index('--saltar') + 1], a), ensure_ascii=False)); return
     if '--destino' in arg:
