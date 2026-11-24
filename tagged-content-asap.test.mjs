@@ -273,7 +273,8 @@ test('Play programado usa una hora común, prepara la portada y conserva la emis
     stage: { after(node){ prepared = node; } },
     setTimeout: (callback, delay) => { pendingTimers.set(++serial, {callback, delay}); return serial; },
     clearTimeout: (id) => pendingTimers.delete(id),
-    forcePlayNow: async (...args) => { fired = args; },
+    forcePlayNow: async (...args) => { fired = args; return 'executed'; },
+    playatReport: () => {},
   });
   vm.runInContext([
     'let scheduledStock=null, lastStockStart=0;',
@@ -306,4 +307,39 @@ test('Play programado usa una hora común, prepara la portada y conserva la emis
   superseded.callback();
   assert.equal(frame.removed, true);
   assert.equal(fired, undefined);
+});
+
+test('playat que llega tarde arranca igualmente (con salto) y deja telemetría; en pausa cancela y lo cuenta', async () => {
+  const pendingTimers = new Map(), reports = [];
+  let current = 1794822600000, serial = 0, fired;
+  const context = vm.createContext({
+    _precisionClock: { status: () => ({ready: true, ageMs: 700, uncertaintyMs: 35}), now: () => current },
+    _standby: false, paused: false,
+    stockItemByNum: async (num) => ({id: String(num)}),
+    setTimeout: (callback, delay) => { pendingTimers.set(++serial, {callback, delay}); return serial; },
+    clearTimeout: (id) => pendingTimers.delete(id),
+    forcePlayNow: async (...args) => { fired = args; return 'executed'; },
+    playatReport: (o) => reports.push(o),
+  });
+  vm.runInContext([
+    'let scheduledStock=null, lastStockStart=0;',
+    functionSource(canal, 'cancelScheduledStock'),
+    'async ' + functionSource(canal, 'scheduleStockPlayback'),
+  ].join('\n'), context);
+  const start = current + 10000;
+  assert.equal(await context.scheduleStockPlayback('playat-2070-' + start), 'executed');
+  current = start + 2400;                     // temporizador 2,4 s tarde (antes: cancelado en silencio)
+  pendingTimers.get(serial).callback();
+  await new Promise(r => setImmediate(r));
+  assert.equal(fired[0]._scheduledAt, start);
+  assert.equal(fired[0]._playatSeek, start, 'el vídeo entra en su punto');
+  const ok = reports.find(r => r.result === 'started');
+  assert.equal(ok.lateMs, 2400); assert.equal(ok.reason, 'late'); assert.equal(ok.num, 2070);
+
+  const start2 = current + 10000; fired = undefined;
+  assert.equal(await context.scheduleStockPlayback('playat-2070-' + start2), 'executed');
+  context.paused = true; current = start2;
+  pendingTimers.get(serial).callback();
+  assert.equal(fired, undefined);
+  assert.deepEqual([reports.at(-1).result, reports.at(-1).reason], ['cancelled', 'paused']);
 });

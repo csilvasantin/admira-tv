@@ -1850,7 +1850,7 @@ function _postNow(item){ if(XTORE_PARENT&&xtoreMusicEnabled())return; try{ if(it
 //     online, uptimeSec} para que el CMS vea si un equipo emite en vivo o desde la caché.
 const GUARD_STALL_S=12, GUARD_SLOT_MAX_S=180, GUARD_TICK_MS=2000, __adtvBootAt=Date.now();
 function guardState(){ return window.__adtvGuard||(window.__adtvGuard={stalls:0,recoveries:0,lastRecoveryAt:0,lastReason:'',source:'live',lastPlayAt:Date.now(),lastProgressAt:Date.now(),lastPos:-1}); }
-function guardHealth(){ const g=guardState(); return { stalls:g.stalls, recoveries:g.recoveries, lastRecoveryAt:g.lastRecoveryAt||0, lastReason:g.lastReason||'', source:g.source, online:navigator.onLine!==false, uptimeSec:Math.round((Date.now()-__adtvBootAt)/1000) }; }
+function guardHealth(){ const g=guardState(); return { stalls:g.stalls, recoveries:g.recoveries, lastRecoveryAt:g.lastRecoveryAt||0, lastReason:g.lastReason||'', source:g.source, online:navigator.onLine!==false, uptimeSec:Math.round((Date.now()-__adtvBootAt)/1000), visibility:document.visibilityState||'', playat:(typeof _lastPlayat!=='undefined'&&_lastPlayat)||null }; }
 function guardPlayStarted(){ const g=guardState(); g.lastPlayAt=Date.now(); g.lastProgressAt=Date.now(); g.lastPos=-1; }
 function guardBeat(){
   try{ if(window.AdmiraNative&&typeof AdmiraNative.beat==='function') AdmiraNative.beat(); }catch(_){}
@@ -1916,6 +1916,7 @@ function signageNowPush(it){
   if(it._scheduledAt&&_precisionClock?.ready){
     sinc.scheduled={startAt:it._scheduledAt,uncertaintyMs:_precisionClock.status().uncertaintyMs};
   }
+  if(typeof _lastPlayat!=='undefined'&&_lastPlayat) sinc.playat=_lastPlayat;
   const effectiveDuration=syncOn?Math.round(syncSlotMs()/1000):editorialSec(it);
   const effectiveStartedAt=syncOn?(now-Math.round(syncElapsedMs())):now;
   const measuredStart=it._scheduledAt&&_precisionClock?.ready?Math.round(_precisionClock.now()):effectiveStartedAt;
@@ -2981,6 +2982,11 @@ async function play(i, forced){
         // Pausa de grupo que cayó en otra pieza: ya está montada en la posición de pausedAt → se congela.
         if(_groupFreezePending){ _groupFreezePending=false; setPaused(true); groupSeekFrozen(v); }
       }
+      else if(it._playatSeek&&_precisionClock?.ready&&v.duration>1){
+        // playat que arrancó tarde: entra en el punto en que va el resto de pantallas, no desde 0.
+        const seekAt=it._playatSeek, off=(_precisionClock.now()-seekAt)/1000; delete it._playatSeek;
+        if(off>0.25&&off<v.duration-0.5){ try{ v.currentTime=off; }catch(_){} playatReport({at:seekAt,seekMs:Math.round(off*1000)}); }
+      }
       localInfoRender();
     }
       if(xtoreMusicApplyStart(v,it,_tok))xtoreMusicPlayAudio(v,it,_tok);
@@ -3654,6 +3660,16 @@ function cancelsScheduledStock(cmd){
   return /^(?:play(?:\d+)?|loop\d+|pause|resume|toggle-pause|next|prev|first|last|reload|hardreload|recargar|reiniciar|actualizar|standby|blackout|stop|apagar|parar|off|(?:goto|content|tag)-.*)$/.test(cmd);
 }
 
+// Telemetría de playat (24-nov-2026): el acuse de la cola sólo dice «temporizador armado»;
+// lo que pasa a la hora de verdad viaja en /signage/now → item.sinc.playat y health.playat.
+var _lastPlayat=null;   // var: guardHealth/latido lo leen antes de esta línea
+function playatReport(o){
+  try{
+    _lastPlayat={...(_lastPlayat&&(o.at==null||_lastPlayat.at===o.at)?_lastPlayat:{}),...o,
+      visibility:document.visibilityState||'', focus:!!(document.hasFocus&&document.hasFocus()), ts:Date.now()};
+    if(_nowItem){ if(!_nowItem.sinc)_nowItem.sinc={}; _nowItem.sinc.playat=_lastPlayat; _nowItem.ts=Date.now(); _postNow(_nowItem); }
+  }catch(_){}
+}
 async function scheduleStockPlayback(cmd){
   const match=/^playat-([1-9]\d{0,5})-(\d{13})$/.exec(cmd);
   if(!match||!_precisionClock) return 'failed';
@@ -3670,6 +3686,7 @@ async function scheduleStockPlayback(cmd){
   const uncertainty=_precisionClock.status().uncertaintyMs;
   if(!it||!locked||!Number.isFinite(uncertainty)||uncertainty>250||remaining<0||remaining>30000){
     cancelScheduledStock();
+    playatReport({num:number,at,result:'failed',reason:!it?'no_item':!locked?'no_clock':!(uncertainty<=250)?'clock_uncertain':remaining<0?'arrived_late':'too_early',lateMs:Math.round(-remaining)});
     return 'failed';
   }
   if(it._stockPresentation){
@@ -3681,18 +3698,33 @@ async function scheduleStockPlayback(cmd){
     stage.after(frame);
   }
   const start=()=>{
-    if(scheduledStock!==pending) return;
+    if(scheduledStock!==pending){ playatReport({num:number,at,result:'cancelled',reason:'superseded'}); return; }
     const left=at-_precisionClock.now();
     if(left>2){pending.timer=setTimeout(start,left);return;}
-    if(_standby||paused||left < -500||(pending.frame&&!pending.loaded)){
+    const late=Math.max(0,Math.round(-left)), base={num:number,at,lateMs:late};
+    // Antes: con >500 ms de retraso (temporizador congelado en segundo plano, CPU ocupada) se
+    // cancelaba en silencio tras acusar «executed». Ahora arranca igualmente y el vídeo entra
+    // en su punto (playatSeek). Sólo standby/pausa del operador siguen cancelando, y se cuenta.
+    if(_standby||paused){
       cancelScheduledStock();
+      playatReport({...base,result:'cancelled',reason:_standby?'standby':'paused'});
       return;
     }
+    let reason=late>500?'late':'';
+    if(pending.frame&&!pending.loaded){ pending.frame.remove(); pending.frame=null; reason=reason?reason+'+frame_not_loaded':'frame_not_loaded'; }
     lastStockStart=at;
     scheduledStock=null;
     it._scheduledAt=at;
+    if(late>250) it._playatSeek=at; else delete it._playatSeek;
     if(pending.frame) it._scheduledFrame=pending.frame;
-    forcePlayNow(it,'playat'+number).catch(()=>{if(pending.frame) pending.frame.remove();});
+    forcePlayNow(it,'playat'+number).then(r=>{
+      playatReport({...base,result:r==='executed'?'started':'ignored',reason});
+      // Prueba real a los 3 s: ¿hay un <video> avanzando o una pieza visible en escena?
+      setTimeout(()=>{ try{ const m=mediaEl; playatReport({at,playing:m&&m.tagName==='VIDEO'?(!m.paused&&m.currentTime>0):!!m, posMs:m&&m.tagName==='VIDEO'?Math.round(m.currentTime*1000):null}); }catch(_){} },3000);
+    }).catch(e=>{
+      if(pending.frame) pending.frame.remove();
+      playatReport({...base,result:'failed',reason:String(e&&e.message||e||'error').slice(0,80)});
+    });
   };
   pending.timer=setTimeout(start,remaining);
   return 'executed';
