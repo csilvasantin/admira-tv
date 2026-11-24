@@ -11,7 +11,7 @@ for (let i = 2; i < process.argv.length - 1; i++) if (process.argv[i].startsWith
 
 const RAIZ = path.resolve(__dirname, '..');
 function puente() {
-  try { return JSON.parse(fs.readFileSync(path.join(RAIZ, 'bridge.json'), 'utf8')); } catch (_) { return {}; }
+  try { return JSON.parse(fs.readFileSync(path.join(RAIZ, 'bridge.json'), 'utf8').replace(/^\uFEFF/, '')); } catch (_) { return {}; }   // PowerShell 5 escribe BOM
 }
 const CFG = puente();
 const DIR = CFG.dir || '';
@@ -56,7 +56,7 @@ function conectar() {
       if (fin < 0) return;
       abierto = true; sock = s; buf = Buffer.from(d.subarray(fin + 4));
       enviar({ event: args.registerEvent, uuid: args.pluginUUID });
-      log('registrado');
+      log('registrado · dir ' + (DIR ? 'ok' : 'FALTA bridge.json'));
       leerTramas(); return;
     }
     buf = Buffer.concat([buf, d]); leerTramas();
@@ -81,11 +81,41 @@ function imagen(ruta) {
 }
 const VACIA = (() => { try { return 'data:image/png;base64,' + fs.readFileSync(path.join(RAIZ, 'imgs', 'vacia@2x.png')).toString('base64'); } catch (_) { return null; } })();
 function pieza(s) { return ((vivas.paginas || [])[s.pagina] || [])[s.slot - 1] || null; }
+
+// Carrusel de players (fila de abajo): ‹ · 6 players · ›. La página vive aquí (sin reiniciar la app);
+// la selección es la de siempre, seleccion.json, que también usa previos.py --saltar.
+const SELECCION = path.join(DIR, 'seleccion.json');
+const PAGINA = path.join(RAIZ, 'carrusel.json');
+let sel = {}, selMtime = 0, pag = 0;
+try { pag = Number(JSON.parse(fs.readFileSync(PAGINA, 'utf8')).pagina) || 0; } catch (_) {}
+function car() { return vivas.carrusel || { por_fila: 6, destinos: [], flechas: [] }; }
+function totalPag() { return Math.max(1, Math.ceil(car().destinos.length / (car().por_fila || 6))); }
+function destinoEn(slot) { const c = car(); return c.destinos[pag * (c.por_fila || 6) + slot - 1] || null; }
+function marcado(d) {
+  if (!d) return false;
+  if (d.todos) { const v = car().destinos.filter((x) => !x.todos).map((x) => !!sel[x.e]); return v.length > 0 && v.every(Boolean); }
+  return !!sel[d.e];
+}
+function leerSeleccion(forzar) {
+  let st; try { st = fs.statSync(SELECCION); } catch (_) { return; }
+  if (!forzar && st.mtimeMs === selMtime) return;
+  try { sel = JSON.parse(fs.readFileSync(SELECCION, 'utf8').replace(/^\uFEFF/, '')); selMtime = st.mtimeMs; } catch (_) { return; }
+  repintarFila();
+}
+function repintarFila() { for (const [ctx, s] of teclas) if (s.tipo !== 'pieza') pintar(ctx); }
+function imagenDe(s) {
+  if (s.tipo === 'flecha') {
+    pag = Math.min(pag, totalPag() - 1);
+    const f = car().flechas[pag]; return f ? imagen(s.dir < 0 ? f.izq : f.der) : null;
+  }
+  if (s.tipo === 'destino') { const d = destinoEn(s.slot); return d ? imagen(marcado(d) ? d.on : d.off) : null; }
+  const p = pieza(s); return p ? imagen(p.img) : null;
+}
+
 const pintado = new Map();  // context -> última imagen enviada
 function pintar(ctx) {
   const s = teclas.get(ctx); if (!s) return;
-  const p = pieza(s);
-  const img = (p && imagen(p.img)) || VACIA;
+  const img = imagenDe(s) || VACIA;
   if (!img || pintado.get(ctx) === img) return;
   pintado.set(ctx, img);
   enviar({ event: 'setImage', context: ctx, payload: { image: img, target: 0 } });
@@ -96,13 +126,41 @@ function recargar(forzar) {
   try { vivas = JSON.parse(fs.readFileSync(VIVAS, 'utf8')); vivasMtime = st.mtimeMs; }
   catch (_) { return; }   // a medio escribir: se reintenta en el siguiente tick
   for (const ctx of teclas.keys()) pintar(ctx);
+  leerSeleccion(true);
   log('vivas ' + (vivas.cuando || '') + ': ' + (vivas.paginas || []).map((p) => p.length).join('+') + ' piezas');
 }
-function ajustar(ctx, s) { teclas.set(ctx, { pagina: Number(s.pagina) || 0, slot: Number(s.slot) || 0 }); pintado.delete(ctx); pintar(ctx); }
+function tipoDe(accion) { const t = String(accion || '').split('.').pop(); return t === 'destino' || t === 'flecha' ? t : 'pieza'; }
+function ajustar(ctx, s, accion) {
+  teclas.set(ctx, { tipo: tipoDe(accion), pagina: Number(s.pagina) || 0, slot: Number(s.slot) || 0, dir: Number(s.dir) || 0 });
+  pintado.delete(ctx); pintar(ctx);
+}
+function python(argsPy) {
+  if (!CFG.pythonw || !DIR) return false;
+  try { const h = spawn(CFG.pythonw, [path.join(DIR, 'previos.py'), ...argsPy], { cwd: DIR, detached: true, stdio: 'ignore', windowsHide: true }); h.unref(); return true; }
+  catch (e) { log('python fallo ' + e.message); return false; }
+}
+let eventos = 0;
 function recibir(m) {
   const ctx = m.context, s = (m.payload && m.payload.settings) || {};
-  if (m.event === 'willAppear' || m.event === 'didReceiveSettings') ajustar(ctx, s);
+  if (m.event !== 'keyUp' && eventos++ < 200) log('evento ' + m.event + ' ' + String(m.action || '').split('.').pop() + ' ' + JSON.stringify(s));
+  if (m.event === 'willAppear' || m.event === 'didReceiveSettings') ajustar(ctx, s, m.action);
   else if (m.event === 'willDisappear') { teclas.delete(ctx); pintado.delete(ctx); }
+  else if (m.event === 'keyDown' && teclas.has(ctx) && teclas.get(ctx).tipo === 'flecha') {
+    const t = teclas.get(ctx), nueva = Math.max(0, Math.min(totalPag() - 1, pag + (t.dir < 0 ? -1 : 1)));
+    if (nueva === pag) { enviar({ event: 'showAlert', context: ctx }); return; }
+    pag = nueva; try { fs.writeFileSync(PAGINA, JSON.stringify({ pagina: pag })); } catch (_) {}
+    repintarFila(); log('carrusel página ' + (pag + 1));
+  }
+  else if (m.event === 'keyDown' && teclas.has(ctx) && teclas.get(ctx).tipo === 'destino') {
+    const d = destinoEn(teclas.get(ctx).slot);
+    if (!d) { enviar({ event: 'showAlert', context: ctx }); return; }
+    const nuevo = !marcado(d);
+    if (d.todos) { for (const x of car().destinos) if (!x.todos && nuevo) sel[x.e] = true; }   // al soltarlo, previos.py restaura la selección previa
+    else sel[d.e] = nuevo;
+    repintarFila();   // respuesta inmediata; seleccion.json confirma en cuanto previos.py lo escribe
+    if (!python(['--destino', d.e, nuevo ? 'on' : 'off'])) enviar({ event: 'showAlert', context: ctx });
+    log('destino ' + d.e + ' ' + (nuevo ? 'on' : 'off'));
+  }
   else if (m.event === 'keyDown') {
     const p = teclas.has(ctx) && pieza(teclas.get(ctx));
     if (!p || !p.num || !CFG.pythonw || !DIR) { enviar({ event: 'showAlert', context: ctx }); return; }
@@ -116,7 +174,7 @@ function recibir(m) {
 
 if (require.main === module && args.port) {
   conectar();
-  setInterval(() => recargar(false), 400);
+  setInterval(() => { recargar(false); leerSeleccion(false); }, 400);
   setTimeout(() => recargar(true), 300);
 }
 module.exports = { trama, pieza: (v, s) => { vivas = v; return pieza(s); } };

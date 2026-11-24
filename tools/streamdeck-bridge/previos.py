@@ -12,7 +12,7 @@
 #   pythonw previos.py --sincronizar          reinstala solo si han cambiado las piezas (tarea programada cada pocos minutos):
 #                                             etiquetar #streamdeck en el Stock de admira.studio basta para que salga la tecla
 #
-# Fila 4: un selector por ordenador (01-05). Se pueden marcar uno, varios o todos; el previo que se pulse
+# Fila 4 (con el plugin): carrusel de players ‹ · 6 · › — 01–05, verticales, portátiles y «Enviar a todos» al final; sin plugin, un selector por ordenador.
 # sale solo en los marcados. La seleccion vive en seleccion.json (junto a este fichero); recien instalado, los de `de_inicio` (o todos).
 #
 # Ajustes en previos.json (junto a este fichero); sin el, valen los de DEFECTO.
@@ -58,6 +58,9 @@ def ajustes():
     a = dict(DEFECTO)
     p = os.path.join(AQUI, 'previos.json')
     if os.path.exists(p): a.update(json.load(open(p, encoding='utf-8-sig')))
+    # destinos: [etiqueta, screen] o [etiqueta, screen, grupo] (grupo = rótulo pequeño del carrusel: vertical, Air…)
+    a['grupos'] = {d[0]: d[2] for d in a.get('destinos') or [] if len(d) > 2}
+    a['destinos'] = [[d[0], d[1]] for d in a.get('destinos') or []]
     return a
 
 def traer(url, binario=False, espera=12):
@@ -211,14 +214,53 @@ def tecla_volver(titulo='Menú', simbolo='‹'):
     d.text((PX // 2, PX - 24), titulo, fill='#9aa4b8', font=fuente(16), anchor='mm')
     return im
 
-def tecla_destino(etiqueta, marcado):
+def tecla_destino(etiqueta, marcado, grupo=''):
     im = Image.new('RGB', (PX, PX), (255, 196, 40) if marcado else (22, 26, 38)); d = ImageDraw.Draw(im)
     if not marcado: d.rounded_rectangle([6, 6, PX - 7, PX - 7], radius=16, outline=(70, 78, 100), width=3)
+    tinta = '#10131c' if marcado else '#6f7a94'
+    if grupo: d.text((PX // 2, 22), grupo.upper(), fill=tinta, font=fuente(14), anchor='mm')
     px = 64; f = fuente(px)
     while px > 20 and d.textlength(etiqueta, font=f) > PX - 20: px -= 2; f = fuente(px)
-    d.text((PX // 2, PX // 2 - 10), etiqueta, fill='#10131c' if marcado else '#6f7a94', font=f, anchor='mm')
-    d.text((PX // 2, PX - 24), 'EMITE' if marcado else 'no emite', fill='#10131c' if marcado else '#6f7a94', font=fuente(17), anchor='mm')
+    d.text((PX // 2, PX // 2 - (4 if grupo else 10)), etiqueta, fill=tinta, font=f, anchor='mm')
+    d.text((PX // 2, PX - 24), 'EMITE' if marcado else 'no emite', fill=tinta, font=fuente(17), anchor='mm')
     return im
+
+TODOS = 'TODOS'
+POR_FILA = COLS - 2   # fila de players: ‹ + 6 players + ›
+
+def tecla_todos(marcado):
+    im = Image.new('RGB', (PX, PX), (60, 200, 120) if marcado else (22, 26, 38)); d = ImageDraw.Draw(im)
+    if not marcado: d.rounded_rectangle([6, 6, PX - 7, PX - 7], radius=16, outline=(60, 200, 120), width=3)
+    tinta = '#08130c' if marcado else '#7fe0a8'
+    d.text((PX // 2, PX // 2 - 22), 'Enviar', fill=tinta, font=fuente(28), anchor='mm')
+    d.text((PX // 2, PX // 2 + 10), 'a todos', fill=tinta, font=fuente(28), anchor='mm')
+    d.text((PX // 2, PX - 22), 'ACTIVO' if marcado else 'pulsar', fill=tinta, font=fuente(15), anchor='mm')
+    return im
+
+def tecla_flecha(direccion, pagina, total):
+    activa = (pagina > 0) if direccion < 0 else (pagina + 1 < total)
+    im = Image.new('RGB', (PX, PX), (10, 12, 20)); d = ImageDraw.Draw(im)
+    d.text((PX // 2, PX // 2 - 12), '‹' if direccion < 0 else '›', fill='#ffffff' if activa else '#3a4152', font=fuente(72), anchor='mm')
+    d.text((PX // 2, PX - 34), 'Players', fill='#9aa4b8' if activa else '#3a4152', font=fuente(15), anchor='mm')
+    d.text((PX // 2, PX - 16), '%d/%d' % (pagina + 1, total), fill='#9aa4b8' if activa else '#3a4152', font=fuente(14), anchor='mm')
+    return im
+
+def carrusel(a):
+    """Fila de abajo como carrusel (Carlos, 24-nov): 01–05, las verticales, los portátiles y «Enviar a todos» al final."""
+    return [(e, (a.get('grupos') or {}).get(e, '')) for e, _ in a['destinos']] + [(TODOS, '')]
+
+def paginas_carrusel(a):
+    return max(1, -(-len(carrusel(a)) // POR_FILA))
+
+def fila_carrusel(a, pagina, sel=None):
+    sel = sel or seleccion(a)
+    total = paginas_carrusel(a)
+    fila = Image.new('RGB', (COLS * PX, PX), (5, 7, 12))
+    fila.paste(tecla_flecha(-1, pagina, total), (0, 0))
+    for n, (e, grupo) in enumerate(carrusel(a)[pagina * POR_FILA:(pagina + 1) * POR_FILA], 1):
+        fila.paste(tecla_todos(all(sel.values())) if e == TODOS else tecla_destino(e, sel.get(e), grupo), (n * PX, 0))
+    fila.paste(tecla_flecha(1, pagina, total), ((COLS - 1) * PX, 0))
+    return fila
 
 SELECCION = os.path.join(AQUI, 'seleccion.json')
 def seleccion(a):
@@ -228,10 +270,20 @@ def seleccion(a):
     inicio = a.get('de_inicio')   # etiquetas marcadas recien instalado; sin la lista, todas
     return {e: bool(guardada.get(e, inicio is None or e in inicio)) for e, _ in a['destinos']}
 
+PREVIA = os.path.join(AQUI, 'seleccion-previa.json')
 def marcar(a, etiqueta, valor):
     sel = seleccion(a)
-    if etiqueta in sel: sel[etiqueta] = valor
-    open(SELECCION, 'w', encoding='utf-8').write(json.dumps(sel))
+    if etiqueta == TODOS:   # «Enviar a todos»: marca todos; al soltarlo vuelve la selección de antes
+        if valor:
+            if not all(sel.values()): open(PREVIA, 'w', encoding='utf-8').write(json.dumps(sel))
+            sel = {e: True for e in sel}
+        else:
+            try: previa = json.load(open(PREVIA, encoding='utf-8'))
+            except Exception: previa = {}
+            sel = {e: bool(previa.get(e, False)) for e in sel}
+    elif etiqueta in sel: sel[etiqueta] = valor
+    tmp = SELECCION + '.tmp'
+    open(tmp, 'w', encoding='utf-8').write(json.dumps(sel)); os.replace(tmp, SELECCION)
     return sel
 
 def posiciones(n):
@@ -256,8 +308,11 @@ def atlas(a):
         if inicio < len(lista):
             img.paste(tecla_volver('Más', '›'), ((COLS - 1) * PX, (ROWS - 2) * PX))
         if not salida:
-            for n, (e, _) in enumerate(a['destinos'][:COLS]):
-                img.paste(tecla_destino(e, sel[e]), (n * PX, (ROWS - 1) * PX))
+            if a.get('teclas_vivas'):
+                img.paste(fila_carrusel(a, 0, sel), (0, (ROWS - 1) * PX))
+            else:
+                for n, (e, _) in enumerate(a['destinos'][:COLS]):
+                    img.paste(tecla_destino(e, sel[e]), (n * PX, (ROWS - 1) * PX))
         salida.append((img, pagina))
     return salida, nombre
 
@@ -443,7 +498,29 @@ def accion_viva(pagina, slot, imagen):
             'Settings': {'pagina': pagina, 'slot': slot}, 'State': 0,
             'States': [{'Image': imagen, 'ShowTitle': False}], 'UUID': PLUGIN + '.pieza'}
 
-def escribir_vivas(lista):
+def accion_plugin(tipo, nombre, ajustes, imagen):
+    acc = accion_viva(0, 0, imagen)
+    acc.update({'Name': nombre, 'Settings': ajustes, 'UUID': PLUGIN + '.' + tipo})
+    return acc
+
+def imagenes_carrusel(a):
+    """PNG de cada player (marcado/sin marcar), de «Enviar a todos» y de las flechas por página."""
+    os.makedirs(VIVAS_IMG, exist_ok=True)
+    def guarda(nombre, im):
+        ruta = os.path.join(VIVAS_IMG, nombre); tmp = ruta + '.tmp'; im.save(tmp, 'PNG'); os.replace(tmp, ruta)
+        return 'vivas/' + nombre
+    total = paginas_carrusel(a)
+    destinos = []
+    for k, (e, grupo) in enumerate(carrusel(a)):
+        h = hashlib.sha1(('%s|%s' % (e, grupo)).encode()).hexdigest()[:8]
+        if e == TODOS: on, off = tecla_todos(True), tecla_todos(False)
+        else: on, off = tecla_destino(e, True, grupo), tecla_destino(e, False, grupo)
+        destinos.append({'e': e, 'todos': e == TODOS, 'on': guarda('d-%s-1.png' % h, on), 'off': guarda('d-%s-0.png' % h, off)})
+    flechas = [{'izq': guarda('f-izq-%d-%d.png' % (p, total), tecla_flecha(-1, p, total)),
+                'der': guarda('f-der-%d-%d.png' % (p, total), tecla_flecha(1, p, total))} for p in range(total)]
+    return {'por_fila': POR_FILA, 'destinos': destinos, 'flechas': flechas}
+
+def escribir_vivas(lista, a=None):
     """teclas-vivas.json + un PNG por tecla: lo que el plugin pinta en vivo (sin tocar el perfil ni la app)."""
     os.makedirs(VIVAS_IMG, exist_ok=True)
     trozos = list(paginas(lista))
@@ -462,10 +539,12 @@ def escribir_vivas(lista):
         salida.append([{'num': p['num'], 'id': p['id'], 'titulo': p['titulo'], 'img': 'vivas/' + nombres[k + j]} for j, p in enumerate(pagina)])
         k += len(pagina)
     tmp = VIVAS + '.tmp'
-    open(tmp, 'w', encoding='utf-8').write(json.dumps({'cuando': time.strftime('%Y-%m-%d %H:%M:%S'), 'paginas': salida}, ensure_ascii=False))
+    datos = {'cuando': time.strftime('%Y-%m-%d %H:%M:%S'), 'paginas': salida}
+    if a: datos['carrusel'] = imagenes_carrusel(a)
+    open(tmp, 'w', encoding='utf-8').write(json.dumps(datos, ensure_ascii=False))
     os.replace(tmp, VIVAS)
     usados = set(nombres)
-    for viejo in glob.glob(os.path.join(VIVAS_IMG, '*.png')):   # limpieza: solo lo que ya no sale en ninguna tecla
+    for viejo in glob.glob(os.path.join(VIVAS_IMG, '[0-9a-f]*.png')):   # limpieza: solo lo que ya no sale en ninguna tecla
         if os.path.basename(viejo) not in usados and time.time() - os.path.getmtime(viejo) > 600:
             try: os.unlink(viejo)
             except OSError: pass
@@ -492,7 +571,17 @@ def escribir_paginas(a, padre, ids, hojas):
             else:
                 acciones[pos] = abrir('--saltar %d' % lista[n - 1]['num'])
                 acciones[pos]['States'][0]['Image'] = 'Images/' + nombre
-        if i == 0:
+        if i == 0 and vivas:   # carrusel de players: flechas y 6 huecos que el plugin pinta y pagina sin reiniciar la app
+            fila = fila_carrusel(a, 0, sel)
+            for c in range(COLS):
+                nombre = 'c%d.png' % c
+                fila.crop((c * PX, 0, (c + 1) * PX, PX)).save(os.path.join(idir, nombre))
+                pos = '%d,%d' % (c, ROWS - 1)
+                if c == 0 or c == COLS - 1:
+                    acciones[pos] = accion_plugin('flecha', 'Players ‹ ›', {'dir': -1 if c == 0 else 1}, 'Images/' + nombre)
+                else:
+                    acciones[pos] = accion_plugin('destino', 'Player', {'slot': c}, 'Images/' + nombre)
+        elif i == 0:
             for n, (e, _) in enumerate(a['destinos'][:COLS]):
                 acciones['%d,%d' % (n, ROWS - 1)] = selector(e, sel[e], idir)
         if i + 1 < len(ids):
@@ -612,7 +701,7 @@ def sincronizar(a, instalar_fn=None):
     if nueva == estado.get('firma') and (not vivas or (estado.get('estructura') == forma and os.path.exists(VIVAS))):
         return {'ok': True, 'cambio': False, 'piezas': len(lista)}
     reinicio = not vivas or estado.get('estructura') != forma
-    if vivas: escribir_vivas(lista)
+    if vivas: escribir_vivas(lista, a)
     if reinicio: (instalar_fn or instalar)(a)
     open(ESTADO, 'w', encoding='utf-8').write(json.dumps({'firma': nueva, 'estructura': forma, 'cuando': time.strftime('%Y-%m-%d %H:%M:%S'),
                                                           'piezas': len(lista)}, ensure_ascii=False))
@@ -661,7 +750,12 @@ def main():
         except OSError: pass
         print(json.dumps(r, ensure_ascii=False)); return
     if '--vigilar' in arg: vigilar(a); return
-    if '--vivas' in arg: print(escribir_vivas(piezas(a)[0]), 'páginas'); return
+    if '--vivas' in arg: print(escribir_vivas(piezas(a)[0], a), 'páginas'); return
+    if '--png-fila' in arg:
+        raiz, extension = os.path.splitext(arg[arg.index('--png-fila') + 1])
+        for pagina in range(paginas_carrusel(a)):
+            destino = '%s-%d%s' % (raiz, pagina + 1, extension); fila_carrusel(a, pagina).save(destino); print(destino)
+        return
     if '--saltar' in arg:
         print(json.dumps(saltar(arg[arg.index('--saltar') + 1], a), ensure_ascii=False)); return
     if '--destino' in arg:

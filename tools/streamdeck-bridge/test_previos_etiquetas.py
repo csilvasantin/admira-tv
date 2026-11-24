@@ -67,7 +67,7 @@ class EtiquetaStreamDeckTest(unittest.TestCase):
                 patch.object(previos, 'VIVAS', os.path.join(d, 'v.json')), \
                 patch.object(previos, 'COPIAS', d), patch.object(previos, 'traer', side_effect=traer), \
                 patch.object(previos, 'vivas_activas', return_value=True), \
-                patch.object(previos, 'escribir_vivas', side_effect=lambda l: open(os.path.join(d, 'v.json'), 'w').write('{}')) as vivas:
+                patch.object(previos, 'escribir_vivas', side_effect=lambda l, a=None: open(os.path.join(d, 'v.json'), 'w').write('{}')) as vivas:
             calls = []
             a = self.config()
             self.assertTrue(previos.sincronizar(a, calls.append)['cambio'])      # primera vez: estructura nueva → instala

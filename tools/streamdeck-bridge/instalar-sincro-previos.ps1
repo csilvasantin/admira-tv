@@ -17,7 +17,7 @@ $origen = Join-Path $aqui 'plugin\com.admira.previos.sdPlugin'
 $destino = Join-Path $env:APPDATA 'Elgato\StreamDeck\Plugins\com.admira.previos.sdPlugin'
 New-Item -ItemType Directory -Force $destino | Out-Null
 Copy-Item -Recurse -Force (Join-Path $origen '*') $destino
-@{ dir = $aqui; pythonw = $py } | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $destino 'bridge.json')
+[IO.File]::WriteAllText((Join-Path $destino 'bridge.json'), (@{ dir = $aqui; pythonw = $py } | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))   # sin BOM
 
 Stop-ScheduledTask -TaskName $nombre -ErrorAction SilentlyContinue
 Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" | Where-Object { $_.CommandLine -match 'previos\.py.*--vigilar' } |
