@@ -42,7 +42,7 @@ STOCK = 'https://stock.admira.store/stock/index.json'
 TIPOS = {'video', 'animation', 'image', 'digital-twin', 'audio', 'music', 'locucion', 'interactive', 'capsula'}
 POSTER = 'https://stock.admira.store/stock/%s/poster.jpg'
 CLOCK = 'https://brain.digitalavatar.ai/sync/clock'
-ADELANTO_MS = 24000
+ADELANTO_MS = 1500   # 24-nov 16:45: antes 24 s; el canal (r11+) arranca en su punto una orden que llega tarde, así que basta con 1,5 s
 CMD = ['https://api.admira.store/locations/cmd', 'https://brain.digitalavatar.ai/locations/cmd']
 COLS, ROWS, PX = 8, 4, 144   # la LCD del XL es de 96 px por tecla; Elgato guarda los iconos a 144
 LIMITE_PAGINA = COLS * (ROWS - 1) - 1
@@ -389,21 +389,36 @@ def salida_programada(num, pantallas, a):
             raise ValueError('Reloj compartido no disponible')
     except (OSError, ValueError, KeyError, TypeError) as e:
         return [{'ok': False, 'screen': p, 'error': str(e)} for p in pantallas]
-    at = ahora + ADELANTO_MS
+    at = ahora + int(a.get('adelanto_ms') or ADELANTO_MS)
     comando = 'playat-%d-%d' % (num, at)
     with ThreadPoolExecutor(max_workers=len(pantallas)) as workers:
         resultados = list(workers.map(lambda pantalla: orden(pantalla, comando), pantallas))
     return [dict(r or {}, screen=p, start_at=at) for r, p in zip(resultados, pantallas)]
 
 
+def avisar(resultados, total):
+    """Primera línea por stdout para el plugin: «ENVIADO ok/total» en cuanto las órdenes están en la cola
+    (la tecla se pinta ✓ o ✗ sin esperar a las comprobaciones de arranque de los portátiles)."""
+    ok = sum(1 for r in resultados if (r or {}).get('ok'))
+    try: print('ENVIADO %d/%d' % (ok, total), flush=True)
+    except Exception: pass
+
 def saltar(num, a):
     """Lo que hace un previo al pulsarlo: play<N> a los destinos marcados, cada uno por su lado (uno parado no frena al resto)."""
     sel = seleccion(a)
     destinos = [(e, p) for e, p in a['destinos'] if sel.get(e)]
+    total = len(destinos)
+    if not total: avisar([], 0); return []
     sincronizados = [p for e, p in destinos if e in a.get('sincro', []) and p not in a.get('bucle', [])]
     hecho = salida_programada(int(num), sincronizados, a) if len(sincronizados) > 1 else []
     if hecho:
         destinos = [(e, p) for e, p in destinos if p not in sincronizados]
+    primeras, cerrojo = list(hecho), threading.Lock()
+    def primera(r):
+        with cerrojo:
+            primeras.append(r)
+            if len(primeras) == total: avisar(primeras, total)
+    if len(primeras) == total: avisar(primeras, total)
     pedido = [None]
     if any(p in (a.get('arranque') or {}) for _, p in destinos):
         try: pedido[0] = next((str(i.get('id')) for i in (traer(STOCK).get('items') or []) if i.get('num') == int(num)), None)
@@ -414,6 +429,7 @@ def saltar(num, a):
         if arrancado: time.sleep(8)   # recien abierto, el player carga su programacion y pisaria la pieza
         verbo = 'loop'   # Carlos 24-nov: lo enviado se queda en bucle hasta nueva orden o «Volver al player genérico»
         r = orden(pantalla, '%s%d' % (verbo, int(num))) or {}
+        primera(r)
         if arrancado: r['arrancado'] = True
         if arrancado or (arr and not arr.get('proceso')):   # player remoto: el censo tarda un minuto en enterarse de que se cerro
             r['envios'] = 1
@@ -432,9 +448,10 @@ def generico(a):
     `generico`: el canal suelta la pieza enviada (también un loop<N>) y vuelve a su programación normal."""
     sel = seleccion(a)
     pantallas = [p for e, p in a['destinos'] if sel.get(e)]
-    if not pantallas: return []
+    if not pantallas: avisar([], 0); return []
     with ThreadPoolExecutor(max_workers=len(pantallas)) as workers:
         resultados = list(workers.map(lambda p: orden(p, 'generico'), pantallas))
+    avisar(resultados, len(pantallas))
     return [dict(r or {}, screen=p) for r, p in zip(resultados, pantallas)]
 
 # ── Instalacion en el perfil Elgato (solo Windows, con la app Stream Deck instalada) ──────────────

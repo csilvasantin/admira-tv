@@ -114,7 +114,7 @@ function imagenDe(s) {
 
 const pintado = new Map();  // context -> última imagen enviada
 function pintar(ctx) {
-  const s = teclas.get(ctx); if (!s) return;
+  const s = teclas.get(ctx); if (!s || destellos.has(ctx)) return;
   const img = imagenDe(s) || VACIA;
   if (!img || pintado.get(ctx) === img) return;
   pintado.set(ctx, img);
@@ -138,6 +138,49 @@ function python(argsPy) {
   if (!CFG.pythonw || !DIR) return false;
   try { const h = spawn(CFG.pythonw, [path.join(DIR, 'previos.py'), ...argsPy], { cwd: DIR, detached: true, stdio: 'ignore', windowsHide: true }); h.unref(); return true; }
   catch (e) { log('python fallo ' + e.message); return false; }
+}
+// Respuesta al pulsar (24-nov): la tecla se marca al instante «ENVIANDO» y luego ✓ / parcial / ✗ según lo que
+// previos.py confirma por stdout («ENVIADO ok/total») en cuanto las órdenes están en la cola.
+const destellos = new Map();   // context -> temporizador
+const ESTADOS = {};
+for (const n of ['enviando', 'enviado', 'parcial', 'error']) {
+  try { ESTADOS[n] = 'data:image/png;base64,' + fs.readFileSync(path.join(RAIZ, 'imgs', n + '@2x.png')).toString('base64'); } catch (_) {}
+}
+function destello(ctx, estado, ms, titulo) {
+  if (!teclas.get(ctx) || !ESTADOS[estado]) return;
+  clearTimeout(destellos.get(ctx));
+  pintado.set(ctx, 'destello');
+  enviar({ event: 'setImage', context: ctx, payload: { image: ESTADOS[estado], target: 0 } });
+  enviar({ event: 'setTitle', context: ctx, payload: { title: titulo || '', target: 0 } });
+  destellos.set(ctx, setTimeout(() => {
+    destellos.delete(ctx); pintado.delete(ctx);
+    enviar({ event: 'setTitle', context: ctx, payload: { title: '', target: 0 } }); pintar(ctx);
+  }, ms));
+}
+function lanzarConRespuesta(ctx, argsPy, etiqueta) {
+  if (!CFG.pythonw || !DIR) { destello(ctx, 'error', 2500); enviar({ event: 'showAlert', context: ctx }); return; }
+  const t0 = Date.now(); let hecho = false;
+  destello(ctx, 'enviando', 15000);
+  const fin = (ok, total, motivo) => {
+    if (hecho) return; hecho = true; clearTimeout(limite);
+    const ms = Date.now() - t0;
+    if (total > 0 && ok === total) { destello(ctx, 'enviado', 1500); }
+    else if (ok > 0) destello(ctx, 'parcial', 2500, ok + '/' + total);
+    else { destello(ctx, 'error', 2500, total === 0 && !motivo ? 'sin destino' : ''); }
+    log(etiqueta + ' enviado ' + ok + '/' + total + ' en ' + ms + ' ms' + (motivo ? ' (' + motivo + ')' : ''));
+  };
+  const limite = setTimeout(() => fin(0, -1, 'sin respuesta en 12 s'), 12000);
+  try {
+    const h = spawn(CFG.pythonw, [path.join(DIR, 'previos.py'), ...argsPy], { cwd: DIR, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    let salida = '';
+    h.stdout.on('data', (d) => {
+      salida += d.toString('utf8');
+      const m = /ENVIADO (\d+)\/(\d+)/.exec(salida);
+      if (m) fin(Number(m[1]), Number(m[2]));
+    });
+    h.on('error', (e) => fin(0, -1, e.message));
+    h.on('exit', (code) => { if (!hecho) fin(0, -1, 'salida ' + code); });
+  } catch (e) { fin(0, -1, e.message); }
 }
 let eventos = 0;
 function recibir(m) {
@@ -164,16 +207,12 @@ function recibir(m) {
   else if (m.event === 'keyDown') {
     const p = teclas.has(ctx) && pieza(teclas.get(ctx));
     if (p && p.generico) {   // «Volver al player genérico»: los players marcados sueltan la pieza y vuelven a su playlist
-      if (python(['--generico'])) { enviar({ event: 'showOk', context: ctx }); log('generico'); }
-      else enviar({ event: 'showAlert', context: ctx });
+      lanzarConRespuesta(ctx, ['--generico'], 'generico');
       return;
     }
-    if (!p || !p.num || !CFG.pythonw || !DIR) { enviar({ event: 'showAlert', context: ctx }); return; }
-    try {
-      const h = spawn(CFG.pythonw, [path.join(DIR, 'previos.py'), '--saltar', String(Number(p.num))],
-        { cwd: DIR, detached: true, stdio: 'ignore', windowsHide: true });
-      h.unref(); log('saltar ' + p.num);
-    } catch (e) { log('saltar fallo ' + e.message); enviar({ event: 'showAlert', context: ctx }); }
+    if (!p || !p.num) { enviar({ event: 'showAlert', context: ctx }); return; }
+    log('saltar ' + p.num);
+    lanzarConRespuesta(ctx, ['--saltar', String(Number(p.num))], 'saltar ' + p.num);
   }
 }
 
