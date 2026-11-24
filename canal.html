@@ -2530,12 +2530,15 @@ function sdLockPlaying(){
   const m=mediaEl;
   return !!(_sdLock&&_nowItem&&String(_nowItem.id)===_sdLock.id&&m&&stage.contains(m)&&!(m.tagName==='VIDEO'&&m.ended));
 }
-async function sdLockRestore(){
+async function sdLockRestore(intento){
   if(_sdLock||XTORE_PARENT) return;
   let saved=null; try{ saved=JSON.parse(LS(SD_LOCK_KEY,'')||'null'); }catch(_){}
   if(!saved||!saved.num) return;
   const it=await stockItemByNum(Number(saved.num)).catch(()=>null);
-  if(!it||_sdLock) return;
+  if(_sdLock) return;
+  // 24-nov: un solo intento a los 4 s perdía el bucle si el índice de Stock tardaba o fallaba
+  // justo tras la recarga (autoactualización). Reintenta 5 min antes de rendirse.
+  if(!it){ const n=(intento||0)+1; if(n<=60) setTimeout(()=>{ sdLockRestore(n); },5000); return; }
   forcePlayNow(it,'loop'+saved.num,true).catch(()=>{});
 }
 function beginForcedTagPlayback(wanted){
@@ -3737,9 +3740,11 @@ async function scheduleStockPlayback(cmd){
   if(scheduledStock!==pending) return 'failed';
   const remaining=at-_precisionClock.now();
   const uncertainty=_precisionClock.status().uncertaintyMs;
-  if(!it||!locked||!Number.isFinite(uncertainty)||uncertainty>250||remaining<0||remaining>30000){
+  // 24-nov: una orden que llega tarde (cola o red lenta) ya no se descarta: arranca ahora y el vídeo
+  // entra en el punto en que va el resto (playatSeek). Solo se descarta si llega con más de 10 min.
+  if(!it||!locked||!Number.isFinite(uncertainty)||uncertainty>250||remaining<-600000||remaining>30000){
     cancelScheduledStock();
-    playatReport({num:number,at,result:'failed',reason:!it?'no_item':!locked?'no_clock':!(uncertainty<=250)?'clock_uncertain':remaining<0?'arrived_late':'too_early',lateMs:Math.round(-remaining)});
+    playatReport({num:number,at,result:'failed',reason:!it?'no_item':!locked?'no_clock':!(uncertainty<=250)?'clock_uncertain':remaining<-600000?'arrived_late':'too_early',lateMs:Math.round(-remaining)});
     return 'failed';
   }
   if(it._stockPresentation){
@@ -3779,7 +3784,7 @@ async function scheduleStockPlayback(cmd){
       playatReport({...base,result:'failed',reason:String(e&&e.message||e||'error').slice(0,80)});
     });
   };
-  pending.timer=setTimeout(start,remaining);
+  pending.timer=setTimeout(start,Math.max(0,remaining));
   return 'executed';
 }
 
@@ -5533,7 +5538,9 @@ async function pollCmd(){
     let active=false;
     for(const id of __cmdIds){
       const state=__cmdState[id];
-      const r=await fetch(CMD_HOSTS[__cmdHost]+'?id='+encodeURIComponent(id)+'&since='+state.since+'&t='+Date.now(),{cache:'no-store'});
+      // 24-nov: sin tiempo máximo, una petición colgada (HTTP/2) dejaba la cola parada minutos y la orden llegaba tarde.
+      const ctl=new AbortController(), tmo=setTimeout(()=>ctl.abort(),8000);
+      let r; try{ r=await fetch(CMD_HOSTS[__cmdHost]+'?id='+encodeURIComponent(id)+'&since='+state.since+'&t='+Date.now(),{cache:'no-store',signal:ctl.signal}); } finally{ clearTimeout(tmo); }
       if(!r.ok) throw new Error('http '+r.status);
       const d=await r.json(); if(!d) continue;
       if(!state.init){ state.since=d.seq||0; state.init=true; continue; }   // backlog anterior al arranque no se re-ejecuta
@@ -5577,9 +5584,9 @@ const ADM_SHOWSYNC=(function(){
     const ov=AdmiraShowSync.createOverlay({
       fetchServerNow:async()=>{ const r=await fetch(base+'/api/playout?screen='+encodeURIComponent(scr.screen||scr.circuit||'showsync')+'&showsync=1&t='+Date.now(),{cache:'no-store'});
         if(!r.ok) throw new Error('http '+r.status); const d=await r.json(); return Number(d&&d.serverNow); },
-      getState:()=>{ const it=(cur>=0&&playlist[cur])||_nowItem||null, el=mediaEl;
+      getState:()=>{ const it=_nowItem||(cur>=0&&playlist[cur])||null, el=mediaEl;   // 24-nov: con una pieza enviada/bucle, el título de la pieza en pantalla (antes salía el de la playlist de fondo)
         const pos=el&&/^(VIDEO|AUDIO)$/.test(el.tagName)?Number(el.currentTime)*1000:NaN;
-        return { screen:scr.screen||scr.circuit||'', title:(it&&it.title)||(_nowItem&&_nowItem.title)||'',
+        return { screen:scr.screen||scr.circuit||'', title:(it&&it.title)||'',
           positionMs:pos, mode:_extendedAssignment?'extended':(syncOn?'sync':playoutMode) }; }
     });
     const start=()=>{ if(ov.initial(location.search)) ov.set(true); };
