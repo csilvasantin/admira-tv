@@ -174,7 +174,7 @@
     transform-origin:center center; transition:width .35s ease, height .35s ease, transform .35s ease;
     box-shadow:0 0 0 8px #11161d, 0 0 0 10px #060a0f, 0 30px 90px rgba(0,0,0,.65), 0 0 80px rgba(125,184,255,.07); }
   #stage{ position:absolute; inset:0; display:grid; place-items:center; background:#000; }
-  #precioOv{position:fixed;display:none;z-index:40;pointer-events:none;background:rgb(8,15,13);color:#fff;font-family:Helvetica,Arial,'Liberation Sans',Roboto,sans-serif;font-weight:700;overflow:hidden}
+  #precioOv{position:absolute;display:none;z-index:40;pointer-events:none;background:rgb(8,15,13);color:#fff;font-family:Helvetica,Arial,'Liberation Sans',Roboto,sans-serif;font-weight:700;overflow:hidden}
   #precioOv span{position:absolute;line-height:1;white-space:nowrap;letter-spacing:0}
   #stage video, #stage img{ width:100%; height:100%; object-fit:contain; display:block; }
   /* Superficie física del player nativo: el escenario ocupa el viewport entero.
@@ -2294,7 +2294,11 @@ function precioOvSync(){
     if(cs.objectFit!=='fill'&&cs.objectFit!=='cover'){if(w/h>ar){const nw=h*ar;x+=(w-nw)/2;w=nw;}else{const nh=w/ar;y+=(h-nh)/2;h=nh;}}
     if(w<50||h<30){if(_precioOvEl)_precioOvEl.style.display='none';return;}
     if(!_precioOvEl){_precioOvEl=document.createElement('div');_precioOvEl.id='precioOv';_precioOvEl.setAttribute('aria-hidden','true');
-      _precioOvEl.innerHTML='<span class="pl"></span><span class="pv"></span><span class="ul"></span><span class="uv"></span>';document.body.appendChild(_precioOvEl);}
+      _precioOvEl.innerHTML='<span class="pl"></span><span class="pv"></span><span class="ul"></span><span class="uv"></span>';}
+    // Dentro de #mupi (mismo contexto de apilado que el vídeo; en kiosco #wrap va a z máximo y taparía una capa en <body>).
+    const host=document.getElementById('mupi')||document.body;if(_precioOvEl.parentNode!==host)host.appendChild(_precioOvEl);
+    const hr=host===document.body?{left:0,top:0,width:1,height:1}:host.getBoundingClientRect(),sx=host===document.body?1:(host.offsetWidth/Math.max(1,hr.width)),sy=host===document.body?1:(host.offsetHeight/Math.max(1,hr.height));
+    x=(x-hr.left)*sx;y=(y-hr.top)*sy;w*=sx;h*=sy;
     const k=s=>s*w/1280,e=_precioOvEl,q=c=>e.querySelector(c);
     const key=[o.precio,o.unidades,o.etiquetaPrecio,o.etiquetaUnidades].join('|');
     if(key!==_precioOvKey){_precioOvKey=key;q('.pl').textContent=String(o.etiquetaPrecio||'Tesla Model 3');q('.ul').textContent=String(o.etiquetaUnidades||'Número de vehículos');
