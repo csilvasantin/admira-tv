@@ -1,7 +1,7 @@
 import { accessFor, authHeaders, sessionEmail } from "../_auth-session.js";
 import { lecturaBlocksWrite } from "../_lectura-guard.js";
 import { assetTypeOf } from "./_asset-type.js";
-import { LIVE_KEY, TAGS_PREFIX, STOCK_INDEX, MAX_LIVE, MAX_CIRCUITS, addressedContent, addressKeys, destinationSelectors, serviceBindings, applyCircuits, cleanCircuit, cleanIdIot, buildXpaceIndex, cleanIdentity, xpaceEntry, cleanLive, completeFacts, deduceScreenTags, liveRev, orientationOf, resolveContent, resolveForScreen, targetMatches } from "./_playlist-live.js";
+import { LIVE_KEY, TAGS_PREFIX, STOCK_INDEX, MAX_LIVE, MAX_CIRCUITS, addressedContent, addressKeys, destinationSelectors, serviceBindings, applyCircuits, cleanCircuit, cleanIdIot, buildXpaceIndex, cleanIdentity, xpaceEntry, cleanLive, completeFacts, deduceScreenTags, liveRev, orientationOf, resolveContent, resolveForScreen, targetMatches, BUILTIN_LIVE } from "./_playlist-live.js";
 import { sombraTrasRespuesta } from "./_programacion/gancho-sombra.js";
 // Doble escritura (E7 del modelo único): tras guardar en el KV, lo mismo va a la D1 en waitUntil, detrás de la bandera
 // meta.banderas.espejo. No cambia la respuesta ni su latencia; ver _programacion/espejo.js.
@@ -331,7 +331,7 @@ async function getDraft({ request, env, waitUntil,legacyOnly=false }) {
   // La pantalla se deduce sus etiquetas en cada consulta. Si no tiene piezas puestas a mano, recibe las de
   // las playlists vivas que le toquen, resueltas ahora mismo contra el Stock.
   const facts = hintFacts(screen, q), live = await readLive(env);
-  const activas = live.playlists.filter(p => p && p.enabled !== false);
+  const activas = [...live.playlists.filter(p => p && p.enabled !== false), ...BUILTIN_LIVE.filter(b => b.target.all.includes("pantalla:" + screen) && !live.playlists.some(p => p && p.id === b.id))];
   // Con playlists vivas se completa siempre; sin ellas, sólo si la pantalla declara su Xpacio: así el editor ya la
   // ve con su proyecto y su circuito ANTES de que exista la primera regla, y lo que enseña es lo que casará.
   // La identidad se completa SIEMPRE: una pieza del Stock puede ir dirigida a esta pantalla por su nombre único

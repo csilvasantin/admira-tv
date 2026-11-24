@@ -450,3 +450,11 @@ export function liveRev(items) {
   for (const it of items) for (const ch of it.stockId + "|" + it.seconds + "~") h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
   return h || 1;
 }
+
+// Playlists vivas FIJAS en código (Carlos, 24-11-2026: «el player extendido de AdmiraNeXT01, en vertical, asociado a la
+// playlist con tags #vertical»). Misma regla que una viva guardada: cualquier pieza del Stock con #vertical (sin
+// mayúsculas ni tildes, ocultas fuera) entra o sale sola. Se suman a las guardadas en cada consulta del player.
+export const BUILTIN_LIVE = Object.freeze([
+  cleanLive({ id: "admiranext01-vertical", name: "#vertical · AdmiraNeXT01 vertical",
+    content: { all: ["vertical"], limit: 100, matchOrientation: false }, target: { all: ["pantalla:admiranext01-b"] } }, "codigo", 0),
+]);
