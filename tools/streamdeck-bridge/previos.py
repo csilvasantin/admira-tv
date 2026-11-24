@@ -443,13 +443,31 @@ COPIAS = os.path.join(AQUI, 'copias-perfil')
 def jload(p): return json.load(open(p, encoding='utf-8-sig'))
 def jsave(p, d): open(p, 'w', encoding='utf-8').write(json.dumps(d, ensure_ascii=False))
 
+GUID = r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+def preferido_en(datos):
+    """Perfil que la app usa de verdad en el Stream Deck XL, según el valor 'Devices' del registro (QVariant en UTF-16)."""
+    texto = datos.replace(b'\x00', b'').decode('latin-1') if isinstance(datos, (bytes, bytearray)) else str(datos or '')
+    m = re.search(r'Stream Deck XL.{0,40}?ESDProfilesPreferred.{0,4}?(' + GUID + ')', texto, re.S)
+    return m.group(1).upper() if m else None
+
+def perfil_preferido():
+    if os.name != 'nt': return None
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Elgato Systems GmbH\StreamDeck') as k:
+            return preferido_en(winreg.QueryValueEx(k, 'Devices')[0])
+    except Exception: return None
+
 def pagina_menu():
-    """Perfil del XL y su pagina actual (misma eleccion que puente.py)."""
+    """Perfil del XL que la app tiene activo (registro) y su pagina actual; si no se puede leer, la eleccion de puente.py."""
     mejor = None
+    preferido = perfil_preferido()
     for d in glob.glob(os.path.join(PERFILES, '*.sdProfile')):
         try: man = jload(os.path.join(d, 'manifest.json'))
         except Exception: continue
-        nota = (2 if 'FF088C93' in d.upper() else 0) + (1 if '20GAT' in str((man.get('Device') or {}).get('Model', '')) else 0)
+        nota = (4 if preferido and preferido in os.path.basename(d).upper() else 0) + (
+            2 if 'FF088C93' in d.upper() else 0) + (1 if '20GAT' in str((man.get('Device') or {}).get('Model', '')) else 0)
         if mejor is None or nota > mejor[0]: mejor = (nota, d, man)
     if not mejor: raise SystemExit('no encuentro el perfil del Stream Deck en ' + PERFILES)
     _, d, man = mejor
@@ -477,7 +495,8 @@ def app(arrancar):
         subprocess.run(['taskkill', '/IM', 'StreamDeck.exe', '/F'], capture_output=True); time.sleep(2)
 
 PORTADA = 'Images/' + MARCA + '.png'   # la carpeta de este guion se reconoce por su icono
-def es_mia(v): return any((s.get('Image') or '') == PORTADA for s in (v.get('States') or []))
+LEGADO = ('Images/admira-controller.png',)   # carpeta antigua (16-nov) que hay que sustituir, no duplicar
+def es_mia(v): return any((s.get('Image') or '') in (PORTADA,) + LEGADO for s in (v.get('States') or []))
 
 def accion(nombre, tipo, ajustes_accion, titulo, imagen):
     estado = {'Title': titulo, 'ShowTitle': bool(titulo)}
