@@ -263,3 +263,12 @@ test('contrato del importador: la nota con destino y una etiqueta manual temáti
  const p=piece(['starbucks','paseodegracia103','ipad','favorito','música','1982'],{comment:'music top songs 1982 #starbucks #paseodegracia103 #ipad',routingSource:{tags:['favorito'],comment:'music top songs 1982 #starbucks #paseodegracia103 #ipad'}});
  assert.equal(receives(p,ipad),true);assert.equal(receives(p,display),false);assert.equal(receives(p,elsewhere),false);
 });
+
+test('el id exacto de la pantalla (#iphoneDuo) llega aunque la pieza lleve etiquetas desconocidas', () => {
+  const pieza = { id: 'p-duo', type: 'video', url: 'https://stock.admira.store/x.mp4', tags: ['iphoneduo', 'sin-subtitulos', 'hassabis', 'vozcontenido', 'vertical'] };
+  assert.equal(addressedContent([pieza], { screen: 'iphone-duo', orientation: 'horizontal' }).length, 1);
+  assert.equal(addressedContent([pieza], { screen: 'alcampo-alcala', orientation: 'horizontal' }).length, 0);
+  // Por marca, una etiqueta desconocida sigue bloqueando (no cambia el resto del parque).
+  const marca = { id: 'p-marca', type: 'video', url: 'https://stock.admira.store/y.mp4', tags: ['starbucks', 'hassabis'] };
+  assert.equal(addressedContent([marca], { screen: 'display-pg103', project: 'starbucks' }).length, 0);
+});
