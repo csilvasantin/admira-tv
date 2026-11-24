@@ -1,0 +1,26 @@
+{
+  "Name": "Admira Previos",
+  "Version": "1.0.0.0",
+  "Author": "Admira",
+  "Description": "Teclas vivas del Stream Deck XL del AdmiraNeXT01: las piezas etiquetadas #streamdeck en el Stock de admira.studio aparecen al momento, sin reiniciar la app.",
+  "UUID": "com.admira.previos",
+  "Icon": "imgs/plugin",
+  "Category": "Admira",
+  "CategoryIcon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "6.4" },
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }],
+  "Nodejs": { "Version": "20", "Debug": "disabled" },
+  "Actions": [
+    {
+      "UUID": "com.admira.previos.pieza",
+      "Name": "Pieza del Stock",
+      "Icon": "imgs/accion",
+      "Tooltip": "Envía la pieza a los players marcados",
+      "Controllers": ["Keypad"],
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/vacia", "ShowTitle": false }]
+    }
+  ]
+}
