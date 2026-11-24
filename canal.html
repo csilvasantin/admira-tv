@@ -362,6 +362,13 @@
   .coldload .cl-track{ width:min(62%,340px); height:6px; border-radius:999px; background:rgba(125,255,208,.16); overflow:hidden; }
   .coldload .cl-bar{ height:100%; width:0; border-radius:999px; background:var(--grn,#7dffd0); box-shadow:0 0 10px rgba(125,255,208,.6); transition:width .35s ease; }
   @keyframes clpulse{ 0%,100%{ opacity:.35; transform:translateY(0) } 50%{ opacity:1; transform:translateY(-3px) } }
+/* PUNTOS DE ESTADO (Carlos, 24-nov-2026): verde mientras baja una pieza nueva, amarillo ~1 s cada vez que mira si hay
+   algo nuevo. Diminutos y discretos, abajo a la derecha; sin texto. ?dots=0 los quita. */
+#adtvDots{position:fixed;right:8px;bottom:8px;display:flex;gap:4px;z-index:2147483646;pointer-events:none}
+#adtvDots i{display:block;width:8px;height:8px;border-radius:50%;opacity:0;transition:opacity .25s;box-shadow:0 0 2px rgba(0,0,0,.6)}
+#adtvDots .poll{background:#ffd400}
+#adtvDots .dl{background:#22e05a}
+#adtvDots i.on{opacity:.7}
 </style>
 </head>
 <body>
@@ -2311,6 +2318,7 @@ function precioOvSync(){
 }
 setInterval(precioOvSync,250);
 async function loadDefaultDraft(){
+  try{ adtvDotPoll(); }catch(_){}
   await pairingReady;
   const screen=String(programScreen()||programCircuit()||'').trim();if(!screen||PREVIEW.on)return;
   // Playlists vivas (7-oct-2026): al pedir su playlist la pantalla dice de qué circuito es, qué tamaño tiene y en qué
@@ -5933,5 +5941,21 @@ if(syncOn){ fetchSyncState(); if(syncStateTimer) clearInterval(syncStateTimer); 
 const _dr=qs.get('direct')||LS('adtv_direct',''); if(_dr) enterDirect(_dr);
 </script>
   <script src="/assets/admira-version-watch.js?v=22.10.2026.r2.1134" defer></script>
+<script>
+// PUNTOS DE ESTADO (24-nov-2026): amarillo = consulta de la lista; verde = descarga en curso (_dl con piezas).
+(function(){
+  if(new URLSearchParams(location.search).get('dots')==='0') return;
+  var box=document.createElement('div'); box.id='adtvDots'; box.setAttribute('aria-hidden','true');
+  var y=document.createElement('i'); y.className='poll'; var g=document.createElement('i'); g.className='dl';
+  box.appendChild(y); box.appendChild(g);
+  box.setAttribute('data-adm-ok','1');
+  // Dentro de #wrap (el propio player): ALWAYS ON TOP no lo toma por una capa ajena ni cuenta como «tapado».
+  var put=function(){ (document.getElementById('wrap')||document.body).appendChild(box); };
+  if(document.body) put(); else document.addEventListener('DOMContentLoaded',put);
+  var t=null;
+  window.adtvDotPoll=function(){ y.classList.add('on'); clearTimeout(t); t=setTimeout(function(){ y.classList.remove('on'); },1000); };
+  setInterval(function(){ var n=0; try{ n=(typeof _dl!=='undefined'&&_dl&&_dl.size)||0; }catch(_){} g.classList.toggle('on',n>0); },300);
+})();
+</script>
 </body>
 </html>
