@@ -295,7 +295,7 @@ test('Play programado usa una hora común, prepara la portada y conserva la emis
   assert.equal(fired[0]._scheduledAt, start);
   assert.equal(fired[0]._scheduledFrame, frame);
   assert.equal(fired[1], 'playat2044');
-  assert.equal(fired[2], undefined, 'debe volver a la programación, sin entrar en bucle');
+  assert.equal(fired[2], true, 'Stream Deck (24-nov): la pieza programada queda en bucle hasta nueva orden');
   assert.equal(await context.scheduleStockPlayback('playat-2044-' + start), 'failed', 'no se repite una orden ya consumida');
   assert.equal(await context.scheduleStockPlayback('playat-2044-' + (start - 1000)), 'failed');
 
