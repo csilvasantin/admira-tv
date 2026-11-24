@@ -5604,10 +5604,12 @@ async function pollCmd(){
 // devuelve el ritmo rápido al instante. Con setTimeout re-armado para poder variar.
 // Antes: setInterval fijo = 20 req/min que volvían vacías casi el 100% del tiempo.
 let __cmdIdleN=0, __cmdTimer=null;
-// 24-nov (Carlos): en las pantallas del show (Stream Deck) la orden tiene que cortar la emisión al momento:
-// sondeo cada 1 s mientras hay actividad y cada 2 s en reposo (antes 3 s y 10 s tras 2 min sin órdenes).
-const __cmdShowFast=/^admiranext\d+-[a-z]$/i.test(String(scr.screen||''));
-function __cmdDelay(){ if(__cmdShowFast) return __cmdIdleN>=120?2000:1000; return __cmdIdleN>=40?10000:3000; }
+// 24-nov (Carlos): «todos a la misma velocidad, la máxima posible». Todas las pantallas del Stream Deck
+// (AdmiraNeXT 01-05 y verticales, portátiles y la TCL del Hotel Creel) sondean la cola cada 1 s, siempre,
+// sin bajar a 2 s/10 s en reposo. La cola /locations/cmd no tiene push (ni SSE ni long-poll): 1 s es el ritmo
+// más rápido que la cola aguanta para ~17 pantallas. El resto de pantallas sigue con 3 s → 10 s.
+const __cmdShowFast=/^(admiranext\d+-[a-z]|macbookpronegro14|macbookpro16|macbookair(rosa|crema|plata|azul|16plata)|hotel-creel-pared)$/i.test(String(scr.screen||''));
+function __cmdDelay(){ if(__cmdShowFast) return 1000; return __cmdIdleN>=40?10000:3000; }
 function armPollCmd(){ clearTimeout(__cmdTimer); __cmdTimer=setTimeout(async()=>{ try{ await pollCmd(); }catch(_){} armPollCmd(); }, __cmdDelay()); }
 function cmdWake(){ __cmdIdleN=0; clearTimeout(__cmdTimer); Promise.resolve(pollCmd()).catch(()=>{}).then(armPollCmd); }
 pollCmd(); armPollCmd();

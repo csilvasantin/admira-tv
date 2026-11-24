@@ -29,9 +29,9 @@ test("[3] el plano de control tiene backoff por inactividad y despertar instant�
   // setTimeout re-armado, nunca setInterval fijo.
   assert.doesNotMatch(canal, /setInterval\(pollCmd, 3000\)/);
   assert.doesNotMatch(canal, /setInterval\(pollCtrl,2500\)/);
-  // Pantallas del show (admiranextNN-x, Stream Deck): 1 s con actividad, 2 s en reposo; el resto 3 s → 10 s.
-  assert.match(canal, /function __cmdDelay\(\)\{ if\(__cmdShowFast\) return __cmdIdleN>=120\?2000:1000; return __cmdIdleN>=40\?10000:3000; \}/);
-  assert.match(canal, /const __cmdShowFast=\/\^admiranext\\d\+-\[a-z\]\$\/i\.test/);
+  // Pantallas del Stream Deck (show, portátiles, TCL): 1 s siempre; el resto 3 s → 10 s.
+  assert.match(canal, /function __cmdDelay\(\)\{ if\(__cmdShowFast\) return 1000; return __cmdIdleN>=40\?10000:3000; \}/);
+  assert.match(canal, /const __cmdShowFast=\/\^\(admiranext\\d\+-\[a-z\]\|macbookpronegro14\|macbookpro16\|macbookair\(rosa\|crema\|plata\|azul\|16plata\)\|hotel-creel-pared\)\$\/i\.test/);
   assert.match(canal, /function __ctrlDelay\(\)\{ return __ctrlIdleN>=48\?10000:2500; \}/);
   // Actividad = reset; y volver al frente despierta LOS DOS planos.
   assert.match(canal, /if\(active\) __cmdIdleN=0; else __cmdIdleN\+\+;/);
