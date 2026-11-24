@@ -254,6 +254,12 @@ export function addressedDestination(tags, facts = {}, context = {}) {
   if (compound.length || legacyExact || legacyCentre) {
     const hit = legacyExact || legacyCentre;
     if (!hit) return null;
+    // Nombre ÚNICO de la pantalla (#iphoneduo → pantalla iphone-duo): Carlos, 24-nov-2026, «que todo lo que lleve
+    // #iphoneDuo vaya al Duo». Una pieza dirigida por el id exacto de la pantalla llega aunque arrastre etiquetas que
+    // el enrutado no conoce (#sin-subtitulos, #hassabis, #vozcontenido…). Sólo el id de pantalla: idIoT, centro y marca
+    // siguen exigiendo que los calificadores separados casen.
+    const screenKey = destKey(facts.screen || "");
+    if (legacyExact && screenKey.length >= 8 && destKey(legacyExact.raw) === screenKey) return { via: legacyExact.raw, exact: true };
     let device = false;
     for (const t of tagged) {
       if (keys.exact.has(destKey(t.raw)) || keys.centre.has(destKey(t.raw)) || selectors.brand.has(t.key) || selectors.site.has(t.key)) continue;
