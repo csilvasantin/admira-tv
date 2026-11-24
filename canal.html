@@ -1917,6 +1917,7 @@ function signageNowPush(it){
     sinc.scheduled={startAt:it._scheduledAt,uncertaintyMs:_precisionClock.status().uncertaintyMs};
   }
   if(typeof _lastPlayat!=='undefined'&&_lastPlayat) sinc.playat=_lastPlayat;
+  if(typeof _sdLock!=='undefined'&&_sdLock) sinc.bucle={num:_sdLock.num,id:_sdLock.id};
   const effectiveDuration=syncOn?Math.round(syncSlotMs()/1000):editorialSec(it);
   const effectiveStartedAt=syncOn?(now-Math.round(syncElapsedMs())):now;
   const measuredStart=it._scheduledAt&&_precisionClock?.ready?Math.round(_precisionClock.now()):effectiveStartedAt;
@@ -2508,6 +2509,30 @@ function receiveImportPriority(screen,state){
 }
 let _asapItemId=null;   // #ID solicitado: no saltar a otra pieza lista mientras ésta baja
 let _forcedTagPlayback=null, _forcedTagSeq=0;
+// BUCLE HASTA NUEVA ORDEN (Stream Deck, Carlos 24-nov-2026): la pieza mandada desde el Stream Deck
+// (playat-N-T o loop<N>) se repite en esta pantalla hasta otra orden de contenido o «generico».
+// Antes volvía sola a la playlist: playat no era bucle, y cualquier rebuild/recarga la pisaba.
+// Se guarda por pantalla en localStorage: sobrevive a refrescos de playlist, cambios de modo y
+// recargas del canal (autoactualización incluida).
+var _sdLock=null;   // {num, id, item}
+const SD_LOCK_KEY='adtv_sd_lock';
+function sdLockSet(it,num){
+  _sdLock={num:Number(num)||0,id:String(it&&it.id||''),item:it};
+  save(SD_LOCK_KEY,JSON.stringify({num:_sdLock.num,id:_sdLock.id,at:Date.now()}));
+}
+function sdLockClear(){ _sdLock=null; save(SD_LOCK_KEY,''); }
+function sdLockPlaying(){
+  const m=mediaEl;
+  return !!(_sdLock&&_nowItem&&String(_nowItem.id)===_sdLock.id&&m&&stage.contains(m)&&!(m.tagName==='VIDEO'&&m.ended));
+}
+async function sdLockRestore(){
+  if(_sdLock||XTORE_PARENT) return;
+  let saved=null; try{ saved=JSON.parse(LS(SD_LOCK_KEY,'')||'null'); }catch(_){}
+  if(!saved||!saved.num) return;
+  const it=await stockItemByNum(Number(saved.num)).catch(()=>null);
+  if(!it||_sdLock) return;
+  forcePlayNow(it,'loop'+saved.num,true).catch(()=>{});
+}
 function beginForcedTagPlayback(wanted){
   const state={token:++_forcedTagSeq,wanted:String(wanted||''),id:'',phase:'loading'};
   _forcedTagPlayback=state; return state;
@@ -2867,6 +2892,11 @@ function coffeeItem(it){return !!it&&String(it.id||'').startsWith('starbucks-gdg
 async function play(i, forced){
   orderImportQueue();
   if(_standby||paused) return;
+  if(_sdLock&&_sdLock.item&&!forced){   // bucle del Stream Deck: ni rebuild ni sincro ni playlist lo pisan
+    if(sdLockPlaying()) return;
+    forced=_sdLock.item; i=0;
+    if(!_forcedTagPlayback){ const st=beginForcedTagPlayback(_sdLock.id); st.loop=true; st.item=_sdLock.item; markForcedTagPlaying(st,_sdLock.item); }
+  }
   guardPlayStarted();               // guardia de emisión: empieza a contar el turno              // en standby no se reproduce nada (ni audio detrás del negro)
   const _tok=++_playTok;
   if(activeScheduledStockFrame) clearActiveScheduledStockFrame();
@@ -3717,7 +3747,7 @@ async function scheduleStockPlayback(cmd){
     it._scheduledAt=at;
     if(late>250) it._playatSeek=at; else delete it._playatSeek;
     if(pending.frame) it._scheduledFrame=pending.frame;
-    forcePlayNow(it,'playat'+number).then(r=>{
+    forcePlayNow(it,'playat'+number,true).then(r=>{
       playatReport({...base,result:r==='executed'?'started':'ignored',reason});
       // Prueba real a los 3 s: ¿hay un <video> avanzando o una pieza visible en escena?
       setTimeout(()=>{ try{ const m=mediaEl; playatReport({at,playing:m&&m.tagName==='VIDEO'?(!m.paused&&m.currentTime>0):!!m, posMs:m&&m.tagName==='VIDEO'?Math.round(m.currentTime*1000):null}); }catch(_){} },3000);
@@ -3738,7 +3768,8 @@ async function forcePlayNow(it,label,loop){
   if(!it) return 'ignored';
   if(!_preForcedMode){ _preForcedMode=_extendedAssignment?'':(syncOn?'sync':String(playoutMode||'local')); save('adtv_pre_forced_mode',_preForcedMode); }
   const forcedState=beginForcedTagPlayback(label||('play:'+String(it.id||'')));
-  if(loop){ forcedState.loop=true; forcedState.item=it; }
+  if(loop){ forcedState.loop=true; forcedState.item=it; sdLockSet(it,String(label||'').replace(/\D+/g,'')||it._num||it.num); }
+  else if(_sdLock) sdLockClear();   // otra orden de contenido (play<N> suelto): manda la nueva
   disableAdmiraSync();
   if(directOn){ directOn=false; try{ localStorage.removeItem('adtv_direct'); }catch(_){} }
   try{ if(playoutMode!=='local') setAdmiraMode('local'); }catch(_){}
@@ -3747,7 +3778,7 @@ async function forcePlayNow(it,label,loop){
   await play(0,it); return 'executed';
 }
 function volverGenerico(){
-  cancelScheduledStock(); stopForcedLoop();
+  cancelScheduledStock(); stopForcedLoop(); sdLockClear();
   const st=_forcedTagPlayback; _forcedTagPlayback=null; _asapItemId=null;
   if(directOn){ directOn=false; try{ localStorage.removeItem('adtv_direct'); }catch(_){} }
   const prev=_preForcedMode; _preForcedMode=null; save('adtv_pre_forced_mode','');
@@ -5312,7 +5343,7 @@ async function pollMode(){
   if(!scr.circuit) return;   // sólo equipos registrados (con circuito/id)
   // Un modo bloqueado por la integración, URL_TAG o tag EN VIVO = decisión
   // explícita del operador: esta pantalla no obedece cambios de modo remotos.
-  if(MODE_LOCK||URL_TAG||URL_SYNC||AUDIENCE_REMOTE||_liveMode||_forcedTagPlayback) return;
+  if(MODE_LOCK||URL_TAG||URL_SYNC||AUDIENCE_REMOTE||_liveMode||_forcedTagPlayback||_sdLock) return;
   try{
     const plan=await fetch(PLAYOUT_ASSIGNMENT_API+'?screen='+encodeURIComponent(scr.screen||scr.circuit)+'&t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null);
     if(_forcedTagPlayback) return; // la orden pudo entrar mientras esperaba la red
@@ -5343,6 +5374,7 @@ async function pollMode(){
   }catch(_){}
 }
 pollMode(); setInterval(pollMode, 12000);
+setTimeout(()=>{ sdLockRestore(); },4000);
 // Cursor oculto en reposo: cualquier movimiento lo enseña 2 s.
 (function(){ let t=0; const root=document.documentElement;
   const idle=()=>root.classList.add('cursor-idle');
@@ -5573,7 +5605,7 @@ function ackCtrl(c,result){
   fetch(CTRL_BASE+'/ack',{method:'POST',cache:'no-store',headers:ctrlDeviceHeaders(true),body:JSON.stringify({screen:scr.screen,commandId:String(c.id),result:result||'executed'})}).catch(()=>{});
 }
 async function applyCtrlCmd(cmd){
-  if(/^(next|prev|first|last|goto-|tag-)/.test(String(cmd||''))) stopForcedLoop();
+  if(/^(next|prev|first|last|goto-|tag-)/.test(String(cmd||''))){ stopForcedLoop(); sdLockClear(); }   // orden nueva del operador: suelta el bucle del Stream Deck
   switch(cmd){
     case 'next':  testNav('next'); return 'executed';
     case 'prev':  testNav('prev'); return 'executed';

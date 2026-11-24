@@ -71,6 +71,10 @@ def traer(url, binario=False, espera=12):
 def etiqueta(tag):
     return str(tag).strip().lstrip('#').casefold()
 
+def compacta(tag):
+    """'#StreamDeck', 'stream deck', 'stream-deck' y 'stream_deck' cuentan como la misma etiqueta."""
+    return re.sub(r'[\s_\-]+', '', etiqueta(tag))
+
 
 def url_stock(url, sid, nombre):
     """Sólo lee medios del propio identificador de Stock."""
@@ -92,7 +96,7 @@ def piezas(a):
     stock = indice if isinstance(indice, list) else (indice.get('items') or [])
     por_id = {str(i['id']): i for i in stock if i.get('id')}
     objetivo = etiqueta(a.get('etiqueta_stock') or '')
-    directas = {etiqueta(t) for t in (a.get('etiquetas_directas') or []) if etiqueta(t)}
+    directas = {compacta(t) for t in (a.get('etiquetas_directas') or []) if compacta(t)}
     salida = {}
 
     def incluir(sid, original=None):
@@ -116,7 +120,7 @@ def piezas(a):
     # lo nuevo se vea en la primera página sin tocar la playlist.
     if directas:
         etiquetadas = [i for i in stock if isinstance(i, dict) and not i.get('oculto') and isinstance(i.get('tags'), list)
-                       and any(etiqueta(tag) in directas for tag in i['tags'])]
+                       and any(compacta(tag) in directas for tag in i['tags'])]
         prioridad = lambda i: i['prioridad'] if isinstance(i.get('prioridad'), int) and 0 <= i['prioridad'] <= 9 else 2
         etiquetadas.sort(key=lambda i: str(i.get('id') or ''), reverse=True)
         etiquetadas.sort(key=prioridad)
@@ -408,7 +412,7 @@ def saltar(num, a):
         arr = (a.get('arranque') or {}).get(pantalla)
         arrancado = despertar(pantalla, arr) if arr else False
         if arrancado: time.sleep(8)   # recien abierto, el player carga su programacion y pisaria la pieza
-        verbo = 'loop' if pantalla in (a.get('bucle') or []) else 'play'   # loop<N>: la pieza se repite en vez de volver a la programacion
+        verbo = 'loop'   # Carlos 24-nov: lo enviado se queda en bucle hasta nueva orden o «Volver al player genérico»
         r = orden(pantalla, '%s%d' % (verbo, int(num))) or {}
         if arrancado: r['arrancado'] = True
         if arrancado or (arr and not arr.get('proceso')):   # player remoto: el censo tarda un minuto en enterarse de que se cerro
