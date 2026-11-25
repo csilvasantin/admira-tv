@@ -4158,6 +4158,11 @@ window.addEventListener('message',event=>{
     else if(cmd==='togglepause'||cmd==='pausa'){   // barra espaciadora ⏯ del gemelo del Duo: pausa transitoria (no se guarda)
       setPaused(!paused,{transient:true}); msg=paused?'⏸ pausa':'▶ reanuda'; extra={ paused:!!paused };
     }
+    else if(cmd==='pause'||cmd==='resume'){ setPaused(cmd==='pause',{transient:true}); msg=paused?'⏸ pausa':'▶ reanuda'; extra={ paused:!!paused }; }   // telemetría Duo ↔ gemelos (25-nov-2026): alinear sin alternar
+    else if(cmd==='goto'){   // telemetría Duo ↔ gemelos: misma pieza que el aparato físico (índice 0-based de la playlist)
+      const i=parseInt(raw.replace(/^\s*\/?\S+\s*/,''),10);
+      if(directOn||!Number.isInteger(i)||i<0||i>=playlist.length){ ok=false; msg='fuera de la playlist'; } else { if(i!==cur) play(i); msg='▶ '+(i+1)+'/'+playlist.length; }
+    }
     else if(cmd==='playnext'||cmd==='next'){ next(); msg='▶ siguiente'; }
     else if(cmd==='playprevious'||cmd==='playprev'||cmd==='previous'||cmd==='prev'){ prev(); msg='◀ anterior'; }
     else if(cmd==='playfirst'||cmd==='first'){ if(!directOn&&playlist.length) play(0); msg='▶ primera'; }
