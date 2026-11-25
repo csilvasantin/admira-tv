@@ -12,7 +12,10 @@
 // no se guarda quién escribe, sólo un id de cliente aleatorio por pestaña. Los eventos caducan a los 10 minutos.
 export const TWIN_SCREENS = Object.freeze(['iphone-duo']);
 export const ACTIONS = Object.freeze(['key', 'next', 'prev', 'togglepause', 'pause', 'resume', 'seek', 'first', 'last',
-  'mute', 'unmute', 'stop', 'start', 'win', 'tv', 'info', 'infoclose']);
+  'mute', 'unmute', 'stop', 'start', 'win', 'tv', 'info', 'infoclose',
+  // Fuente de la tapa del Duo (Carlos, 25-nov-2026, t1383u): player de admira.tv ⇄ Win95 Xperience (admira.live/windows95).
+  'fuente-tv', 'fuente-win95']);
+export const SOURCES = Object.freeze(['tv', 'win95']);
 export const ORIGINS = Object.freeze(['https://www.ainimation.studio', 'https://ainimation.studio', 'https://admira.tv', 'https://www.admira.tv']);
 export const LIMITS = Object.freeze({ body: 2048, cmdPer10s: 40, statePer10s: 40, keepMs: 10 * 60 * 1000, waitMs: 15000, stepMs: 350, batch: 50 });
 
@@ -43,6 +46,7 @@ export function cleanState(s) {
     key: int(s.key, 1, 9), index: int(s.index, -1, 10000) ?? -1, total: int(s.total, 0, 10000) ?? 0,
     id: str(s.id, 120), title: str(s.title, 160), time: Number.isFinite(s.time) ? Math.max(0, Math.min(86400, Math.round(s.time * 10) / 10)) : null,
     version: str(s.version, 40),
+    source: SOURCES.includes(s.source) ? s.source : 'tv',
   };
 }
 const cleanClient = (c) => /^[A-Za-z0-9_-]{6,40}$/.test(String(c || '')) ? String(c) : null;
