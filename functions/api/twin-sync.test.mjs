@@ -39,7 +39,7 @@ test('el estado sólo lo publica el Duo (app nativa, sin Origin) y se guarda rec
   const r = await (await onRequestGet({ env: e, request: get('screen=iphone-duo') })).json();
   assert.equal(r.state.state.index, 2); assert.equal(r.state.state.title.length, 160);
   assert.equal(JSON.stringify(r).includes('10.0.0.1'), false); assert.equal(JSON.stringify(r).includes('secreto'), false);
-  assert.deepEqual(Object.keys(cleanState(st)).sort(), ['id', 'index', 'info', 'key', 'muted', 'on', 'paused', 'stopped', 'time', 'title', 'total', 'version']);
+  assert.deepEqual(Object.keys(cleanState(st)).sort(), ['id', 'index', 'info', 'key', 'muted', 'on', 'paused', 'source', 'stopped', 'time', 'title', 'total', 'version']);
 });
 
 test('long-poll: se despierta en cuanto llega una orden y devuelve sólo lo nuevo', async () => {
@@ -62,4 +62,16 @@ test('tope de órdenes por pantalla (429) y CORS sólo para los orígenes de los
   assert.equal(ok.headers.get('Access-Control-Allow-Origin'), 'https://www.ainimation.studio');
   const no = await onRequestOptions({ request: new Request('https://admira.tv/api/twin-sync', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } }) });
   assert.equal(no.headers.get('Access-Control-Allow-Origin'), null);
+});
+
+test('fuente de la tapa: órdenes fuente-tv / fuente-win95 y estado source acotado (t1383u)', async () => {
+  const e = env();
+  for (const action of ['fuente-tv', 'fuente-win95']) {
+    assert.deepEqual(cleanCommand({ action, arg: 7 }), { action, arg: null });
+    assert.equal((await onRequestPost({ env: e, request: post({ screen: 'iphone-duo', kind: 'cmd', from: 'twin', client: 'abcdef1', action }) })).status, 202);
+  }
+  assert.equal(cleanCommand({ action: 'fuente-https://evil' }), null);
+  assert.equal(cleanState({ source: 'win95' }).source, 'win95');
+  assert.equal(cleanState({ source: 'javascript:' }).source, 'tv');
+  assert.equal(cleanState({}).source, 'tv');
 });
