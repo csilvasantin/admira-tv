@@ -298,5 +298,9 @@
   "v.14.10.2026.r16.21:13": [
     "Bugito permite retirar por separado giro, resolución, popup y pantalla a medio abrir con fault-<tipo> off.",
     "Los demás fallos conservan su estado y caducidad: el vigilante puede cerrar cada incidencia de Yokup de forma independiente."
+  ],
+  "v.25.11.2026.r1.11:47": [
+    "Reparto por grupos del registro externo Admira Remote Management, sin cambiar IDs de player.",
+    "Intersección de destinos: una pieza Fold5 no se amplía a todos los Samsung."
   ]
 }
