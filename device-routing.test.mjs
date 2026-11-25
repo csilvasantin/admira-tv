@@ -54,7 +54,7 @@ test('GET playlist enriquece desde el inventario central, expone routingTags y c
   const calls = [];
   t.mock.method(globalThis, 'fetch', async input => {
     const url = String(input); calls.push(url);
-    if (url.endsWith('/locations/devices')) return Response.json(catalog);
+    if (url.includes('/locations/devices')) return Response.json(catalog);
     if (url.includes('/stock/index.json')) return Response.json({items: [content(['samsungFold5']), content(['samsungFold8'], {id: 'ajena'})]});
     if (url.includes('/grid/config')) return Response.json({config: {}});
     if (url.includes('/grid/projects')) return Response.json({projects: []});
@@ -69,5 +69,5 @@ test('GET playlist enriquece desde el inventario central, expone routingTags y c
   assert.equal(out.draft.rev, 7); assert.equal(out.draft.items[0].id, 'manual');
   assert.deepEqual(out.auto.map(p => p.stockId), ['pieza']);
   await read('samsung-galaxy-fold-8-mupi');
-  assert.equal(calls.filter(url => url.endsWith('/locations/devices')).length, 1, 'directorio compacto compartido entre players');
+  assert.equal(calls.filter(url => url.includes('/locations/devices')).length, 1, 'directorio compacto compartido entre players');
 });

@@ -192,7 +192,7 @@ export async function enrichFacts(facts, env, waitUntil) {
   const xpaceId = facts.xpace || (iotRecord && String(iotRecord.location.id)) || (identity.map[facts.screen] && identity.map[facts.screen].x) || (index[facts.screen] && index[facts.screen].x) || "";
   const xpaceRecord = await xpaceFicha(xpaceId);
   const full = completeFacts(facts, { xpaceIndex: index, projects: (pr && pr.projects) || [], gridCircuit, registry: identity.map, xpaceRecord, iotRecord });
-  const directory = await remember("device-routing", 60_000, async () => deviceRoutingIndex(await fetchJson("https://api.admira.store/locations/devices", 60)));
+  const directory = await remember("device-routing", 60_000, async () => deviceRoutingIndex(await fetchJson("https://api.admira.store/locations/devices?routing=1", 60)));
   const device = directory.profiles.get(facts.screen);
   full.knownRoutingTags = directory.known;
   // Un perfil que contradice el Xpacio declarado no puede dar pertenencias a esa pantalla.
