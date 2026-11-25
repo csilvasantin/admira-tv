@@ -11,6 +11,7 @@
 // Lógica pura (sin red ni KV) para poder probarla; playlist.js pone el almacenamiento y la sesión.
 
 import { assetTypeOf } from "./_asset-type.js";
+import { routingTags as registeredRoutingTags } from "./_device-routing.js";
 
 export const LIVE_KEY = "admira-tv:playlist:live:v1";
 export const TAGS_PREFIX = "admira-tv:screen:tags:v1:";
@@ -63,6 +64,8 @@ export function deduceScreenTags(facts = {}) {
   if (facts.xpace) add("xpacio", facts.xpace);
   if (facts.circuit) add("circuito", facts.circuit);
   if (facts.project) add("proyecto", facts.project);
+  for (const [key, value] of [["fabricante", facts.manufacturer], ["familia", facts.family], ["modelo", facts.model]]) if (value) add(key, value);
+  for (const tag of registeredRoutingTags(facts.routingTags)) add("grupo", tag);
   const o = facts.orientation || orientationOf(facts.w, facts.h);
   if (o) add("orientacion", o);
   const lang = String(facts.lang || "").toLowerCase().slice(0, 2);
@@ -247,6 +250,20 @@ export function addressedDestination(tags, facts = {}, context = {}) {
   const keys = context.keys || addressKeys(facts), selectors = context.selectors || destinationSelectors(facts);
   if (selectors.identityConflict) return null;
   const tagged = tags.map(t => ({ raw: t, key: routeKey(t) })).filter(t => t.key);
+  const groups = new Set(registeredRoutingTags(facts.routingTags).map(routeKey));
+  const knownGroups = new Set([...(facts.knownRoutingTags || []), ...groups].map(routeKey));
+  // Una etiqueta de otro grupo/modelo nunca se ignora, tampoco junto al ID exacto del player.
+  if (tagged.some(t => knownGroups.has(t.key) && !groups.has(t.key))) return null;
+  if (tagged.some(t => groups.has(t.key))) {
+    for (const t of tagged) {
+      if (groups.has(t.key) || keys.exact.has(destKey(t.raw)) || keys.centre.has(destKey(t.raw))
+        || selectors.brand.has(t.key) || selectors.site.has(t.key) || THEMES.has(t.key)
+        || /^(?:content-language|campaign):/.test(String(t.raw)) || /^(?:\d+:\d+)$/.test(String(t.raw))) continue;
+      if (selectors.device.has(t.key) && !selectors.ambiguous.has(t.key)) continue;
+      return null;
+    }
+    return { via: tagged.filter(t => groups.has(t.key)).map(t => String(t.raw).replace(/^#/, "")).join(" #"), exact: true };
+  }
   // Una dirección compuesta heredada es más específica que la marca; una dirección ajena no cae a marca.
   const compound = tagged.filter(t => /_[^_]+_\d+$/.test(String(t.raw)) || /^(?:pantalla|xpacio):/i.test(t.raw));
   const legacyExact = tagged.find(t => keys.exact.has(destKey(t.raw)));
@@ -293,7 +310,7 @@ export function addressedDestination(tags, facts = {}, context = {}) {
  */
 export function addressedContent(stock, facts = {}, now = Date.now(), limit = 60, bindings = []) {
   const keys = addressKeys(facts), selectors = destinationSelectors(facts);
-  if (selectors.identityConflict || (!keys.exact.size && !keys.centre.size && !selectors.brand.size)) return [];
+  if (selectors.identityConflict || (!keys.exact.size && !keys.centre.size && !selectors.brand.size && !registeredRoutingTags(facts.routingTags).length)) return [];
   const orient = facts.orientation || orientationOf(facts.w, facts.h), out = [];
   for (const p of Array.isArray(stock) ? stock : []) {
     const type = String((p && p.type) || "").toLowerCase(), audio = AUDIO_TYPES.has(type);

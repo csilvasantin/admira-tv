@@ -10,6 +10,7 @@ import {bindingForScreen,boundDraft,scopedScreenCandidate} from './_programacion
 import { cleanOverlay } from './_overlay.js';
 import {leerPlaylist} from './_programacion/almacen.js';
 import {replaceBoundDraft,verifyPlaylistGrant} from './_programacion/xpace-playlist.js';
+import {deviceRoutingIndex} from './_device-routing.js';
 
 // Exportado para el importador del legado (E5, _programacion/importar.js): lee las mismas claves, sin escribirlas.
 export const DRAFT_PREFIX = "admira-tv:playlist:default:v1:";
@@ -191,6 +192,13 @@ export async function enrichFacts(facts, env, waitUntil) {
   const xpaceId = facts.xpace || (iotRecord && String(iotRecord.location.id)) || (identity.map[facts.screen] && identity.map[facts.screen].x) || (index[facts.screen] && index[facts.screen].x) || "";
   const xpaceRecord = await xpaceFicha(xpaceId);
   const full = completeFacts(facts, { xpaceIndex: index, projects: (pr && pr.projects) || [], gridCircuit, registry: identity.map, xpaceRecord, iotRecord });
+  const directory = await remember("device-routing", 60_000, async () => deviceRoutingIndex(await fetchJson("https://api.admira.store/locations/devices", 60)));
+  const device = directory.profiles.get(facts.screen);
+  full.knownRoutingTags = directory.known;
+  // Un perfil que contradice el Xpacio declarado no puede dar pertenencias a esa pantalla.
+  if (device && (!full.xpace || !device.location.id || full.xpace === String(device.location.id))) {
+    for (const field of ["manufacturer", "family", "model", "routingTags"]) full[field] = device[field];
+  }
   if (xpaceRecord && full.xpace === String(xpaceRecord.id)) full.xpaceName = xpaceEntry(xpaceRecord).n;
   full.destinationIds = [...new Set([...Object.keys(identity.map), ...Object.keys(index)])];
   return Object.assign(facts, full);
@@ -370,7 +378,7 @@ async function getDraft({ request, env, waitUntil,legacyOnly=false }) {
     const excluded=new Set(draft.excludedStockIds||[]);
     auto = auto.filter(i => !ya.has(i.stockId)&&!excluded.has(String(i.stockId)));
   }
-  const respuesta = { ok: true, draft, screenTags, auto };
+  const respuesta = { ok: true, draft, screenTags, routingTags: facts.routingTags || [], auto };
   // Modo sombra (E6, docs/playlists-modelo-unico.md): si pregunta el player, compara por detrás (waitUntil, después de
   // responder) con el motor nuevo. Nunca retrasa, cambia ni rompe esta respuesta; con la bandera apagada, no hace nada.
   if (fromPlayer(q)) sombraTrasRespuesta({ env, waitUntil, screen, q, respuesta });

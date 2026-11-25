@@ -99,7 +99,7 @@ test("identidad y Stock se consultan una vez y se recuerdan, y el registro de et
   const m = mundo({ items: [] });
   try {
     await get(m.env, "screen=tienda-1&circuit=xtanco&w=1080&h=1920&lang=ca");
-    assert.deepEqual(m.pedidas.map(u => new URL(u).pathname).sort(), ["/grid/projects"], "la parrilla para su proyecto; el Stock no, porque nada puede ir dirigido a un id tan corto");
+    assert.deepEqual(m.pedidas.map(u => new URL(u).pathname).sort(), ["/grid/projects", "/locations/devices"], "identidad y censo IoT compacto; el Stock no, porque no hay destino registrado");
     const fuera = m.pedidas.length;
     await get(m.env, "screen=tienda-1&circuit=xtanco&w=1080&h=1920&lang=ca");
     assert.equal(m.pedidas.length, fuera, "la siguiente consulta no sale fuera: 180 pantallas preguntan cada 30 s");
@@ -401,14 +401,15 @@ test("el servicio se valida sin modificar los circuitos generales ni la identida
 test("API: circuito musical protegido, pieza nueva automática, deduplicación y aislamiento", async () => {
   const stock={items:[pieza("new1",["starbucks","hilomusical"],{routingSource:{tags:["starbucks","hilomusical"],comment:""}})]},m=mundo(stock);
   try {
-    const circuit=musicalCircuit();
+    // This test exercises music routing, without the separate protected iPhone programme binding.
+    const circuit=cleanCircuit({...musicalCircuit(),target:{all:["pantalla:music-test-phone"]}});
     assert.equal((await post(m.env,{action:"circuit-save",circuit},{"Content-Type":"application/json","X-Notify-Key":"some-stock-key"})).status,401);
     const saved=await (await post(m.env,{action:"circuit-save",circuit})).json();assert.equal(saved.ok,true);
-    const q="screen=iphone17-mupi&project=admiranext&w=440&h=956";
+    const q="screen=music-test-phone&project=admiranext&w=440&h=956";
     assert.deepEqual((await (await get(m.env,q)).json()).draft.items.map(i=>i.stockId),["new1"]);
-    await post(m.env,{screen:"iphone17-mupi",items:[{id:"manual",stockId:"manual1",asset:"https://cdn.example/manual.mp4",assetType:"video"}]});
+    await post(m.env,{screen:"music-test-phone",items:[{id:"manual",stockId:"manual1",asset:"https://cdn.example/manual.mp4",assetType:"video"}]});
     const d=await (await get(m.env,q)).json();assert.deepEqual(d.auto.map(i=>i.stockId),["new1"]);assert.equal(d.draft.items[0].stockId,"manual1");
-    await post(m.env,{screen:"iphone17-mupi",items:[...d.draft.items,...d.auto]});
+    await post(m.env,{screen:"music-test-phone",items:[...d.draft.items,...d.auto]});
     assert.deepEqual((await (await get(m.env,q)).json()).auto,[]);
     assert.deepEqual((await (await get(m.env,"screen=tablet-p1&project=starbucks&w=1080&h=1920")).json()).draft.items,[]);
     stock.items.push(pieza("new2",["starbucks","backgroundmusic"]));forgetMemo("stock");
