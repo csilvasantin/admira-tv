@@ -200,8 +200,7 @@
   #faultPopup .fp-btns span{ padding:1vmin 2.4vmin; border-radius:.8vmin; background:#fff; border:1px solid #b8c0cb; }
   #faultPopup .fp-btns .fp-pri{ background:#2f6fe4; color:#fff; border-color:#2f6fe4; }
   /* MODO EXTENDIDO: cada player enseña una tesela del mismo lienzo. */
-  /* PANTALLA DE CINE (12-nov-2026): el cursor desaparece a los 2 s de reposo y sólo vuelve al mover el ratón. */
-  html.cursor-idle, html.cursor-idle *{ cursor:none!important; }
+  /* Carlos 26-nov-2026 (t428u): el cursor no se oculta nunca, tampoco en cartelería; al mover el ratón tiene que verse. */
   #stage.extended-tile{overflow:hidden;display:block}
   #stage.extended-tile>video,#stage.extended-tile>img{
     position:absolute!important;max-width:none!important;max-height:none!important;
@@ -5477,12 +5476,8 @@ async function pollMode(){
 }
 pollMode(); setInterval(pollMode, 12000);
 setTimeout(()=>{ sdLockRestore(); },4000);
-// Cursor oculto en reposo: cualquier movimiento lo enseña 2 s.
-(function(){ let t=0; const root=document.documentElement;
-  const idle=()=>root.classList.add('cursor-idle');
-  const wake=()=>{ root.classList.remove('cursor-idle'); clearTimeout(t); t=setTimeout(idle,2000); };
-  ['mousemove','pointermove','mousedown','touchstart'].forEach(e=>window.addEventListener(e,wake,{passive:true}));
-  t=setTimeout(idle,2000); })();
+// Carlos 26-nov-2026 (t428u): no ocultar el cursor en reposo. Tiene que verse al mover el ratón, también en cartelería.
+document.documentElement.classList.remove('cursor-idle');
 
 // ── CONTROL REMOTO POR COMANDOS: el CMS encola (next/prev/audio/volume…) y este
 //   player los ejecuta con su propio runCli. Ignora el backlog al arrancar.

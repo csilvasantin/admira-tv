@@ -9,7 +9,7 @@ test('el volumen en % no se recorta a 100 %',()=>{
   assert.ok(Number.isNaN(normVolume('',NaN)));
   assert.match(canal,/if\(d\.volume!=null\)\{ volume=normVolume\(d\.volume,volume\)/);
 });
-test('el cursor se oculta a los 2 s de reposo',()=>{
-  assert.match(canal,/html\.cursor-idle, html\.cursor-idle \*\{ cursor:none!important; \}/);
-  assert.match(canal,/setTimeout\(idle,2000\)/);
+test('el cursor no se oculta en cartelería (t428u)',()=>{
+  assert.doesNotMatch(canal,/html\.cursor-idle, html\.cursor-idle \*\{ cursor:none!important; \}/);
+  assert.match(canal,/no ocultar el cursor/);
 });
