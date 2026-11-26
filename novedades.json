@@ -4,6 +4,9 @@
     "Sello de versión con novedades al pasar el ratón",
     "Marca NUEVO cuando hay una versión que aún no has visto"
   ],
+  "v.26.11.2026.r2.11:07": [
+    "El cursor no se oculta en el canal ni en los loops de cartelería (t428u)"
+  ],
   "v.25.11.2026.r3.12:08": [
     "Reparto por grupos del registro externo: sólo perfiles clasificados, sin descargar 25.000 superficies por player."
   ],
