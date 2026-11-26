@@ -9,6 +9,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { normalizarEscena, normalizarLuz } from '../escena.mjs';
 import { normalizarReposo } from './streamdeck-reposo.mjs';
+import { lanzaderaEstado } from './lanzadera-estado.mjs';
 
 const json = (v, status = 200) => new Response(JSON.stringify(v), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
@@ -28,9 +29,11 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/salud') return json({ ok: true, servicio: 'supercomputer' });
     const maquina = url.pathname === '/maquina' || (url.pathname === '/streamdeck' && request.method === 'POST');
-    const ok = maquina
-      ? igual((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), env.MAQUINA_KEY)
-      : igual(request.headers.get('x-proxy-key'), env.PROXY_KEY);
+    const bearer = igual((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), env.MAQUINA_KEY);
+    const proxy = igual(request.headers.get('x-proxy-key'), env.PROXY_KEY);
+    // AdmiraDesk (26-nov-2026): el estado de la lanzadera lo leen y escriben las dos caras: el plugin del XL
+    // (Bearer de la máquina) y el gemelo de control (función de Pages con X-Proxy-Key tras el login).
+    const ok = url.pathname.startsWith('/lanzadera/') ? bearer || proxy : maquina ? bearer : proxy;
     if (!ok) return json({ ok: false, error: 'unauthorized' }, 401);
     // 'metahuman' es el id interno del Durable Object (el PC ahora se llama AdmiraNeXT01): no se cambia para no perder el estado.
     const stub = env.SUPERCOMPUTER.get(env.SUPERCOMPUTER.idFromName('metahuman'));
@@ -135,6 +138,10 @@ export class Supercomputer extends DurableObject {
           'x-en-linea': Date.now() - sd.visto < 15000 ? '1' : '0' };
         if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: h });
         return new Response(sd.bytes, { headers: h });
+      }
+      if (url.pathname === '/lanzadera/estado') {
+        const r = await lanzaderaEstado(this.ctx.storage, metodo, metodo === 'PUT' ? await request.json() : null);
+        return json(r.cuerpo, r.status);
       }
       return json({ ok: false, error: 'not_found' }, 404);
     } catch (e) {

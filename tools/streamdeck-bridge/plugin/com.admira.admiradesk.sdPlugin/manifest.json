@@ -1,0 +1,26 @@
+{
+  "Name": "AdmiraDesk",
+  "Version": "1.0.0.0",
+  "Author": "Admira",
+  "Description": "Lanzadera AdmiraDesk de la zona Terminator (Planeta 7): las 32 teclas las pinta y las ejecuta el servidor desde lanzadera.json, igual que el gemelo de control de admira.store. Átomos = bits.",
+  "UUID": "com.admira.admiradesk",
+  "Icon": "imgs/plugin",
+  "Category": "Admira",
+  "CategoryIcon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "6.4" },
+  "OS": [ { "Platform": "windows", "MinimumVersion": "10" }, { "Platform": "mac", "MinimumVersion": "12" } ],
+  "Nodejs": { "Version": "20", "Debug": "disabled" },
+  "Actions": [
+    {
+      "UUID": "com.admira.admiradesk.tecla",
+      "Name": "Tecla AdmiraDesk",
+      "Icon": "imgs/accion",
+      "Tooltip": "Tecla de la lanzadera: la imagen y la acción vienen de lanzadera.json (misma que el gemelo)",
+      "Controllers": [ "Keypad" ],
+      "SupportedInMultiActions": false,
+      "States": [ { "Image": "imgs/vacia", "ShowTitle": false } ]
+    }
+  ]
+}
