@@ -1,7 +1,7 @@
 {
-  "version": "v.26.11.2026.r2.11:07",
-  "agent": "MiraGrokBot",
-  "deployer": "MiraGrokBot",
-  "machine": "MacMini",
-  "signature": "MiraGrokBot · MacMini"
+  "version": "v.28.11.2026.r1.22:55",
+  "agent": "SubNeo",
+  "deployer": "SubNeo",
+  "machine": "MacStudio",
+  "signature": "SubNeo · MacStudio"
 }
