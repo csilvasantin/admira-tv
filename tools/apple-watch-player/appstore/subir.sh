@@ -23,8 +23,8 @@ case "${1:-}" in
   testflight)
     [[ "${CONFIRMO:-}" == si ]] || { echo "Subir a App Store Connect necesita el OK de Carlos: CONFIRMO=si $0 testflight"; exit 1; }
     [[ -d "$ARCHIVE" ]] || { echo "No hay archive: $0 archivar"; exit 1; }
-    options=$(mktemp -t admira-export).plist
-    cat > "$options" <<EOF
+    plist=$(mktemp -t admira-export).plist
+    cat > "$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -36,7 +36,7 @@ case "${1:-}" in
   <key>manageAppVersionAndBuildNumber</key><false/>
 </dict></plist>
 EOF
-    xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$options" -exportPath build/export -allowProvisioningUpdates
+    xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$plist" -exportPath build/export -allowProvisioningUpdates
     echo "Subido. Aparece en App Store Connect → TestFlight tras el procesado (10-30 min)."
     ;;
   *) sed -n '2,7p' "$0"; exit 1 ;;
