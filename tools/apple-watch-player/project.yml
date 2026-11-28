@@ -8,6 +8,7 @@ options:
     watchOS: "10.0"
     iOS: "17.0"
   createIntermediateGroups: true
+  developmentLanguage: es   # textos en español; Localizable.xcstrings trae el inglés (App Store, 28-nov-2026)
 configFiles:
   Debug: Config/App.xcconfig
   Release: Config/App.xcconfig
@@ -16,7 +17,7 @@ settingGroups:
     DEVELOPMENT_TEAM: $(ADMIRA_TEAM_ID)
     CODE_SIGN_STYLE: Automatic
     GENERATE_INFOPLIST_FILE: NO
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.9"
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -44,5 +45,5 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(ADMIRA_PHONE_BUNDLE_ID)
         INFOPLIST_FILE: AdmiraWatchPlayer/Info-iOS.plist
-        TARGETED_DEVICE_FAMILY: "1,2"
+        TARGETED_DEVICE_FAMILY: "1"   # App Store v1: sólo iPhone (en iPad corre en modo compatible; Carlos, 28-nov-2026)
         SUPPORTS_MACCATALYST: NO

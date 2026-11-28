@@ -2,4 +2,4 @@
 ADMIRA_WATCH_BUNDLE_ID = com.admira.tv.watchplayer
 ADMIRA_TEAM_ID =
 #include? "Secrets.xcconfig"
-ADMIRA_PHONE_BUNDLE_ID = com.admira.tv.phoneplayer
+ADMIRA_PHONE_BUNDLE_ID = tv.admira.tv   // App Store, equipo Admira (Carlos, 28-nov-2026): com.admira.tv.phoneplayer está cogido por el equipo personal

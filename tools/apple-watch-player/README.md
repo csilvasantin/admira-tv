@@ -38,7 +38,7 @@ del iPhone emparejado (cable al Mac o misma red), no por el USB-C del reloj.
    --device <UDID> com.admira.tv.watchplayer`. El túnel con el reloj sólo vive mientras tiene la pantalla encendida.
 
 ## El mismo player en el iPhone (target **AdmiraPhonePlayer**, iOS 17+)
-Mismo código (`AdmiraWatchPlayer/`), bundle `com.admira.tv.phoneplayer`, pantalla `iphone-pro-max`. Navega deslizando
+Mismo código (`AdmiraWatchPlayer/`), bundle `tv.admira.tv`, pantalla `iphone-pro-max`. Navega deslizando
 (derecha siguiente, izquierda anterior) y pausa con un toque. Consulta `/api/wall?screen=iphone-pro-max`: si el grupo
 `iphone-galleon` está en `sync` (por defecto), emite su propia playlist a la vez que el Corsair Galleon, sin recortar
 (Carlos, 23-nov-2026, t1377u: «sincronizados, no extendido»). El mural `trio` (reloj + iPhone + Fold) sigue existiendo
@@ -46,6 +46,12 @@ para el Fold; el espejo manda sobre ese mural en el iPhone. Lo que es de WatchKi
 (Device.swift, Navigation en ContentView). La primera vez, en el iPhone: Ajustes → General → VPN y gestión de
 dispositivos → el perfil de desarrollador → **Confiar**. Hay que reinstalar la app para que deje de consultar sólo
 `group=trio`.
+
+**Vínculo (App Store, 28-nov-2026).** El iPhone ya no es `iphone-pro-max` por defecto: sin vincular arranca en **modo demo**
+(playlist `admira-tv-demo`, sin latido ni órdenes del gemelo). La primera vez pregunta «Ver la demo» o «Vincular pantalla»;
+después, mantener pulsado 1 s abre la misma hoja. Para el iPhone de Carlos: escribir `iphone-pro-max` en la hoja, o lanzar
+con `xcrun devicectl device process launch --device <UDID> tv.admira.tv -admira.screen iphone-pro-max` (o el
+mismo argumento en el esquema de Xcode). Publicación: [`appstore/README.md`](appstore/README.md).
 
 ## Pseudostreaming y sin internet (Carlos, 22-nov-2026)
 - **Descarga previa**: cada pieza de la playlist se baja a `Library/Caches/admira-media` del aparato (`MediaCache.swift`,
@@ -56,7 +62,7 @@ dispositivos → el perfil de desarrollador → **Confiar**. Hay que reinstalar 
   etiquetadas), el último plan del playout y el desfase del reloj de servidor; al arrancar sin red restaura eso y emite
   desde la caché con el reloj del propio aparato. Sin nada guardado y sin red, queda en autónomo con la playlist vacía.
 - Comprobación desde el Mac: `xcrun devicectl device info files --device <UDID> --domain-type appDataContainer
-  --domain-identifier com.admira.tv.phoneplayer --subdirectory Library/Caches/admira-media`.
+  --domain-identifier tv.admira.tv --subdirectory Library/Caches/admira-media`.
 
 ## Etiquetas de destino (Carlos, 22-nov-2026)
 Una pieza del Stock etiquetada `#applewatch` (o `apple-watch-ultra`, `#reloj`) entra en la playlist del reloj; `#iphone`

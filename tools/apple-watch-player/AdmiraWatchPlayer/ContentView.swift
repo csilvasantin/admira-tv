@@ -14,12 +14,16 @@ struct ContentView: View {
     @ObservedObject private var cache = MediaCache.shared
     @State private var crown = 0.0
     @State private var lastCrownStep = 0
+    #if !os(watchOS)
+    @State private var linking = UserDefaults.standard.bool(forKey: "AdmiraOpenLink") // hoja de vínculo (mantener pulsado; capturas: -AdmiraOpenLink YES)
+    @State private var welcome = !Pairing.chosen   // primera vez: demo o vincular
+    #endif
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             ZStack {
                 Color.black.ignoresSafeArea()
-                face
+                face(now: ctx.date)
                 overlay(now: ctx.date)
             }
         }
@@ -30,9 +34,14 @@ struct ContentView: View {
         .onChange(of: player.onAir) { air in video.sync(air, paused: player.paused, learn: player.learnDuration) }
         .onChange(of: player.paused) { paused in video.sync(player.onAir, paused: paused, learn: player.learnDuration) }
         .onAppear { player.start(); video.sync(player.onAir, paused: player.paused, learn: player.learnDuration) }
+        #if !os(watchOS)
+        .simultaneousGesture(LongPressGesture(minimumDuration: 1).onEnded { _ in linking = true })
+        .sheet(isPresented: $linking) { LinkView { linking = false; player.relink() } }
+        .fullScreenCover(isPresented: $welcome) { LinkView(welcome: true) { welcome = false; player.relink() } }
+        #endif
     }
 
-    @ViewBuilder private var face: some View {
+    @ViewBuilder private func face(now: Date) -> some View {
         if let track = player.onAir.track {
             if track.isVideo {
                 GeometryReader { geo in
@@ -71,6 +80,8 @@ struct ContentView: View {
             } else {
                 AsyncImage(url: MediaCache.shared.localURL(track) ?? track.url) { image in image.resizable().scaledToFit() } placeholder: { poster(for: track) }
             }
+        } else if player.demo {
+            DemoCardView(card: DemoCard.at(now))
         } else {
             VStack(spacing: 6) {
                 Text("ADMIRA TV").font(.system(size: 13, weight: .heavy, design: .monospaced)).foregroundStyle(.secondary)
@@ -92,6 +103,10 @@ struct ContentView: View {
                 if let track = player.onAir.track, !cache.isLocal(track) { Image(systemName: "arrow.down.circle").font(.system(size: 10, weight: .bold)).foregroundStyle(.orange) }
                 if !player.flash.isEmpty { Text(player.flash).font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundStyle(.orange) }
                 Spacer()
+                if player.demo {
+                    Text("DEMO").font(.system(size: 10, weight: .heavy, design: .monospaced))
+                        .padding(.horizontal, 5).padding(.vertical, 1).background(.orange.opacity(0.85), in: RoundedRectangle(cornerRadius: 4))
+                }
             }
             Spacer()
             if !video.error.isEmpty {
@@ -110,6 +125,68 @@ struct ContentView: View {
         .shadow(radius: 2)
     }
 }
+
+/// Tarjeta de la demo integrada (playlist de demo vacía o sin red).
+private struct DemoCardView: View {
+    let card: DemoCard
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: card.symbol).font(.system(size: 54, weight: .semibold)).foregroundStyle(.orange)
+            Text(card.title).font(.system(.title, design: .rounded, weight: .heavy)).foregroundStyle(.white).multilineTextAlignment(.center)
+            Text(card.body).font(.system(.body, design: .rounded)).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
+        }
+        .padding(28)
+        .id(card.id)
+        .transition(.opacity)
+        .animation(.easeInOut(duration: 0.6), value: card.id)
+    }
+}
+
+#if !os(watchOS)
+/// Vincular este iPhone a una pantalla de la flota, o quedarse en demo. Sale la primera vez y al mantener pulsado.
+private struct LinkView: View {
+    var welcome = false
+    let done: () -> Void
+    @State private var code = Pairing.linked ?? ""
+    @State private var invalid = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(welcome ? String(localized: "Admira TV convierte este iPhone en una pantalla de cartelería digital. Puedes ver la demo sin cuenta o vincularlo a una pantalla de tu red Admira.")
+                                 : Pairing.isDemo ? String(localized: "Ahora: modo demo.") : String(localized: "Ahora: pantalla \(Pairing.screen)."))
+                }
+                Section {
+                    TextField(String(localized: "Código de pantalla"), text: $code)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done)
+                        .onSubmit(link)
+                    Button(String(localized: "Vincular"), action: link).disabled(code.isEmpty)
+                } header: { Text("Vincular pantalla") } footer: {
+                    Text(invalid ? String(localized: "Código no válido: minúsculas, números y guiones.")
+                                 : String(localized: "El operador de la red te da el código. Al vincular, el player envía a Admira su estado técnico (pieza en emisión, batería, versión) para que la flota lo vea."))
+                }
+                Section {
+                    Button(String(localized: "Ver la demo")) { Pairing.useDemo(); done() }
+                } footer: { Text("En modo demo no se envía nada desde el aparato.") }
+                Section {
+                    Link(String(localized: "Política de privacidad"), destination: Pairing.privacyURL)
+                    LabeledContent(String(localized: "Versión"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                }
+            }
+            .navigationTitle("Admira TV")
+            .toolbar { if !welcome { ToolbarItem(placement: .cancellationAction) { Button(String(localized: "Cerrar")) { dismiss() } } } }
+        }
+        .interactiveDismissDisabled(welcome)
+    }
+
+    private func link() {
+        invalid = !Pairing.link(code)
+        if !invalid { done() }
+    }
+}
+#endif
 
 /// Cómo se navega la playlist: deslizar a la derecha = siguiente, a la izquierda = anterior (Carlos, 22-nov-2026), en el
 /// reloj y en el iPhone; en el reloj también con la Digital Crown. El toque (pausa/reanuda) es común.

@@ -1,0 +1,13 @@
+Admira TV convierte un iPhone en una pantalla de la red de cartelería digital de Admira.
+
+El operador de la red programa la playlist de cada pantalla en admira.tv y Admira TV la emite a pantalla completa:
+• Sincronizada: cada pantalla emite anclada al reloj del servidor, así que todas las de un mismo local van a la par.
+• Sin internet: los contenidos se descargan al aparato y siguen emitiéndose aunque se caiga la red.
+• Modo cartelera: la pantalla no se apaga sola y, con Acceso guiado, nada saca la app de primer plano.
+• Control sencillo: toca para pausar, desliza para cambiar de pieza.
+
+Demo sin cuenta: al abrir la app, pulsa «Ver la demo» para ver cómo funciona. En modo demo no se envía ningún dato del aparato.
+
+Para usarla en tu red, vincula el iPhone con el código de pantalla que te da tu operador de Admira. Una vez vinculado, el player informa a la flota de su estado técnico (pieza en emisión, batería, versión) para que el operador sepa que la pantalla emite.
+
+Admira TV es una herramienta profesional para operadores de cartelería digital de Admira.
