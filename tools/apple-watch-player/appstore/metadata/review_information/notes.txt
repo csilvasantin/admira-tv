@@ -1,0 +1,10 @@
+Admira TV is the iPhone player for Admira's digital signage network (Admira Digital Networks S.L.). Network operators schedule a playlist per screen on admira.tv; the app plays it full screen, synced to the server clock and cached for offline playback.
+
+NO ACCOUNT IS NEEDED TO REVIEW IT:
+1. Launch the app. The welcome screen offers "Watch the demo" (Ver la demo) or "Link a screen".
+2. Tap "Watch the demo". The app plays the public demo playlist (an orange DEMO badge is shown in the corner). In demo mode the app sends no device data at all.
+3. Tap to pause/resume, swipe to change item. Press and hold anywhere to reopen the link sheet.
+
+Linking requires a screen code issued by an Admira network operator. Linked screens send a technical heartbeat (item on air, battery, OS/app version) to admira.tv so the operator can monitor the fleet; this is disclosed in the app and in the privacy policy (https://admira.tv/tv/privacidad/).
+
+The app keeps the screen awake while in the foreground because it is used as a signage display. It has no accounts, purchases, ads or tracking.

@@ -47,6 +47,12 @@ para el Fold; el espejo manda sobre ese mural en el iPhone. Lo que es de WatchKi
 dispositivos → el perfil de desarrollador → **Confiar**. Hay que reinstalar la app para que deje de consultar sólo
 `group=trio`.
 
+**Vínculo (App Store, 28-nov-2026).** El iPhone ya no es `iphone-pro-max` por defecto: sin vincular arranca en **modo demo**
+(playlist `admira-tv-demo`, sin latido ni órdenes del gemelo). La primera vez pregunta «Ver la demo» o «Vincular pantalla»;
+después, mantener pulsado 1 s abre la misma hoja. Para el iPhone de Carlos: escribir `iphone-pro-max` en la hoja, o lanzar
+con `xcrun devicectl device process launch --device <UDID> com.admira.tv.phoneplayer -admira.screen iphone-pro-max` (o el
+mismo argumento en el esquema de Xcode). Publicación: [`appstore/README.md`](appstore/README.md).
+
 ## Pseudostreaming y sin internet (Carlos, 22-nov-2026)
 - **Descarga previa**: cada pieza de la playlist se baja a `Library/Caches/admira-media` del aparato (`MediaCache.swift`,
   una descarga cada vez, lo que está en antena primero) y el player la reproduce desde el fichero local. La primera vez que

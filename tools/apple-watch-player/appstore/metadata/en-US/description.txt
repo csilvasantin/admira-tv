@@ -1,0 +1,13 @@
+Admira TV turns an iPhone into a screen on Admira's digital signage network.
+
+The network operator schedules each screen's playlist on admira.tv, and Admira TV plays it full screen:
+• In sync: every screen plays locked to the server clock, so all the screens in a venue stay together.
+• Offline-ready: content is downloaded to the device and keeps playing even if the network drops.
+• Signage mode: the screen never dims on its own and, with Guided Access, nothing can pull the app out of the foreground.
+• Simple controls: tap to pause, swipe to change item.
+
+Demo without an account: open the app and tap “Watch the demo” to see how it works. In demo mode no device data is sent.
+
+To use it on your network, link the iPhone with the screen code your Admira operator gives you. Once linked, the player reports its technical status (item on air, battery, version) to the fleet so the operator knows the screen is playing.
+
+Admira TV is a professional tool for Admira digital signage operators.

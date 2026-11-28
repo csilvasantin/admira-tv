@@ -1,0 +1,256 @@
+{
+  "sourceLanguage": "es",
+  "version": "1.0",
+  "strings": {
+    "Admira TV convierte este iPhone en una pantalla de cartelería digital. Puedes ver la demo sin cuenta o vincularlo a una pantalla de tu red Admira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Admira TV turns this iPhone into a digital signage screen. Watch the demo without an account, or link it to a screen on your Admira network."
+          }
+        }
+      }
+    },
+    "Ahora: modo demo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now: demo mode."
+          }
+        }
+      }
+    },
+    "Ahora: pantalla %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now: screen %@."
+          }
+        }
+      }
+    },
+    "Cada pantalla emite su playlist anclada al reloj del servidor: todas van sincronizadas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every screen plays its playlist locked to the server clock, so they all stay in sync."
+          }
+        }
+      }
+    },
+    "Cerrar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "Convierte este iPhone en una pantalla de cartelería digital de la red Admira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turns this iPhone into a digital signage screen on the Admira network."
+          }
+        }
+      }
+    },
+    "Código de pantalla": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen code"
+          }
+        }
+      }
+    },
+    "Código no válido: minúsculas, números y guiones.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid code: lowercase letters, numbers and hyphens only."
+          }
+        }
+      }
+    },
+    "Desde el gemelo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From the twin"
+          }
+        }
+      }
+    },
+    "Desliza para cambiar de pieza. Mantén pulsado para vincular una pantalla o volver a la demo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe to change item. Press and hold to link a screen or go back to the demo."
+          }
+        }
+      }
+    },
+    "El operador de la red te da el código. Al vincular, el player envía a Admira su estado técnico (pieza en emisión, batería, versión) para que la flota lo vea.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your network operator gives you the code. Once linked, the player sends its technical status (item on air, battery, version) to Admira so the fleet can see it."
+          }
+        }
+      }
+    },
+    "En modo demo no se envía nada desde el aparato.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In demo mode nothing is sent from the device."
+          }
+        }
+      }
+    },
+    "Esperando señal…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for signal…"
+          }
+        }
+      }
+    },
+    "Los contenidos se descargan al aparato y siguen emitiéndose aunque se caiga la red.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Content is downloaded to the device and keeps playing even if the network drops."
+          }
+        }
+      }
+    },
+    "Pantalla apagada": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen off"
+          }
+        }
+      }
+    },
+    "Playlist vacía": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty playlist"
+          }
+        }
+      }
+    },
+    "Política de privacidad": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy policy"
+          }
+        }
+      }
+    },
+    "Siempre a la par": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always in sync"
+          }
+        }
+      }
+    },
+    "Sin internet, también": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline, too"
+          }
+        }
+      }
+    },
+    "Toca para pausar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to pause"
+          }
+        }
+      }
+    },
+    "Ver la demo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch the demo"
+          }
+        }
+      }
+    },
+    "Versión": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version"
+          }
+        }
+      }
+    },
+    "Vincular": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link"
+          }
+        }
+      }
+    },
+    "Vincular pantalla": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link a screen"
+          }
+        }
+      }
+    },
+    "Vídeo no reproducible": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video can't be played"
+          }
+        }
+      }
+    }
+  }
+}

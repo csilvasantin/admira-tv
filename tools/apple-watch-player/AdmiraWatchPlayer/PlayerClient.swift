@@ -39,6 +39,7 @@ struct PersistedState: Codable {
     var plan: PlayoutPlan?
     var clockOffset = 0.0
     var savedAt = 0.0
+    var screen: String? = nil   // pantalla a la que pertenece: al revincular no se restaura la de otra
 }
 
 struct Command: Decodable, Equatable { let nonce: String; let action: String; let expires: Double }
@@ -48,7 +49,7 @@ struct StateReply: Decodable { let ok: Bool?; let command: Command? }
 @MainActor
 final class PlayerClient: ObservableObject {
     enum Conn { case loading, ok, offline }
-    static let screen = Device.screen
+    static var screen: String { Pairing.screen }
     static let base = URL(string: "https://admira.tv/")!
     static let stockIndex = URL(string: "https://stock.admira.store/stock/index.json")!
     static let version = "watch-" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")
@@ -61,6 +62,7 @@ final class PlayerClient: ObservableObject {
     @Published private(set) var wallMode = "own"   // own | sync | extended (/api/wall); la pantalla efectiva cambia en sync/extended
     @Published private(set) var wallGroup = ""     // trio | iphone-galleon | …
     @Published private(set) var wallScreen = ""    // pantalla cuya playlist se comparte en sync/extended
+    @Published private(set) var demo = Pairing.isDemo  // sin vincular: sólo lee la playlist de demo, no late ni obedece
 
     private var tasks: [Task<Void, Never>] = []
     private var clockOffset = 0.0
@@ -94,7 +96,17 @@ final class PlayerClient: ObservableObject {
 
     func start() {
         guard tasks.isEmpty else { return }
+        demo = Pairing.isDemo
         restore()
+        if demo {
+            // Demo (App Store, 28-nov-2026): ni playout, ni Stock, ni pared, ni latido, ni órdenes; nada sale del aparato.
+            plan = .autonomous
+            tasks = [
+                loop(seconds: 12) { await self.refreshPlaylist() },
+                loop(seconds: 0.5) { self.program() },
+            ]
+            return
+        }
         tasks = [
             loop(seconds: 2.5) { await self.refreshPlayout() },
             loop(seconds: 12) { await self.refreshPlaylist() },
@@ -107,9 +119,20 @@ final class PlayerClient: ObservableObject {
     }
     func stop() { tasks.forEach { $0.cancel() }; tasks = [] }
 
+    /// Otra pantalla (o la demo): se olvida lo de la anterior y se arranca de cero.
+    func relink() {
+        stop()
+        plan = nil; draft = nil; auto = []; tagged = []; slots = []; rev = ""; jumpMs = 0; jumpRev = ""
+        pausedAt = nil; paused = false; lastAck = nil; playlistName = ""; flash = ""
+        wallMode = "own"; wallGroup = ""; wallScreen = ""
+        onAir = OnAir(); conn = .loading
+        start()
+    }
+
     // ── Sin internet: lo último conocido, guardado en disco ──
     private func restore() {
-        guard let data = try? Data(contentsOf: Self.stateFile), let saved = try? JSONDecoder().decode(PersistedState.self, from: data) else { return }
+        guard let data = try? Data(contentsOf: Self.stateFile), let saved = try? JSONDecoder().decode(PersistedState.self, from: data),
+              (saved.screen ?? Device.screen) == PlayerClient.screen else { return }
         clockOffset = saved.clockOffset
         draft = saved.draft; auto = saved.auto; tagged = saved.tagged
         plan = saved.plan ?? .autonomous
@@ -118,7 +141,7 @@ final class PlayerClient: ObservableObject {
         program()
     }
     private func persist() {
-        let state = PersistedState(draft: draft, auto: auto, tagged: tagged, plan: plan, clockOffset: clockOffset, savedAt: Date().timeIntervalSince1970)
+        let state = PersistedState(draft: draft, auto: auto, tagged: tagged, plan: plan, clockOffset: clockOffset, savedAt: Date().timeIntervalSince1970, screen: PlayerClient.screen)
         if let data = try? JSONEncoder().encode(state) { try? data.write(to: Self.stateFile, options: .atomic) }
     }
 
@@ -195,7 +218,8 @@ final class PlayerClient: ObservableObject {
 
     private func refreshPlaylist() async {
         guard let data = await get(PlayerClient.base.appendingPathComponent("api/playlist").appending(queryItems: [.init(name: "screen", value: effectiveScreen)]), PlaylistResponse.self),
-              data.ok == true, let draft = data.draft else { return }
+              data.ok == true, let draft = data.draft else { if demo { conn = .offline }; return }
+        if demo { conn = .ok } // en demo no hay playout: el piloto lo pone la playlist
         self.draft = draft
         auto = (data.auto ?? []).map { var item = $0; item.secondsGuessed = true; return item }
         composePlaylist()
@@ -294,17 +318,18 @@ final class PlayerClient: ObservableObject {
     }
 
     private func receiveCommand() async {
-        guard let reply = await get(PlayerClient.stateURL, StateReply.self),
+        guard !demo, let reply = await get(PlayerClient.stateURL, StateReply.self),
               let command = reply.command, command.nonce != lastAck, command.expires > Date().timeIntervalSince1970 * 1000 else { return }
         lastAck = command.nonce
         transport(command.action, fromTwin: true)
     }
 
     /// Cada aparato (reloj, iPhone) tiene su pantalla en /api/device-state: telemetría para su gemelo y órdenes de éste.
-    static let stateURL = base.appendingPathComponent("api/device-state").appending(queryItems: [.init(name: "screen", value: Device.screen)])
+    static var stateURL: URL { base.appendingPathComponent("api/device-state").appending(queryItems: [.init(name: "screen", value: PlayerClient.screen)]) }
 
     /// Latido: /api/device-state lo reenvía a /signage/now (la flota) y guarda la telemetría para el gemelo.
     private func beat() async {
+        guard !demo else { return }
         let battery = Device.battery
         var item: [String: Any]? = nil
         if let track = onAir.track {
@@ -324,7 +349,7 @@ final class PlayerClient: ObservableObject {
                        "audio": ["muted": true, "volume": 0, "playing": false]],
             "health": ["source": "live", "ready": onAir.track != nil, "output": Device.output, "paused": pausedAt != nil, "jump": jumpMs != 0,
                        "cache": ["local": cache.summary.local, "pending": cache.summary.pending, "playingLocal": cache.isLocal(onAir.track)]],
-            "loc": Device.screen, "locName": Device.model, "machine": Device.machine,
+            "loc": PlayerClient.screen, "locName": Device.model, "machine": Device.machine,
         ]
         var request = URLRequest(url: PlayerClient.stateURL)
         request.httpMethod = "POST"
