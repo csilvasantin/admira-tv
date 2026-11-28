@@ -1,6 +1,6 @@
 # Admira TV en la App Store (player iPhone · SubNeo, 28-nov-2026)
 
-Decisiones de Carlos (28-nov-2026): **app nueva «Admira TV»** (`com.admira.tv.phoneplayer`, no sustituye a AdmiraNeXT
+Decisiones de Carlos (28-nov-2026): **app nueva «Admira TV»** (`tv.admira.tv`; `com.admira.tv.phoneplayer` está en el equipo personal de Carlos; no sustituye a AdmiraNeXT
 Player `tv.admira.player.ipad`), distribución **Unlisted** (solo por enlace), **solo iPhone** en la v1 (el reloj sigue por
 instalación de desarrollo) y equipo **Admira Digital Networks S.L. (JTVR8HASG7)**.
 
@@ -30,7 +30,7 @@ Política de privacidad: <https://admira.tv/tv/privacidad/> · soporte: <https:/
 ## Pasos que necesitan el OK de Carlos (uno a uno)
 1. **Cuenta:** la cuenta de Xcode con rol Admin o App Manager en el equipo Admira (Xcode → Settings → Accounts).
 2. **App en App Store Connect:** Apps → «+» → iOS, nombre «Admira TV» (si está cogido: «Admira TV Player»), idioma
-   principal Español (España), bundle `com.admira.tv.phoneplayer`, SKU `admira-tv-iphone`.
+   principal Español (España), bundle `tv.admira.tv`, SKU `admira-tv-iphone`.
 3. **Archive:** `./appstore/subir.sh archivar` (crea el certificado Apple Distribution y el perfil si faltan).
 4. **TestFlight:** `CONFIRMO=si ./appstore/subir.sh testflight`.
 5. **Ficha:** copiar `metadata/`, `screenshots/`, `rating.json`, App Privacy y los datos de contacto del revisor (nombre,

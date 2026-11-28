@@ -7,7 +7,7 @@
 # Escenas: 1 bienvenida · 2-5 tarjetas de la demo · 6 hoja de vínculo.
 set -euo pipefail
 cd "${0:A:h}/.."
-BUNDLE=com.admira.tv.phoneplayer
+BUNDLE=tv.admira.tv
 DERIVED=build/appstore-sim
 DEVICES=("iPhone 18 Pro Max:IPHONE_69" "iPhone 18 Pro:IPHONE_63")
 LANGS=(es-ES en-US)
