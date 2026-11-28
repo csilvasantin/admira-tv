@@ -35,7 +35,7 @@ Política de privacidad: <https://admira.tv/tv/privacidad/> · soporte: <https:/
 4. **TestFlight:** `CONFIRMO=si ./appstore/subir.sh testflight`.
 5. **Ficha:** copiar `metadata/`, `screenshots/`, `rating.json`, App Privacy y los datos de contacto del revisor (nombre,
    teléfono y correo: rellenar en `metadata/review_information/`).
-6. **Unlisted:** texto y campos en [`unlisted.md`](unlisted.md) (Apple ID 6840447851).
-7. **Enviar a revisión.**
+6. **Enviar a revisión** con publicación manual (antes: playlist `admira-tv-demo`, contacto del revisor y merge).
+7. **Unlisted:** solo después de enviar a revisión (lo exige el formulario). Texto, campos y orden en [`unlisted.md`](unlisted.md).
 
 Compliance de cifrado: `ITSAppUsesNonExemptEncryption = false` (solo HTTPS del sistema).
