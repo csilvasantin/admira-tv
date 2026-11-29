@@ -14,7 +14,19 @@ Admira TV is the iPhone player for Admira's own digital signage network. It is n
 
 The app has no value for the general public and should not appear in App Store search, charts or categories. We will distribute it only to our operators and customers through a direct App Store link. For App Review, the app includes a demo mode that needs no account, so it can be reviewed without credentials.
 
-## Estado (28-nov-2026)
+## Estado (29-nov-2026) · ENVIADO
+
+- 29-nov 10:42: derechos de contenido fijados (sin contenido de terceros), China continental retirada de la
+  disponibilidad (Apple exige evaluación de seguridad y declaración de IA para distribuir allí) y versión 1.0
+  **enviada a App Review** (build 202611282220), estado «Pendiente de revisión», publicación manual.
+- 29-nov 10:45: **solicitud Unlisted enviada** en el formulario de Apple (Business, Admira TV, 6840447851,
+  enviada a revisión = Yes, uso interno y externo, categoría punto de venta/retail, dispositivos gestionados y
+  no gestionados, todas las regiones menos China continental). Apple responde «Thank you for your submission».
+- Pendiente de Carlos: la disponibilidad en España marca `TRADER_STATUS_VERIFICATION_FAILED`; hay que
+  verificar el estado de comerciante (DSA) en App Store Connect › Business › Agreements para que la app se
+  pueda ofrecer en la UE.
+
+## Estado anterior (28-nov-2026)
 Probado por DeepAgent Neo con la sesión de Carlos: el formulario **exige que la app ya esté enviada a App Review**. Al
 contestar «No» no deja continuar: *«Before you request unlisted app distribution, your app must be ready for final
 distribution and submitted to App Review»*. No se envió nada.
