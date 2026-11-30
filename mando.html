@@ -220,6 +220,7 @@
     .voice-dock.armed .voice-toggle{border-color:var(--amber);color:var(--amber);background:color-mix(in srgb,var(--amber) 14%,transparent)}
     .voice-armed{display:none;align-items:center;justify-content:center;gap:6px;padding:8px 10px;border:1px solid var(--amber);border-radius:10px;background:color-mix(in srgb,var(--amber) 12%,transparent);color:var(--amber);font:700 12px/1.3 var(--mono);letter-spacing:.04em;text-transform:uppercase}
     .voice-dock.armed .voice-armed{display:flex}
+    .voice-listening{color:#ffdc62;font:700 12px/1.35 var(--mono)}
     .voice-status{min-height:1.3em;color:var(--muted);font:10px/1.35 var(--mono)}
     .voice-status.interim{color:var(--dim)}
     .voice-status.err{color:var(--red)}
@@ -284,6 +285,7 @@
       <div class="voice-dock" id="voiceDock">
         <button type="button" class="b voice-toggle" id="voiceToggle" aria-pressed="false" aria-label="Control por voz de la playlist">🎙 Voz</button>
         <div class="voice-armed" id="voiceArmed" hidden>Di el comando · <b id="voiceArmedSecs">5</b> s</div>
+        <div role="status" aria-live="polite"><span class="voice-listening" id="voiceListening" hidden>● Escuchando</span></div>
         <div class="voice-status" id="voiceStatus" aria-live="polite"></div>
         <ol class="voice-log" id="voiceLog" hidden></ol>
       </div>
@@ -1371,6 +1373,7 @@
       var toggle=document.getElementById('voiceToggle');
       var status=document.getElementById('voiceStatus');
       var logEl=document.getElementById('voiceLog');
+      var listening=document.getElementById('voiceListening');
       var armedEl=document.getElementById('voiceArmed');
       var armedSecs=document.getElementById('voiceArmedSecs');
       var SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -1413,7 +1416,15 @@
         armedTimer=setInterval(paintArmed,100);
       }
       function startRec(){
-        rec=new SpeechRecognition();
+        var session=new SpeechRecognition();
+        rec=session;
+        session.onaudiostart=function(){
+          if(enabled&&rec===session){
+            listening.hidden=false;
+            setStatus('Di «hola Admira»');
+          }
+        };
+        session.onaudioend=function(){ if(rec===session) listening.hidden=true; };
         rec.lang='es-ES';
         rec.continuous=true;
         rec.interimResults=true;
@@ -1428,17 +1439,28 @@
           finals.forEach(function(t){ handleFinal(t.trim()); });
         };
         rec.onerror=function(ev){
+          if(rec!==session) return;
+          listening.hidden=true;
           if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){
             setStatus('Sin permiso de micrófono','err'); stopVoice(); return;
           }
           if(ev.error==='no-speech'||ev.error==='aborted') return;
           setStatus('Voz: '+ev.error,'err');
         };
-        rec.onend=function(){ rec=null; if(enabled) startRec(); };
-        try{ rec.start(); }catch(_){ }
+        rec.onend=function(){
+          if(rec!==session) return;
+          listening.hidden=true;
+          rec=null;
+          if(enabled) startRec();
+        };
+        try{ rec.start(); }catch(_){
+          stopVoice();
+          setStatus('No se pudo iniciar el micrófono','err');
+        }
       }
       function stopVoice(){
         enabled=false;
+        listening.hidden=true;
         toggle.setAttribute('aria-pressed','false');
         clearArm();
         if(rec){ try{ rec.onend=null; rec.stop(); }catch(_){ } rec=null; }
@@ -1488,7 +1510,7 @@
         if(enabled){ stopVoice(); setStatus('Voz apagada'); return; }
         enabled=true;
         toggle.setAttribute('aria-pressed','true');
-        setStatus('Escuchando… di «hola Admira»');
+        setStatus('Conectando micrófono…');
         startRec();
       };
     })();
