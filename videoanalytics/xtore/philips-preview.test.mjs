@@ -14,7 +14,7 @@ function setup({ paired = true, feed = true } = {}) {
       setAttribute(name, val) { this.attrs[name] = val; },
       querySelector() { return this.image; },
       append(image) { this.image = image; image.remove = () => { this.image = null; }; },
-      classList: { add: s => classes.add(s), remove: s => classes.delete(s) },
+      classList: { toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name) },
     });
     return elements.get(id);
   };
@@ -36,7 +36,14 @@ test('cambia solo la vista y detiene la actualización al volver al virtual', as
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(get('mupi-directo').hidden, false);
   assert.equal(classes.has('mupi-fisico'), true);
+  const frame = get('mupi-directo').image;
+  get('mupi-both').click();
+  assert.equal(classes.has('mupi-fisico'), false);
+  assert.equal(classes.has('mupi-comparacion'), true);
+  assert.equal(get('mupi-both').attrs['aria-pressed'], 'true');
+  assert.equal(get('mupi-directo').image, frame);
   get('mupi-virtual').click();
+  assert.equal(classes.has('mupi-comparacion'), false);
   timers.shift()();
   await done;
   assert.equal(get('mupi-directo').hidden, true);

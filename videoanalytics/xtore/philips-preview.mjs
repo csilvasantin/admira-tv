@@ -4,19 +4,28 @@ const OJOS = 'http://localhost:8360/';
 
 const virtual = document.getElementById('mupi-virtual');
 const philips = document.getElementById('mupi-philips');
+const both = document.getElementById('mupi-both');
 const status = document.getElementById('mupi-status');
 const stage = document.getElementById('stage');
 const view = document.getElementById('mupi-directo');
 let session;
+let selected = 'virtual';
+
+function renderMode(mode) {
+  stage.classList.toggle('mupi-fisico', mode === 'philips');
+  stage.classList.toggle('mupi-comparacion', mode === 'both');
+  view.hidden = mode === 'virtual';
+  virtual.setAttribute('aria-pressed', String(mode === 'virtual'));
+  philips.setAttribute('aria-pressed', String(mode === 'philips'));
+  both.setAttribute('aria-pressed', String(mode === 'both'));
+}
 
 function showVirtual(message = '') {
   session?.abort();
   session = null;
-  stage.classList.remove('mupi-fisico');
-  view.hidden = true;
+  selected = 'virtual';
+  renderMode(selected);
   view.querySelector('img')?.remove();
-  virtual.setAttribute('aria-pressed', 'true');
-  philips.setAttribute('aria-pressed', 'false');
   status.textContent = message;
 }
 
@@ -64,8 +73,12 @@ async function fetchFrame(signal) {
   }
 }
 
-async function showPhilips() {
-  if (session) return;
+async function showPhilips(mode) {
+  selected = mode;
+  if (session) {
+    if (!view.hidden) renderMode(selected);
+    return;
+  }
   const controller = new AbortController();
   session = controller;
   const { signal } = controller;
@@ -73,10 +86,7 @@ async function showPhilips() {
   try {
     await Promise.all([checkPhilips(signal), fetchFrame(signal)]);
     if (signal.aborted) return;
-    stage.classList.add('mupi-fisico');
-    view.hidden = false;
-    virtual.setAttribute('aria-pressed', 'false');
-    philips.setAttribute('aria-pressed', 'true');
+    renderMode(selected);
     status.textContent = 'Philips07 en emisión · Ojos Remotos del 04';
     let nextCheck = Date.now() + 10000;
     while (!signal.aborted) {
@@ -94,5 +104,6 @@ async function showPhilips() {
 }
 
 virtual.addEventListener('click', () => showVirtual());
-philips.addEventListener('click', showPhilips);
+philips.addEventListener('click', () => showPhilips('philips'));
+both.addEventListener('click', () => showPhilips('both'));
 window.addEventListener('pagehide', () => showVirtual());

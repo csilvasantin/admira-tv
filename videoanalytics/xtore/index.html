@@ -9,12 +9,12 @@
   <meta name="admiranext-agent" content="OraculoMacMini">
   <title>Xtore · Analítica de vídeo · Admira.tv</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./xtore.css?v=philips07-preview-1">
+  <link rel="stylesheet" href="./xtore.css?v=philips07-comparacion-1">
   <link rel="stylesheet" href="/admira-frame.css?v=29.11.2026.r1.1106">
   <script src="/admira-nav.js?v=29.11.2026.r1.1106" data-active="apps" data-title="Xtore · Preparar demo" defer></script>
   <script src="/admira-frame.js?v=29.11.2026.r1.1106" defer></script>
   <script type="module" src="./xtore.mjs?v=twin-edit-2"></script>
-  <script type="module" src="./philips-preview.mjs?v=2"></script>
+  <script type="module" src="./philips-preview.mjs?v=3"></script>
 </head>
 <body>
   <main id="admskip-target">
@@ -28,8 +28,9 @@
       <p id="demo-next" role="status">Abre Puerta Cam y comparte esa pestaña.</p>
       <p id="demo-open-status" class="small">Preparar demo abre Digital Twin y prepara el detector. Chrome te pedirá elegir la pestaña al compartir.</p>
       <div class="demo-actions" role="group" aria-label="Vista del mupi">
-        <button id="mupi-virtual" type="button" aria-pressed="true">Virtual</button>
-        <button id="mupi-philips" type="button" aria-pressed="false">Philips07 en directo</button>
+        <button id="mupi-virtual" type="button" aria-pressed="true">Solo virtual</button>
+        <button id="mupi-philips" type="button" aria-pressed="false">Solo Philips07</button>
+        <button id="mupi-both" type="button" aria-pressed="false">Ver ambas</button>
         <span id="mupi-status" class="small" role="status"></span>
       </div>
       <div class="demo-recovery"><button id="demo-start-analysis" hidden>Iniciar análisis</button><button id="demo-review" hidden>Marcar Puerta Cam</button><button id="demo-retry-detector" hidden>Reintentar detector</button><button id="demo-retry-player">Reanudar player</button></div>
