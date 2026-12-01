@@ -18,3 +18,7 @@ class_name = "Supercomputer"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Supercomputer"]
+
+# Automático por tags (1-dic-2026): "1" = encendido, "0" = apagado (rollback inmediato sin redesplegar código).
+[vars]
+AUTOMATICO_TAGS = "0"

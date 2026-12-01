@@ -209,3 +209,22 @@ solo si la página no trae arte propio) y `POST /pan/fin`. Solo esas rutas acept
 `escena.html` pinta el arte del personaje (`CREEL_IMGS` si la página lo trae, o la figura subida) o el «vacío»; la luz
 va en fijo ROJO si está ocupado (o en `encendidos`) y BLANCO si está vacío, revisada cada 250 ms. Al entrar se guarda
 la escena y la luz que había (`pan-previo.json`) y se reponen con `/pan/fin` o si el player deja de avisar (`caduca`).
+
+## Automático por tags · AdmiraNeXT05 (1-dic-2026)
+
+Carlos (t148u): «a los ventiladores puede ir todo y directo si tiene el #AdmiraMediaPlayer y superdirecto si es ordenador
+#AdmiraNeXT05 #ventilador y un número». Lo hace la nube (`nube-pc-cocina/worker.mjs` + `rutas-tags.mjs`); el puente no cambia.
+
+| Tags de la pieza | Qué pasa |
+|---|---|
+| `#AdmiraMediaPlayer` | **Directo**: entra en la rotación de los 7 ventiladores (modo independiente, cada uno empieza en una pieza distinta). |
+| `#AdmiraNeXT05 #ventilador3` (`#ventilador-3`, `#ventilador_3`, `#ventilador #3`) | **Superdirecto**: se fija al momento en el ventilador 3 y se queda hasta que llegue otra para el 3. |
+
+Mayúsculas y tildes dan igual. Solo vídeo e imagen. Al encender no se dispara lo que ya estaba etiquetado. Dos ventiladores
+en la misma pieza = ambigua (se ignora y sale en `/estado` → `automatico.ambiguas`). Si nadie toca nada, la escena no cambia;
+si el gemelo o el Win95 cambian la escena, eso pasa a ser lo que vuelve cuando una fija se retira.
+
+Interruptor: variable del Worker `AUTOMATICO_TAGS` (`"1"` encendido, `"0"` apagado; rollback inmediato). Cada 30 s, a remolque
+del aviso del puente, lee `https://stock.admira.store/stock/index.json`. `/estado` trae `version`, la marca `tags: 'con-automatico'`
+y `automatico` (activo, revisado, fijos, directo, último cambio, error). Pruebas: `rutas-tags.test.mjs` y `nube-pc-cocina/test/`.
+Este `worker.mjs` recupera en git lo que estaba desplegado (DO `pc-cocina-4`, versión `2026-11-06.4-cada`, Stream Deck), que no estaba en el repo.
