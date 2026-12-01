@@ -18,6 +18,8 @@ La cuadrática usa los componentes compartidos admira-nav y admira-frame: **Opci
 
 El indicador exige cámara con avance reciente (menos de 1,5 s), encuadre válido, detector disponible, análisis activo, player conectado con reproducción confirmada y avance reciente (las imágenes usan su latido), y audio confirmado sin mute, volumen mayor que cero y sin bloqueo de autoplay. Una cámara o player congelado vuelve a pendiente. **Sonido habilitado** acredita configuración del player, no salida acústica de los altavoces. **Listo** no garantiza que haya personas ni que la inferencia sea correcta. Las pruebas manuales de categorías permanecen en Avanzado, solo con el análisis detenido, sin sumar detecciones ni histórico.
 
+**Vista del mupi.** En Chrome de AdmiraNeXT04, preencuadra Philips07 en Ojos Remotos. En Xtore puedes elegir **Virtual** o **Philips07 en directo**. La segunda vista requiere que `p7-mupi` esté vinculado a Xtore, emitiendo y accesible por el visor local. Chrome puede pedir permiso de red local. Si falla la imagen o la emisión, Xtore vuelve al virtual. El selector solo cambia la imagen que ves en Xtore. La calle, el análisis y la emisión mantienen su curso.
+
 Reintentar detector o reanudar player no borra preferencias, conteos, encuadres ni histórico. Pausar, desconectar, olvidar encuadres y Reset mantienen su comportamiento previo y requieren su propia acción explícita. Cancelar el selector de Chrome deja la demo pendiente.
 
 ## EN · walkthrough
@@ -33,6 +35,8 @@ The shared quadratic shell uses admira-nav and admira-frame: Options left, Advan
 Readiness requires fresh advancing camera frames (under 1.5 seconds), valid framing, an available detector, active analysis, connected playback with fresh progress (images use their heartbeat), and confirmed player audio with mute off, volume above zero and no autoplay block. A frozen camera or player returns to pending. Enabled sound confirms player configuration, not acoustic output. Ready does not promise people are present or detections are correct. Manual category tests remain in Advanced, only while analysis is stopped, without creating detections or history.
 
 Retrying preparation or resuming the player preserves preferences, counts, saved framing and history. Pause, disconnect, forget framing and Reset retain their existing explicit behavior. Cancelling Chrome's picker leaves setup pending.
+
+**Display view.** In Chrome on AdmiraNeXT04, point Remote Eyes at Philips07 first. Choose **Virtual** or **Philips07 en directo** in Xtore. The physical view requires an active `p7-mupi` paired with Xtore and a reachable local viewer. Chrome may ask for local network access. Xtore falls back to the virtual view if the image or playback is unavailable. The selector only changes what you see in Xtore and leaves street capture, analysis and playback running.
 
 ## Shared contract / Contrato compartido
 

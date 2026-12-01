@@ -9,11 +9,12 @@
   <meta name="admiranext-agent" content="OraculoMacMini">
   <title>Xtore · Analítica de vídeo · Admira.tv</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./xtore.css?v=29.11.2026.r1.1106">
+  <link rel="stylesheet" href="./xtore.css?v=philips07-preview-1">
   <link rel="stylesheet" href="/admira-frame.css?v=29.11.2026.r1.1106">
   <script src="/admira-nav.js?v=29.11.2026.r1.1106" data-active="apps" data-title="Xtore · Preparar demo" defer></script>
   <script src="/admira-frame.js?v=29.11.2026.r1.1106" defer></script>
   <script type="module" src="./xtore.mjs?v=twin-edit-2"></script>
+  <script type="module" src="./philips-preview.mjs?v=1"></script>
 </head>
 <body>
   <main id="admskip-target">
@@ -26,6 +27,11 @@
       <ol class="demo-checks" aria-label="Estado de la demo"><li id="demo-check-camera">○ Cámara</li><li id="demo-check-framing">○ Encuadre</li><li id="demo-check-detector">○ Detector</li><li id="demo-check-player">○ Player</li><li id="demo-check-audio">○ Sonido habilitado</li></ol>
       <p id="demo-next" role="status">Abre Puerta Cam y comparte esa pestaña.</p>
       <p id="demo-open-status" class="small">Preparar demo abre Digital Twin y prepara el detector. Chrome te pedirá elegir la pestaña al compartir.</p>
+      <div class="demo-actions" role="group" aria-label="Vista del mupi">
+        <button id="mupi-virtual" type="button" aria-pressed="true">Virtual</button>
+        <button id="mupi-philips" type="button" aria-pressed="false">Philips07 en directo</button>
+        <span id="mupi-status" class="small" role="status"></span>
+      </div>
       <div class="demo-recovery"><button id="demo-start-analysis" hidden>Iniciar análisis</button><button id="demo-review" hidden>Marcar Puerta Cam</button><button id="demo-retry-detector" hidden>Reintentar detector</button><button id="demo-retry-player">Reanudar player</button></div>
     </section>
     <div class="workspace">
@@ -35,6 +41,9 @@
           <div id="empty-scene" class="empty-scene"><span class="scene-mark" aria-hidden="true">⌗</span><h2>Tu Xtore, conectada.</h2><p>La escena real aparecerá aquí al compartir la pestaña.<br>No hay vídeo ni detecciones simuladas.</p><span class="small">Chrome de escritorio · sesión de IEU necesaria</span></div>
           <div id="tablet" hidden aria-label="Player virtual sobre el iPad"><canvas id="tablet-canvas" width="640" height="480"></canvas><div id="tablet-tracking" hidden aria-hidden="true"></div></div>
           <div id="signage" hidden aria-label="Cartelería digital virtual"><div id="signage-idle">Admira.tv<br><small id="signage-idle-label">Player en espera</small><small>Consulta el estado en Cartelería condicionada</small></div></div>
+          <figure id="mupi-directo" hidden aria-label="Philips07 horizontal vista por Ojos Remotos">
+            <figcaption>Philips07 · Ojos Remotos del 04</figcaption>
+          </figure>
           <div id="roi" hidden><canvas id="clean-preview" hidden aria-label="Vista modificada con fondo temporal, no vídeo original"></canvas><span>Solo se analiza esta zona</span><div id="tracking-overlay" aria-hidden="true"></div><p id="clean-status" hidden role="status"></p></div>
           <div id="markers" aria-hidden="true"></div>
         </div>
