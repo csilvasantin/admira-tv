@@ -24,7 +24,7 @@ function setup({ paired = true, feed = true } = {}) {
     Image: class { async decode() { if (!feed) throw new Error('offline'); } },
     fetch: async url => ({ ok: true, json: async () => url.startsWith('/api/')
       ? { pairing: { source: paired ? { screen: 'xtore-virtual-zapatillas' } : null } }
-      : { item: {}, lastSeen: Date.now() } }),
+      : { playing: true } }),
     setTimeout: (callback, delay) => { if (delay === 750) timers.push(callback); }, clearTimeout() {},
   });
   return { get, classes, timers };

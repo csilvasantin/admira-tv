@@ -21,18 +21,22 @@ function showVirtual(message = '') {
 }
 
 async function getJSON(url, signal) {
-  const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(4500)]) });
-  if (!response.ok) throw new Error('No se pudo consultar la emisión de la Philips07.');
-  return response.json();
+  try {
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(4500)]) });
+    if (!response.ok) throw new Error('Consulta no disponible');
+    return await response.json();
+  } catch {
+    throw new Error('No se pudo consultar la emisión de la Philips07.');
+  }
 }
 
 async function checkPhilips(signal) {
   const [assignment, now] = await Promise.all([
     getJSON('/api/virtual-players?device=' + SCREEN, signal),
-    getJSON('https://api.admira.store/signage/now?screen=' + SCREEN, signal),
+    getJSON('/videoanalytics/api/philips-preview', signal),
   ]);
   if (assignment.pairing?.source?.screen !== SOURCE) throw new Error('La Philips07 no está vinculada a Xtore.');
-  if (!now.item || !Number.isFinite(now.lastSeen) || Date.now() - now.lastSeen > 20000 || now.standby) {
+  if (!now.playing) {
     throw new Error('La Philips07 no está emitiendo.');
   }
 }
