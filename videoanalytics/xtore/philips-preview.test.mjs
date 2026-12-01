@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 
 const script = readFileSync(new URL('./philips-preview.mjs', import.meta.url), 'utf8');
 
-function setup({ paired = true, feed = true } = {}) {
+function setup({ paired = true, feed = true, playing = true } = {}) {
   const classes = new Set();
   const elements = new Map();
   const get = id => {
@@ -24,7 +24,7 @@ function setup({ paired = true, feed = true } = {}) {
     Image: class { async decode() { if (!feed) throw new Error('offline'); } },
     fetch: async url => ({ ok: true, json: async () => url.startsWith('/api/')
       ? { pairing: { source: paired ? { screen: 'xtore-virtual-zapatillas' } : null } }
-      : { playing: true } }),
+      : { playing } }),
     setTimeout: (callback, delay) => { if (delay === 750) timers.push(callback); }, clearTimeout() {},
   });
   return { get, classes, timers };
@@ -59,4 +59,16 @@ test('conserva el virtual si falta el emparejamiento o la imagen de Ojos Remotos
     assert.equal(classes.has('mupi-fisico'), false);
     assert.match(get('mupi-status').textContent, /no está vinculada|No llega imagen/);
   }
+});
+
+test('mantiene ambas vistas si Ojos Remotos entrega imagen sin confirmación de emisión', async () => {
+  const { get, classes, timers } = setup({ playing: false });
+  const done = get('mupi-both').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(classes.has('mupi-comparacion'), true);
+  assert.equal(get('mupi-directo').hidden, false);
+  assert.match(get('mupi-status').textContent, /emisión sin confirmar/);
+  get('mupi-virtual').click();
+  timers.shift()();
+  await done;
 });

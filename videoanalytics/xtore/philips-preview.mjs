@@ -42,12 +42,16 @@ async function getJSON(url, signal) {
 async function checkPhilips(signal) {
   const [assignment, now] = await Promise.all([
     getJSON('/api/virtual-players?device=' + SCREEN, signal),
-    getJSON('/videoanalytics/api/philips-preview', signal),
+    getJSON('/videoanalytics/api/philips-preview', signal).catch(() => null),
   ]);
   if (assignment.pairing?.source?.screen !== SOURCE) throw new Error('La Philips07 no está vinculada a Xtore.');
-  if (!now.playing) {
-    throw new Error('La Philips07 no está emitiendo.');
-  }
+  return now?.playing === true;
+}
+
+function showEmissionStatus(playing) {
+  status.textContent = playing
+    ? 'Philips07 en emisión · Ojos Remotos del 04'
+    : 'Ojos Remotos del 04 · emisión sin confirmar';
 }
 
 async function fetchFrame(signal) {
@@ -84,16 +88,17 @@ async function showPhilips(mode) {
   const { signal } = controller;
   status.textContent = 'Comprobando Philips07 y Ojos Remotos del 04…';
   try {
-    await Promise.all([checkPhilips(signal), fetchFrame(signal)]);
+    const [playing] = await Promise.all([checkPhilips(signal), fetchFrame(signal)]);
     if (signal.aborted) return;
     renderMode(selected);
-    status.textContent = 'Philips07 en emisión · Ojos Remotos del 04';
+    showEmissionStatus(playing);
     let nextCheck = Date.now() + 10000;
     while (!signal.aborted) {
       await new Promise(resolve => setTimeout(resolve, 750));
       if (signal.aborted) return;
       if (Date.now() >= nextCheck) {
-        await checkPhilips(signal);
+        const playing = await checkPhilips(signal);
+        if (!signal.aborted) showEmissionStatus(playing);
         nextCheck = Date.now() + 10000;
       }
       if (!signal.aborted) await fetchFrame(signal);
