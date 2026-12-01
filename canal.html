@@ -470,6 +470,7 @@
 </script>
 <script src="/assets/import-priorities.js"></script>
 <script src="/assets/player-pairing.js?v=29.11.2026.r1.1106"></script>
+<script src="/assets/terminator-catalog.js"></script>
 <script>
 // Stock desde api.admira.store (Cloudflare, mismo infra que admira.tv) en vez del R2
 // directo (pub-…r2.dev): más resiliente y evita bloqueos de DNS/filtrado en algunas
@@ -2433,6 +2434,7 @@ function rtbFallback(adValue){ if(!adValue||adValue==='auto') return;
 // reporta al worker (/screen/cache) para que el CMS marque qué tiene cada player.
 const CACHE_NAME='admira-canal-v1';
 const CACHE_API='https://api.admira.store/screen/cache';
+let terminatorCatalog=null;
 const PRECACHE_MAX=Math.max(8, cfg.max||40);   // piezas del loop a mantener bajadas
 // DISCO-PRIMERO por defecto (r43): sólo se emite lo DESCARGADO. ?stream=1 restaura el
 // fallback online de r42 (emitir la pieza aunque no esté bajada). Escape documentado.
@@ -2573,7 +2575,7 @@ var _sdLock=null;   // {num, id, item}
 const SD_LOCK_KEY='adtv_sd_lock';
 function sdLockSet(it,num){
   _sdLock={num:Number(num)||0,id:String(it&&it.id||''),item:it};
-  save(SD_LOCK_KEY,JSON.stringify({num:_sdLock.num,id:_sdLock.id,at:Date.now()}));
+  save(SD_LOCK_KEY,JSON.stringify({num:_sdLock.num,id:_sdLock.id,revision:it._terminatorRevision,at:Date.now()}));
 }
 function sdLockClear(){ _sdLock=null; save(SD_LOCK_KEY,''); }
 function sdLockPlaying(){
@@ -2584,7 +2586,7 @@ async function sdLockRestore(intento){
   if(_sdLock||XTORE_PARENT) return;
   let saved=null; try{ saved=JSON.parse(LS(SD_LOCK_KEY,'')||'null'); }catch(_){}
   if(!saved||!saved.num) return;
-  const it=await stockItemByNum(Number(saved.num)).catch(()=>null);
+  const it=await (saved.revision ? terminatorCatalog?.resolve(Number(saved.num),saved.revision,saved.id) : stockItemByNum(Number(saved.num)))?.catch(()=>null);
   if(_sdLock) return;
   // 24-nov: un solo intento a los 4 s perdía el bucle si el índice de Stock tardaba o fallaba
   // justo tras la recarga (autoactualización). Reintenta 5 min antes de rendirse.
@@ -2692,6 +2694,14 @@ async function fetchToCache(it){
 }
 // URL reproducible desde la cache (objectURL) o null si la pieza aún no está bajada.
 async function cachedSrc(it){
+  if(it?._terminatorRevision && it.type!=='interactive'){
+    if(_objURLs.has(it.url)) return _objURLs.get(it.url);
+    const hit=await terminatorCatalog?.media(it).catch(()=>null);
+    if(!hit) return null;
+    const src=URL.createObjectURL(await hit.blob());
+    _objURLs.set(it.url,src);
+    return src;
+  }
   const c=await cacheOpen(); if(!c||!cacheable(it)) return null;
   // Descarga EN VUELO: aunque el motor de caché ya deje ver una entrada parcial, la
   // pieza no está entera en el equipo. Solo _ready (tras completar el put) la libera.
@@ -2919,7 +2929,9 @@ function cacheReportPayload(){
   const ready=[]; for(const it of inv){ if(_ready.has(it.id)) ready.push(it.id); }
   const contents=[]; for(const it of inv){ if(!_ready.has(it.id)) continue; queueTechnicalAnalysis(it); contents.push(cacheTechnicalRecord(it)); }
   const downloading=[..._dl.entries()].slice(0,20).map(([id,pct])=>({id,pct}));
-  return { screen:scr.screen, ready, total:inv.length, downloading, bytes:_cBytes, contents };
+  const marker=terminatorCatalog?.marker();
+  if(marker) ready.unshift(marker);
+  return { screen:scr.screen, ready, total:inv.length+(marker?1:0), downloading, bytes:_cBytes, contents };
 }
 let _cacheSig='', _cacheSentAt=0;   // dedupe del inventario: el mando exige at<120 s → latido ≤60 s, nunca más lento
 function cacheReport(){ if(XTORE_PARENT&&xtoreMusicEnabled())return; if(!scr.screen) return; _lastCacheRep=Date.now();
@@ -3738,6 +3750,7 @@ function stockInteractiveFrame(it){
   const tags=Array.isArray(it.tags)?it.tags:String(it.tags||'').split(/[,+\s]+/);
   const isPayment=tags.some(t=>normTag(t)==='payment');
   f.setAttribute('sandbox',it._stockPresentation?'allow-scripts':'allow-scripts allow-same-origin allow-forms'+(isPayment?' allow-popups allow-popups-to-escape-sandbox':''));
+  if(it._terminatorDocument){ f.srcdoc=it._terminatorDocument; return f; }
   if(kioskoNecesario(it)){
     // El pase se pide en cada pase de la pieza (un solo uso, 120 s): nunca se guarda ni se cachea.
     kioskoSrc(it).then(src=>{ f.src=src; }).catch(e=>{
@@ -3777,7 +3790,7 @@ function playatReport(o){
   }catch(_){}
 }
 async function scheduleStockPlayback(cmd){
-  const match=/^playat-([1-9]\d{0,5})-(\d{13})$/.exec(cmd);
+  const match=/^playat-([1-9]\d{0,5})-(\d{13})(?:-([\da-f]{64}))?$/.exec(cmd);
   if(!match||!_precisionClock) return 'failed';
   const at=Number(match[2]), number=Number(match[1]);
   if(at<=lastStockStart||at<=Number(scheduledStock?.at||0)) return 'failed';
@@ -3786,15 +3799,17 @@ async function scheduleStockPlayback(cmd){
   scheduledStock=pending;
   const clock=_precisionClock.status();
   const validClock=clock.ready&&clock.ageMs<300000&&clock.uncertaintyMs!=null&&clock.uncertaintyMs<=250;
-  const [it,locked]=await Promise.all([stockItemByNum(number),validClock||_precisionClock.synchronize(window.fetch.bind(window),PRECISION_CLOCK_URL).catch(()=>false)]);
+  const item=match[3] ? terminatorCatalog?.resolve(number,match[3]) : stockItemByNum(number);
+  const [it,locked]=await Promise.all([Promise.resolve(item).catch(()=>null),validClock||_precisionClock.synchronize(window.fetch.bind(window),PRECISION_CLOCK_URL).catch(()=>false)]);
+  const mediaReady=!match[3]||it?.type==='interactive'||(it&&await cachedSrc(it).catch(()=>null));
   if(scheduledStock!==pending) return 'failed';
   const remaining=at-_precisionClock.now();
   const uncertainty=_precisionClock.status().uncertaintyMs;
   // 24-nov: una orden que llega tarde (cola o red lenta) ya no se descarta: arranca ahora y el vídeo
   // entra en el punto en que va el resto (playatSeek). Solo se descarta si llega con más de 10 min.
-  if(!it||!locked||!Number.isFinite(uncertainty)||uncertainty>250||remaining<-600000||remaining>30000){
+  if(!it||!mediaReady||!locked||!Number.isFinite(uncertainty)||uncertainty>250||remaining<-600000||remaining>30000){
     cancelScheduledStock();
-    playatReport({num:number,at,result:'failed',reason:!it?'no_item':!locked?'no_clock':!(uncertainty<=250)?'clock_uncertain':remaining<-600000?'arrived_late':'too_early',lateMs:Math.round(-remaining)});
+    playatReport({num:number,at,result:'failed',reason:!it?'no_item':!mediaReady?'cache_missing':!locked?'no_clock':!(uncertainty<=250)?'clock_uncertain':remaining<-600000?'arrived_late':'too_early',lateMs:Math.round(-remaining)});
     return 'failed';
   }
   if(it._stockPresentation){
@@ -5342,6 +5357,15 @@ if(PREVIEW.on){
     tap.setAttribute('role','button');tap.tabIndex=0;tap.addEventListener('keydown',xtoreMusicKeydown);
   }
   const pairedSource=window.AdmiraPlayerPairing?.source;
+  try{
+    if(!pairedSource && window.AdmiraTerminatorCatalog?.isTarget(scr.screen) && window.caches){
+      terminatorCatalog=window.AdmiraTerminatorCatalog.create({fetch:window.fetch.bind(window),caches:window.caches,onProgress:cacheReport});
+      const refresh=()=>terminatorCatalog.refresh();
+      setTimeout(refresh,1000);
+      setInterval(refresh,30000);
+      window.addEventListener('online',refresh);
+    }
+  }catch(_){ /* Un WebView sin Cache API sigue reproduciendo su lista normal. */ }
   if(pairedSource){
     const ownMode=LS('adtv_mode','local'),ownSync=LS('adtv_sincro','0');
     setAdmiraMode(pairedSource.mode); save('adtv_mode',ownMode); save('adtv_sincro',ownSync);
