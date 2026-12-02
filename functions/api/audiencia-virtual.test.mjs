@@ -52,3 +52,25 @@ test('sin XTORE_AUDIENCE_TOPICS, sex/age_band siguen prohibidos; con la lista, v
   const only = { ...environment(), XTORE_AUDIENCE_TOPICS: 'age_band' }; calls = [];
   assert.equal((await onRequestPost({ env: only, request: req({ screen: 'xtore-virtual-zapatillas', kind: 'person', sex: 'f' }), fetchImpl: bus(calls) })).status, 400);
 });
+
+import { origenLivePermitido, onRequestOptions } from './audiencia-virtual.js';
+
+test('CORS: Win95 en admira.live puede preflight el relé; un origen ajeno no recibe Allow-Origin', async () => {
+  assert.equal(origenLivePermitido('https://www.admira.live'), true);
+  assert.equal(origenLivePermitido('https://admira.live'), true);
+  assert.equal(origenLivePermitido('https://evil.example'), false);
+  const ok = await onRequestOptions({ request: new Request('https://admira.tv/api/audiencia-virtual', { method: 'OPTIONS', headers: { Origin: 'https://www.admira.live' } }) });
+  assert.equal(ok.status, 204);
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'https://www.admira.live');
+  assert.equal(ok.headers.get('access-control-allow-credentials'), 'true');
+  const no = await onRequestOptions({ request: new Request('https://admira.tv/api/audiencia-virtual', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } }) });
+  assert.equal(no.headers.get('access-control-allow-origin'), null);
+  const calls = [];
+  const r = await onRequestPost({ env: environment(), request: req({ screen: 'xtore-virtual-zapatillas', kind: 'car' }, { Origin: 'https://www.admira.live' }), fetchImpl: bus(calls) });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('access-control-allow-origin'), 'https://www.admira.live');
+  assert.equal(calls.length, 1);
+  const unauth = await onRequestPost({ env: environment(), request: req({ screen: 'xtore-virtual-zapatillas', kind: 'car' }, { Origin: 'https://www.admira.live', Cookie: '' }), fetchImpl: bus([]) });
+  assert.equal(unauth.status, 401);
+  assert.equal(unauth.headers.get('access-control-allow-origin'), 'https://www.admira.live');
+});
