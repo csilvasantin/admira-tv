@@ -15,6 +15,7 @@ import { SIDE, isJpeg, mergeConfig, planEscena, escenaDeConfig, renumerar } from
 import { normalizarEscena, normalizarLuz, luzDe, luzDispositivo, mismoContenido } from './escena.mjs';
 import { launchChrome, Cdp, openPlayerPage } from './cdp.mjs';
 import { Medios } from './medios.mjs';
+import { cerrarChromesHuerfanos, esFalloDeDevTools } from './huerfanos.mjs';
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const configPath = process.env.VENTILADORES_CONFIG || path.join(directory, 'config.json');
@@ -571,10 +572,13 @@ process.on('SIGINT', () => { shutdown().then(() => process.exit(0)); });
 process.on('SIGTERM', () => { shutdown().then(() => process.exit(0)); });
 
 while (!stopping) {
+  let sinDevTools = false;
   try { await run(); }
-  catch (e) { health.state = 'error'; log('error', { error: String(e.message || e) }); }
+  catch (e) { health.state = 'error'; log('error', { error: String(e.message || e) }); sinDevTools = esFalloDeDevTools(e); }
   if (stopping) break;
   await closeAll();
+  // Chrome huérfano con el perfil tomado (ver huerfanos.mjs): se cierran los de los ventiladores y el bucle los vuelve a abrir.
+  if (sinDevTools) log('chromes_huerfanos', { cerrados: await cerrarChromesHuerfanos(profileRoot) });
   fans = []; players = []; health.state = 'restarting';
   log('restarting', { inSeconds: 5 });
   await delay(5000);
