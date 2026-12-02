@@ -11,6 +11,7 @@ import { cleanOverlay } from './_overlay.js';
 import {leerPlaylist} from './_programacion/almacen.js';
 import {replaceBoundDraft,verifyPlaylistGrant} from './_programacion/xpace-playlist.js';
 import {deviceRoutingIndex} from './_device-routing.js';
+import { canonicalScreen } from '../_screen-aliases.js';
 
 // Exportado para el importador del legado (E5, _programacion/importar.js): lee las mismas claves, sin escribirlas.
 export const DRAFT_PREFIX = "admira-tv:playlist:default:v1:";
@@ -65,6 +66,11 @@ export async function onRequestOptions({ request }) {
 const cleanScreen = value => {
   const screen = String(value || "").trim().toLowerCase();
   return /^[a-z0-9][a-z0-9-]{1,79}$/.test(screen) ? screen : "";
+};
+// p7-mupi y terminator-philips comparten playlist (misma Philips07).
+const playlistScreen = value => {
+  const screen = cleanScreen(value);
+  return screen ? canonicalScreen(screen) : "";
 };
 
 async function actorWithAccess(request, env) {
@@ -305,7 +311,7 @@ export async function onRequestGet(context){
   if(!doc.draft)return Response.json(doc,{headers:result.headers});
   const {priorityState}=await import('./_import-priority.js');
   let state;
-  try{state=await priorityState(context.env.PROGRAMACION_DB,query.get('screen'));}
+  try{state=await priorityState(context.env.PROGRAMACION_DB,playlistScreen(query.get('screen')));}
   catch{return json({ok:false,error:'priority_unavailable'},503);}
   const base=[...doc.draft.items,...(doc.auto||[])], key=i=>i.stockId||i.id;
   const orderedIds=new Set([...state.front,...state.tail].map(key));
@@ -315,7 +321,7 @@ export async function onRequestGet(context){
 async function getDraft({ request, env, waitUntil,legacyOnly=false }) {
   const cors = corsFor(request), q = new URL(request.url).searchParams;
   if (q.get("live") === "1" || q.get("preview") === "1") return adminGet(request, env, q, cors, waitUntil);
-  const screen = cleanScreen(q.get("screen"));
+  const screen = playlistScreen(q.get("screen"));
   if (!screen) return json({ ok: false, error: "bad_screen" }, 400, cors);
   // legacyOnly is an internal migration helper, never a URL/query parameter.
   let binding=null;
@@ -447,7 +453,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const actor = await actorWithAccess(request, env) || stockActor(request, env, body);
   if (!actor) return json({ ok: false, error: "unauthorized" }, 401, cors);
   if (!env.ACCESS) return json({ ok: false, error: "storage_unavailable" }, 503, cors);
-  const screen = cleanScreen(body && body.screen);
+  const screen = playlistScreen(body && body.screen);
   if (!screen || !Array.isArray(body && body.items) || body.items.length > 200) return json({ ok: false, error: "invalid_playlist" }, 400, cors);
   const items = body.items.map(cleanItem).filter(Boolean);
   if (items.length !== body.items.length) return json({ ok: false, error: "invalid_item" }, 400, cors);

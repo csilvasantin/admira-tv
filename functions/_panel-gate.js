@@ -12,13 +12,19 @@ const PANELES = new Set([
   "cms", "cms/calendar", "remotecontrol", "mando", "users", "usuarios", "accesscontrol",
   "playlists", "emision", "programacion/sombra",
 ]);
+// Árbol completo (página + .mjs/.css): el analizador Xtore no puede ir sin login.
+const PREFIJOS_PANEL = Object.freeze(["videoanalytics/xtore"]);
 
 /** «/cms/calendar/index.html» → «cms/calendar»; null si no es la página de un panel. */
 export function panelDe(pathname) {
   let p = String(pathname || "").toLowerCase();
   try { p = decodeURIComponent(p); } catch (_) {}
   p = p.replace(/\/index\.html$/, "").replace(/\.html$/, "").replace(/\/+$/, "").replace(/^\/+/, "");
-  return PANELES.has(p) ? p : null;
+  if (PANELES.has(p)) return p;
+  for (const pref of PREFIJOS_PANEL) {
+    if (p === pref || p.startsWith(pref + "/")) return pref;
+  }
+  return null;
 }
 
 export async function sesionViva(request, env, live = lecturaStillLive) {
