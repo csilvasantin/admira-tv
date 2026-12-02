@@ -5,8 +5,8 @@ Fuente única: `metadata/` y `screenshots/` de esta carpeta. Ficha: **Admira TV*
 **Español (España)**. Build **1.0.0 (202611282220)**.
 
 Estado (DeepAgent Neo, 28/29-nov): ya cargado por API (textos ES/EN, 24 capturas, categorías, edad 4+, App Privacy publicada,
-precio gratis, 175 países, contacto y notas, build vinculada, publicación manual). **Falta: declaración de derechos de
-contenido (Carlos).**
+precio gratis, 175 países, contacto y notas, build vinculada, publicación manual). **2-dic: 1.0 aprobada por App Review, «Pendiente de publicación»; Unlisted sin conceder y DSA
+rechazado: ver `unlisted.md`.**
 
 ## Información de la app
 | Campo | Valor |
