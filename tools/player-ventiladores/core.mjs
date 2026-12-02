@@ -52,8 +52,8 @@ export function numberFans(fans) {
   return [...fans].sort((a, b) => a.port - b.port || a.index - b.index).map((f, i) => ({ ...f, n: i + 1 }));
 }
 
-// Numeración lógica (config «numeracion», PC-COCINA 6-nov-2026): { "puerto:posición": número }. El orden físico de la
-// cadena no siempre sigue la caja (en PC-COCINA el puerto 2 va de arriba abajo y la secuencia debe subir desde el suelo:
+// Numeración lógica (config «numeracion», AdmiraNeXT05 6-nov-2026): { "puerto:posición": número }. El orden físico de la
+// cadena no siempre sigue la caja (en AdmiraNeXT05 el puerto 2 va de arriba abajo y la secuencia debe subir desde el suelo:
 // 5 junto al 4, luego 6 y 7 arriba). Solo se aplica si el resultado sigue siendo 1..N sin repetir; si no, se ignora.
 export function renumerar(fans, numeracion) {
   const mapa = numeracion && typeof numeracion === 'object' ? numeracion : {};

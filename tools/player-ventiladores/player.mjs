@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SIDE, isJpeg, mergeConfig, planEscena, escenaDeConfig, renumerar } from './core.mjs';
-import { normalizarEscena, normalizarLuz, luzDe, luzDispositivo, mismoContenido } from './escena.mjs';
+import { normalizarEscena, normalizarLuz, luzDe, luzDispositivo, mismoContenido, cablesEcualizador, nivelesEcualizador } from './escena.mjs';
 import { launchChrome, Cdp, openPlayerPage } from './cdp.mjs';
 import { Medios } from './medios.mjs';
 
@@ -87,6 +87,7 @@ function informe() {
   return {
     maquina: cfg.machine, version: cfg.userAgentToken, at: Date.now(), dryRun, state: health.state,
     escena: estado?.escena, luz: estado?.luz, revision: estado?.revision ?? 0, origen: estado?.origen,
+    ecualizador: { cables: cablesEcualizador(estado?.luz), fan: eq.fan, haceMs: eq.at ? Date.now() - eq.at : null, niveles: eq.niveles, recibidos: eq.recibidos, pintados: eq.pintados, error: eq.error || undefined, origen: eq.origen || undefined },
     players: players.map(p => ({ screen: p.screen, fans: p.fans, fps: p.fps, frames: p.frames })),
     fans: (fans.length ? fans : players.flatMap(p => p.fans.map(n => ({ n })))).map(f => ({
       n: f.n, port: f.port, index: f.index, rpm: f.rpm, sent: f.sent, errors: f.errors,
@@ -217,7 +218,14 @@ const server = http.createServer(async (req, res) => {
       const lista = await Promise.all(piezas.map(async id => [id, await medios.asegurar(id).catch(() => null)]));
       return json(res, { escena: estado?.escena, medios: Object.fromEntries(lista.filter(([, m]) => m)),
         figuras: estado?.escena?.modo === 'inquilinos' ? Object.fromEntries([...figuras.keys()].map(id => [id, '/figura/' + id])) : {},
-        fans: fans.map(f => ({ n: f.n, port: f.port, index: f.index })) });
+        fans: fans.map(f => ({ n: f.n, port: f.port, index: f.index })), ecualizador: !!strimer && cablesEcualizador(estado?.luz).length > 0 });
+    }
+    // Ecualizador: la página que analiza el sonido manda aquí sus bandas (unas 25 veces por segundo).
+    if (req.method === 'POST' && url.pathname === '/niveles') {
+      const c = await leerCuerpo(req);
+      eq.niveles = nivelesEcualizador(c.n); eq.at = Date.now(); eq.fan = Number(c.fan) || 0; eq.recibidos++;
+      pintarEcualizador();
+      return json(res, { ok: true });
     }
     if (url.pathname === '/estado') return json(res, { estado, informe: informe(), nube });
     // Secuencia: la página de escena mide la duración del vídeo y la manda aquí. Solo cambia el reloj del
@@ -237,6 +245,22 @@ const server = http.createServer(async (req, res) => {
       const cuerpo = await leerCuerpo(req);
       const nuevo = url.pathname === '/escena' ? { escena: cuerpo } : { luz: cuerpo };
       return json(res, { ok: true, estado: await aplicar(nuevo, 'local') });
+    }
+    // Prueba del ecualizador en los cables Strimer: mide cuánto tarda cada imagen (6 tiras) con una espera dada.
+    if (req.method === 'POST' && url.pathname === '/prueba-strimer') {
+      if (!strimer) return json(res, { error: 'sin Strimer' }, 503);
+      const c = await leerCuerpo(req), clave = c.clave === 'placa' ? 'placa' : 'grafica';
+      const espera = Math.max(0, Math.min(100, Number(c.espera ?? 40))), imagenes = Math.max(1, Math.min(600, Number(c.imagenes ?? 60)));
+      const color = Array.isArray(c.color) ? c.color.slice(0, 3).map(Number) : null;
+      await strimer.luz(clave, { efecto: 'fijo', brillo: 4, velocidad: 2, colores: [[0, 0, 0]] });
+      const t0 = Date.now(); let fallos = 0, ultimo = '';
+      for (let i = 0; i < imagenes; i++) {
+        const niveles = Array.isArray(c.niveles) ? c.niveles : [0, 1, 2, 3, 4, 5].map(b => (Math.sin(i / 4 + b * 0.9) + 1) / 2);
+        await strimer.barras(clave, niveles, color, espera, !!c.activar).catch(e => { fallos++; ultimo = String(e.message || e); });
+      }
+      const ms = Date.now() - t0;
+      if (!c.dejar) { luzAplicada.delete(clave); await aplicarLuz().catch(() => {}); }
+      return json(res, { ok: true, clave, espera, imagenes, ms, msPorImagen: Math.round(ms / imagenes), porSegundo: Math.round(imagenes / ms * 10000) / 10, fallos, ultimo });
     }
     if (url.pathname !== '/health') return json(res, { error: 'not found' }, 404);
     health.modo = estado?.escena?.modo;
@@ -259,7 +283,7 @@ server.listen(cfg.healthPort, '127.0.0.1');
 // Cada ventilador recibe siempre el fotograma más reciente, a como mucho cfg.fps. Si la página no cambia (imagen fija,
 // o el negro de un ventilador que espera turno en secuencia), se reenvía el último cada cfg.mantenerMs: sin señal, la
 // pantalla TL LCD se suelta del streaming y enseña lo que tiene guardado (el logo de Lian Li y los vídeos de L-Connect).
-// Visto en PC-COCINA el 6-nov-2026: con el reenvío antiguo (cada 2 s y solo al llegar un fotograma) había huecos de 3-5 s.
+// Visto en AdmiraNeXT05 el 6-nov-2026: con el reenvío antiguo (cada 2 s y solo al llegar un fotograma) había huecos de 3-5 s.
 function pump(fan) {
   if (fan.busy || stopping) return;
   const now = Date.now(), gap = 1000 / cfg.fps;
@@ -292,7 +316,7 @@ async function userAgent(cdp) {
 
 // Un Chrome por player, cada uno con su perfil. En headless solo pinta la ventana activa de
 // cada navegador: con 7 ventanas en un mismo Chrome, el screencast de las 6 de detrás se callaba.
-// Número del ventilador encima del vídeo (config «numeros»: true · PC-COCINA, 6-nov-2026). Solo en los players
+// Número del ventilador encima del vídeo (config «numeros»: true · AdmiraNeXT05, 6-nov-2026). Solo en los players
 // del canal con un único ventilador (modo independiente): en repetir la misma imagen va a los 7, y las páginas
 // de escena (extender, sincro, identificar) las pinta escena.html, que en identificar ya enseña el número.
 function numeroEncima(n) {
@@ -306,7 +330,43 @@ function numeroEncima(n) {
     `if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',poner);else poner();setInterval(poner,2000);})()`;
 }
 
-// Perfil ocupado (6-nov-2026 en PC-COCINA): si un arranque fallido deja un Chrome vivo con el perfil de un player,
+// Ecualizador en los players del canal (repetir, independiente): el vídeo lo pinta admira.tv, así que el análisis se
+// inyecta en su página y el puente lo lee por DevTools (window.__admiraEq()), sin peticiones de red. Solo engancha
+// vídeos del mismo origen (blob:, la pieza en disco) o con CORS: con uno ajeno WebAudio daría silencio y lo dejaría mudo.
+// Un vídeo que ya suena se deja como está; uno callado se analiza sin que se oiga (ganancia 0).
+const EQ_ENCIMA = `(()=>{const B=[50,121,292,707,1710,4135,10000];let ctx=null,an=null,datos=null;const hechos=new WeakMap();
+window.__admiraEq=()=>{try{
+  const v=[...document.querySelectorAll('video')].find(x=>!x.paused&&x.readyState>2&&x.offsetWidth>0)||null;
+  if(!v)return {error:'sin vídeo en marcha'};
+  if(!hechos.has(v)){
+    const u=v.currentSrc||v.src||'';let propio=u.startsWith('blob:')||u.startsWith('data:');
+    try{propio=propio||new URL(u,location.href).origin===location.origin;}catch{}
+    if(!propio&&!v.crossOrigin){hechos.set(v,null);return {error:'vídeo de otro origen sin CORS'};}
+    if(!ctx){ctx=new AudioContext();an=ctx.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0.55;an.minDecibels=-85;an.maxDecibels=-20;datos=new Uint8Array(an.frequencyBinCount);}
+    const suena=!v.muted&&v.volume>0,g=ctx.createGain();g.gain.value=suena?1:0;
+    const s=ctx.createMediaElementSource(v);s.connect(an);s.connect(g);g.connect(ctx.destination);
+    hechos.set(v,{callado:!suena});
+  }
+  const h=hechos.get(v);if(!h)return {error:'vídeo de otro origen sin CORS'};
+  if(h.callado){if(v.muted)v.muted=false;if(v.volume!==1)v.volume=1;}
+  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+  an.getByteFrequencyData(datos);const hz=ctx.sampleRate/an.fftSize;
+  return B.slice(0,-1).map((d,i)=>{const a=Math.max(1,Math.round(d/hz)),b=Math.max(a+1,Math.round(B[i+1]/hz));let t=0;for(let k=a;k<b;k++)t+=datos[k];return Math.round(t/(b-a)/255*100)/100;});
+}catch(e){return {error:String(e&&e.message||e)};}};})()`;
+// El puente pregunta 25 veces por segundo al player del canal que suena (o al primero) mientras algún cable esté en
+// ecualizador; en los modos de escena.html es la página la que manda /niveles y esto no hace nada.
+setInterval(() => {
+  if (eq.sondeando || !strimer || !['repetir', 'independiente'].includes(estado?.escena?.modo) || !cablesEcualizador(estado?.luz).length) return;
+  const p = players.find(x => x.audio && x.page) || players.find(x => x.page);
+  if (!p || !p.url.startsWith(cfg.canal)) return;
+  eq.sondeando = true;
+  p.page.evaluate('window.__admiraEq ? window.__admiraEq() : {error:"sin analizador"}').then(v => {
+    if (Array.isArray(v)) { eq.niveles = nivelesEcualizador(v); eq.at = Date.now(); eq.fan = p.fans[0]; eq.recibidos++; eq.origen = ''; pintarEcualizador(); }
+    else eq.origen = v?.error || 'sin respuesta';
+  }).catch(e => { eq.origen = String(e.message || e); }).finally(() => { eq.sondeando = false; });
+}, 40).unref();
+
+// Perfil ocupado (6-nov-2026 en AdmiraNeXT05): si un arranque fallido deja un Chrome vivo con el perfil de un player,
 // el Chrome nuevo le pasa los argumentos y sale sin abrir DevTools, y el player se reiniciaba en bucle. Se abre
 // entonces con un perfil de respaldo; el Chrome que lo tenía no se toca.
 async function abrirChrome(p) {
@@ -354,6 +414,7 @@ async function startPlayer(p) {
   const scripts = [];
   if (cfg.numeros && p.fans.length === 1 && p.url.startsWith(cfg.canal)) scripts.push(numeroEncima(p.fans[0]));
   if (p.audio && p.salida && await permisoSalida(p)) scripts.push(salidaEncima(p.salida));
+  if (p.url.startsWith(cfg.canal)) scripts.push(EQ_ENCIMA);
   const encima = scripts.length ? scripts.join(';') : undefined;
   p.page = await openPlayerPage(p.cdp, { url: p.url, side: SIDE, quality: cfg.quality, userAgent: await userAgent(p.cdp), encima });
   p.cdp.on((method, params, sessionId) => {
@@ -415,14 +476,36 @@ async function aplicarLuz() {
     await controlador.luzPuerto(port, fans.filter(f => f.port === port).length, l).catch(e => log('luz_error', { port, error: e.message }));
   }
 }
+// Ecualizador en los cables Strimer: pinta siempre los niveles más recientes; si llegan más mientras pinta, se queda
+// con los últimos (no hace cola). Sin niveles durante 1,5 s (pieza parada, sin página que analice), las barras bajan.
+const eq = { niveles: null, at: 0, fan: 0, recibidos: 0, pintados: 0, ocupado: false, error: '', sondeando: false, origen: '' };
+async function pintarEcualizador() {
+  if (eq.ocupado || !strimer || !eq.niveles) return;
+  const cables = cablesEcualizador(estado?.luz);
+  if (!cables.length) return;
+  eq.ocupado = true;
+  try {
+    let visto;
+    do {
+      visto = eq.at;
+      for (const clave of cables) await strimer.barras(clave, eq.niveles, null, 0, true);
+      eq.pintados++; eq.error = '';
+    } while (eq.at !== visto);
+  } catch (e) { eq.error = String(e.message || e); } finally { eq.ocupado = false; }
+}
+setInterval(() => {
+  if (eq.niveles && eq.at && Date.now() - eq.at > 1500 && eq.niveles.some(v => v > 0)) { eq.niveles = nivelesEcualizador([]); pintarEcualizador(); }
+}, 500).unref();
 // Otras luces: cables Strimer (gráfica y 24 pines) y la AIO Galahad (ventiladores de arriba y bomba). Su luz propia o
 // la general; no siguen el relevo de sincro/secuencia, que es de los ventiladores con pantalla.
 async function aplicarLuzDispositivos(luz) {
   for (const [clave, dev] of [['grafica', strimer], ['placa', strimer], ['superiores', galahad], ['bomba', galahad]]) {
     if (!dev) continue;
-    const l = luzDispositivo(luz, clave), k = JSON.stringify(l);
+    let l = luzDispositivo(luz, clave); const k = JSON.stringify(l);
     if (luzAplicada.get(clave) === k) continue;
     luzAplicada.set(clave, k);
+    // Ecualizador: el cable queda en modo fijo y a oscuras; las barras las pinta pintarEcualizador() con cada /niveles.
+    if (l.efecto === 'ecualizador') l = { ...l, efecto: 'fijo', colores: [[0, 0, 0]] };
     await dev.luz(clave, l).catch(e => { luzAplicada.delete(clave); log('luz_error', { dispositivo: clave, error: e.message }); });
   }
 }

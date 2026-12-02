@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modoCanonico, normalizarEscena, asignacion, normalizarLuz, cargaLuz, luzDe, colorRgb, efectoCanonico, luzDispositivo, cargaStrimer, dispositivoCanonico, cargaGalahad, mismoContenido, inquilinoEn } from './escena.mjs';
+import { modoCanonico, normalizarEscena, asignacion, normalizarLuz, cargaLuz, luzDe, colorRgb, efectoCanonico, luzDispositivo, cargaStrimer, dispositivoCanonico, cargaGalahad, mismoContenido, inquilinoEn, cablesEcualizador, nivelesEcualizador, BANDAS_ECUALIZADOR } from './escena.mjs';
 
 test('los modos se entienden en castellano y en inglés', () => {
   for (const [dicho, modo] of [['sincro', 'sincro'], ['sync', 'sincro'], ['Repeat', 'repetir'], ['repetir', 'repetir'],
@@ -245,4 +245,20 @@ test('cacería en la sala: si llega otro inquilino manda él; caídos inválidos
   const viejo = normalizarEscena({ modo: 'inquilinos', fans: { 3: [[0, null]] } }, 7);
   assert.deepEqual(viejo.caidos, {});
   assert.deepEqual(asignacion(viejo, 3, 1000), { tipo: 'vacio' });
+});
+
+test('ecualizador: solo existe en los dos cables Strimer y se entiende con sus alias', () => {
+  const luz = normalizarLuz({ efecto: 'fijo', color: '#00d26a', dispositivos: { grafica: { efecto: 'ecualizador' }, placa: { efecto: 'VU' }, bomba: { efecto: 'ecualizador' } } });
+  assert.equal(luz.dispositivos.grafica.efecto, 'ecualizador');
+  assert.equal(luz.dispositivos.placa.efecto, 'ecualizador');
+  assert.notEqual(luz.dispositivos.bomba.efecto, 'ecualizador');
+  assert.deepEqual(cablesEcualizador(luz), ['grafica', 'placa']);
+  assert.deepEqual(cablesEcualizador(normalizarLuz({ efecto: 'fijo', dispositivos: { grafica: { efecto: 'arcoiris' } } })), []);
+  assert.deepEqual(cablesEcualizador(null), []);
+});
+
+test('ecualizador: los niveles son siempre BANDAS_ECUALIZADOR valores entre 0 y 1', () => {
+  assert.deepEqual(nivelesEcualizador([0.5, 2, -1, 'x', 0.25]), [0.5, 1, 0, 0, 0.25, 0]);
+  assert.equal(nivelesEcualizador(null).length, BANDAS_ECUALIZADOR);
+  assert.ok(nivelesEcualizador([]).every(v => v === 0));
 });
