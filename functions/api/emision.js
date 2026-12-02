@@ -22,12 +22,29 @@ import { lecturaStillLive } from "../_lectura-guard.js";
 import { onRequestGet as playlistGet } from "./playlist.js";
 import { onRequestGet as playoutGet } from "./playout.js";
 import { TAGS_PREFIX } from "./_playlist-live.js";
-import { decide, VIRTUAL_RE, XTORE_MUSIC_SCREEN, madridClock, bandAt, canonicalPlayTag } from "./_emision.js";
+import { decide, VIRTUAL_RE, XTORE_MUSIC_SCREEN, madridClock, bandAt, canonicalPlayTag, tagNeedles } from "./_emision.js";
 
 export const PROYECTO = "digitalsignage-player";
 const API = "https://api.admira.store";
 const BRAIN = "https://brain.digitalavatar.ai";
 const STOCK_LIST = API + "/stock/list?limit=300";   // el MISMO índice que lee canal.html (const INDEX)
+// #8088: con ?tag= se lee el ÍNDICE completo del Stock (stock.admira.store/stock/index.json, >2200 piezas, ~0,2 s
+// en el borde) y se suman las piezas de ese hashtag y sus alias. /stock/list?tag= también filtra, pero tarda ~30 s.
+const STOCK_INDEX = "https://stock.admira.store/stock/index.json";
+export async function stockConTag(base, tag, get = (u) => getJson(u, 6000)) {
+  const items = Array.isArray(base) ? base.slice() : [];
+  if (!tag) return items;
+  const needles = new Set(tagNeedles(tag));
+  const idx = await Promise.resolve(get(STOCK_INDEX)).catch(() => null);
+  const todos = idx && Array.isArray(idx.items) ? idx.items : (Array.isArray(idx) ? idx : []);
+  const seen = new Set(items.map((it) => String((it && it.id) || "")));
+  for (const it of todos) {
+    const id = String((it && it.id) || "");
+    if (!id || seen.has(id) || !(it.tags || []).some((t) => needles.has(canonicalPlayTag(t)))) continue;
+    seen.add(id); items.push(it);
+  }
+  return items;
+}
 const FRESCO_MS = 5 * 60_000;
 
 const json = (value, status = 200) => Response.json(value, { status, headers: authHeaders() });
@@ -187,9 +204,13 @@ export async function onRequestGet({ request, env = {}, waitUntil }) {
     : tagVal(tags, "orientacion") ? { orientation: tagVal(tags, "orientacion"), source: "player" } : {};
 
   const tagPedido = canonicalPlayTag(q.get("tag") || "");
+  // #8088 (2-dic-2026): /stock/list?limit=300 devuelve como mucho 200 piezas de las >2200 del índice, así que con
+  // ?tag= la emisión perdía piezas antiguas (el vídeo #AdmiraMediaPlayer 1795168664695-5wdika: 3 en vez de 4).
+  // Con hashtag pedido se suma el listado FILTRADO POR TAG del Stock (cada forma del alias), sin repetir id.
+  const stockItems = await stockConTag((stockResp && (stockResp.items || stockResp)) || [], tagPedido);
   const decision = decide({
     screen, at, circuit, xtoreMusic: screen === XTORE_MUSIC_SCREEN, playout: plan, liveTag: tagPedido, liveTagSource: tagPedido ? "simulado" : "desconocido",
-    draft: playlistResp && playlistResp.ok ? playlistResp : null, grid: day && day.ok ? day : null, stock: (stockResp && (stockResp.items || stockResp)) || [],
+    draft: playlistResp && playlistResp.ok ? playlistResp : null, grid: day && day.ok ? day : null, stock: stockItems,
     sync, mode, tech, screenDims,
   });
 
