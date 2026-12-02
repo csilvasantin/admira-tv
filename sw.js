@@ -24,7 +24,7 @@
 // Ahora cada publicación cambia este literal → el navegador ve que sw.js ha
 // cambiado → install + activate → la despensa vieja se tira entera.
 // Lo mantiene al día ./deploy.sh, que ABORTA si no coincide con el sello.
-const CACHE = 'admira-shell-v.02.12.2026.r3.09:09';
+const CACHE = 'admira-shell-v.02.12.2026.r7.12:01';
 
 // Shell del canal: la HTML canónica + sus assets críticos same-origin.
 const SHELL = [
@@ -45,8 +45,7 @@ const SHELL = [
   '/assets/mba-auto-sync.js',
   '/assets/precision-sync.js',
   '/assets/seamless-video.js',
-  '/videoanalytics/xtore/conditional-music.mjs',
-  '/videoanalytics/xtore/virtual-player.mjs',
+  '/assets/xtore-conditional-music.mjs',
   '/offline.html',
   '/icon-192.png',
   '/icon-512.png',
@@ -65,8 +64,7 @@ const CRITICAL = new Set([
   '/assets/mba-auto-sync.js',
   '/assets/precision-sync.js',
   '/assets/seamless-video.js',
-  '/videoanalytics/xtore/conditional-music.mjs',
-  '/videoanalytics/xtore/virtual-player.mjs',
+  '/assets/xtore-conditional-music.mjs',
   '/icon-192.png',
   '/icon-512.png',
 ]);
