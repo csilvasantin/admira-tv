@@ -182,7 +182,9 @@
   try{ window.AdmiraApps=APPS; }catch(_){}
 
   var CSS = [
-   ":root{--admtb:52px}",
+   /* #8073 · móvil y Fold: con viewport-fit=cover la barra baja lo que mida la muesca (safe-area) y todo lo que
+    * cuelga de --admtb (raíl, detalle, paneles, contenido) se desplaza con ella. Sin muesca, env() vale 0. */
+   ":root{--admtb:calc(52px + env(safe-area-inset-top,0px))}",
    "html.admnav{--admnw:64px;--admrw:0px;padding-top:var(--admtb);padding-left:var(--admnw);padding-right:var(--admrw);",
      "transition:padding .18s ease;box-sizing:border-box;overflow-x:hidden}",
    /* los paneles off-canvas (drawer izq · detalle der) no deben generar scroll horizontal a ningún ancho */
@@ -195,7 +197,7 @@
    "html.admnav body>header:not(.admtop){top:var(--admtb)!important}",
    /* barra superior Codex */
    ".admtop{position:fixed;top:0;left:0;right:0;height:var(--admtb);z-index:45;display:flex;align-items:center;gap:11px;",
-     "padding:0 12px;background:#0a0e16ee;backdrop-filter:blur(10px);border-bottom:1px solid #1e2940;",
+     "box-sizing:border-box;padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));background:#0a0e16ee;backdrop-filter:blur(10px);border-bottom:1px solid #1e2940;",
      "font:14px -apple-system,Segoe UI,Roboto,sans-serif;color:#cdd8e8}",
    ".admtop .admtog{flex:none;width:34px;height:34px;border-radius:9px;border:1px solid #1e2940;background:#0e1420;color:#cdd8e8;",
      "font-size:16px;cursor:pointer;display:grid;place-items:center}",
@@ -205,6 +207,7 @@
    /* la barra nunca desborda a lo ancho (cero scroll horizontal 320-1440): la marca trunca, los controles fijos no encogen */
    ".admtop .admseg{flex:none}",
    ".admtop .admbrand b{color:#7aa2ff}",
+   ".admtop .admhome{text-decoration:none;color:inherit}.admtop .yk-wm-n{color:#FF3366}.admtop .yk-wm-e{color:#FFCC00}.admtop .yk-wm-x{color:#33FF99}.admtop .yk-wm-t{color:#FF33CC}",
    ".admtop .admhome{color:inherit;text-decoration:none;border-radius:6px;padding:1px 5px;margin:0 -3px;transition:color .15s,background .15s}",
    ".admtop .admhome:hover{color:#fff;background:#13203a}",
    ".admtop .admpgsub{color:#8595ad;font-size:12px;white-space:nowrap}",
@@ -229,7 +232,9 @@
    ".admtop .admseg a svg{width:15px;height:15px;flex:none}",
    /* con «Acceso» + iconos-ventana en la barra, a ancho medio (≤880) el conmutador pasa a
     * icono-solo para que la MARCA (Admira · tv) no se colapse. Los títulos siguen en tooltip. */
-   "@media(max-width:880px){.admtop .admseg a .lbl{display:none}}",
+   /* #8073: ☰ Opciones · ▤ Avanzado · ⌘ Experto llevan rótulo hasta 720 px (canon de la suite); para que quepan, el
+    * conmutador y «Acceso» pasan antes a icono-solo (≤1280). Títulos y aria-label se quedan. */
+   "@media(max-width:1280px){.admtop .admseg a .lbl{display:none}.admtop .admtR-acceso .admtR-lbl{display:none}}",
    /* el subtítulo de página (p.ej. «Parrilla por Xpacio», ~245px) es lo más ancho de la barra:
     * con 4 pestañas + extras (Playlists/Acceso/CTA) solo cabe todo a partir de ~1013px, así que
     * se oculta hasta ≤1100 para garantizar cero scroll horizontal y que la marca no se colapse
@@ -452,7 +457,8 @@
   function topHTML(){
     return '<header class="admtop">'+
       '<button class="admtog" id="admNavTog" aria-label="Plegar o desplegar el menú" aria-expanded="false" title="Plegar / desplegar menú (m)">☰</button>'+
-      '<span class="admbrand"><a href="/" class="admhome" title="Volver a la home · Admira.tv">Admira</a> · <b>'+brandTag+'</b></span>'+
+      // Menú superior de marca (#8073): el logotipo ADmiraNeXT de toda la suite, y el producto detrás.
+      '<span class="admbrand"><a href="/" class="admhome" title="Volver a la home · Admira.tv" aria-label="ADmiraNeXT · Inicio de admira.tv"><span class="yk-wm-admira">ADmira</span><span class="yk-wm-n">N</span><span class="yk-wm-e">e</span><span class="yk-wm-x">X</span><span class="yk-wm-t">T</span></a> · <b>'+brandTag+'</b></span>'+
       (title?'<span class="admpgsub">'+title+'</span>':'')+
       '<span class="admsp"></span>'+
       emiSwitchHTML()+

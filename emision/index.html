@@ -6,7 +6,7 @@
 <script src="/admira-contexto.js?v=02.12.2026.r2.0857"></script>
 <link rel="preconnect" href="https://api.admira.store" crossorigin>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#070a10">
 <meta name="robots" content="noindex">
 <title>Qué emite · Admira.tv</title>
@@ -172,7 +172,7 @@ window.ADMIRA_NAV={title:'Qué emite cada pantalla'};
       <div class="when">
         <div class="seg" role="group" aria-label="Instante"><button type="button" id="ahoraBtn" aria-pressed="true" data-t="ahora">Ahora</button><button type="button" id="horaBtn" aria-pressed="false" data-t="otraHora">Otra hora hoy</button></div>
         <input type="time" id="hora" step="300" aria-label="Hora de hoy en Madrid" disabled>
-        <div class="seg" role="group" aria-label="Idioma"><button type="button" id="langEs" aria-pressed="true">ES</button><button type="button" id="langEn" aria-pressed="false">EN</button></div>
+        <style>#langEs[hidden],#langEn[hidden]{display:none}</style><div class="seg" role="group" aria-label="Idioma"><button type="button" id="langEs" aria-pressed="true">ES</button><button type="button" id="langEn" aria-pressed="false">EN</button></div>
       </div>
     </div>
     <div class="bands" id="franjas" aria-label="Franjas de hoy"></div>
@@ -241,7 +241,8 @@ window.ADMIRA_NAV={title:'Qué emite cada pantalla'};
   var $=function(id){return document.getElementById(id)};
   var API='https://api.admira.store';
   var Q=new URLSearchParams(location.search);
-  var L=(function(){var q=Q.get('lang');if(q)return q==='en'?'en':'es';try{var s=localStorage.getItem('emision-lang');if(s)return s}catch(_){}return (navigator.language||'es').slice(0,2)==='en'?'en':'es'})();
+  // #8073: idioma único de admira.tv — ?lang → nv-lang (antes emision-lang / admtv-lang) → inglés.
+  var L=(function(){var q=Q.get('lang');if(q)return q==='es'?'es':'en';try{var s=localStorage.getItem('nv-lang')||localStorage.getItem('emision-lang')||localStorage.getItem('admtv-lang');if(s==='es'||s==='en')return s}catch(_){}return 'en'})();
   var I={
     es:{proyecto:'Proyecto',pantalla:'Pantalla',instante:'Instante',ahora:'Ahora',otraHora:'Otra hora hoy',recargar:'↻ Actualizar',ahoraEmite:'Ahora emite',aLas:'A las',eligePantalla:'Elige una pantalla.',previoLocal:'▶ Previo local',verCanal:'Ver en canal ↗',capas:'Pila de prioridades',avisos:'Avisos',supuestos:'Qué se supone (lo que el servidor no ve)',piezas:'Piezas en el orden en que sonarían',cargando:'Cargando…',simTag:'Simular un hashtag del mando',aplicar:'Aplicar',simTagHelp:'El hashtag que el mando pone en un player vive en el propio player y no se publica: simúlalo para ver qué pasaría.',auto:'Actualizar cada 30 s cuando miras «ahora»',toParrilla:'Editar «Por defecto» en la parrilla ↗',avisoCanalT:'canal.html no tiene un modo de solo lectura',avisoCanal1:'Abierto con la pantalla elegida, la pestaña se hace pasar por ella:',avisoCanal2:'cuenta pases en las estadísticas de esa pantalla y publica su playlist al mando;',avisoCanal3:'puede ejecutar y dar por hechas órdenes del mando dirigidas a esa pantalla;',avisoCanal4:'deja esa pantalla guardada en este navegador para la próxima vez que abras el canal.',avisoCanal5:'Ábrelo sólo para comprobar un momento y cierra la pestaña después. Para mirar sin tocar nada, usa el previo local.',cancelar:'Cancelar',abrirIgual:'Abrir igualmente ↗',previoT:'Previo local',previoBadge:'PREVIO LOCAL · no emite nada',pausa:'❚❚ Pausa',seguir:'▶ Seguir',cerrar:'Cerrar',
       fuentes:{xtore:'Música de Xtore',mural:'Mural extendido',hashtag:'Hashtag del mando',defecto:'Por defecto',sincro:'Sincro',stock:'Stock'},
@@ -270,12 +271,14 @@ window.ADMIRA_NAV={title:'Qué emite cada pantalla'};
 
   function applyLang(){
     document.documentElement.lang=L;
+    // Un solo botón: el del idioma contrario (#8073).
     $('langEs').setAttribute('aria-pressed',L==='es');$('langEn').setAttribute('aria-pressed',L==='en');
+    $('langEs').hidden=L==='es';$('langEn').hidden=L==='en';
     document.querySelectorAll('[data-t]').forEach(function(n){var v=t(n.getAttribute('data-t'));if(typeof v==='string')n.textContent=v});
     $('stPlay').textContent=paused?t('seguir'):t('pausa');
     fillSelectors();if(last)render(last);
   }
-  function setLang(l){L=l;try{localStorage.setItem('emision-lang',l)}catch(_){}syncUrl();applyLang()}
+  function setLang(l){L=l;try{localStorage.setItem('nv-lang',l)}catch(_){}syncUrl();applyLang()}
 
   // ── Proyectos y pantallas (la parrilla: /grid/projects y /grid/screens) ──
   function screensOf(pid){

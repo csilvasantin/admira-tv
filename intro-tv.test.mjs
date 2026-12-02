@@ -17,11 +17,12 @@ test('la portada carga la intro después de la píldora de idioma', () => {
   assert.doesNotMatch(html.slice(html.indexOf('<!-- Intro en vídeo'), html.indexOf(tag[0])), /localStorage|sessionStorage/, 'la home no nombra el almacenamiento');
 });
 
-test('el idioma, como portada-idioma.js: ?lang → admtv-lang → español', () => {
-  assert.equal(intro.LANG_KEY, 'admtv-lang');
+test('el idioma, como portada-idioma.js: ?lang → nv-lang → inglés (#8073)', () => {
+  assert.equal(intro.LANG_KEY, 'nv-lang');
   assert.equal(intro.resolveLang('?lang=en', 'es'), 'en');
   assert.equal(intro.resolveLang('', 'en'), 'en');
-  assert.equal(intro.resolveLang('?lang=fr', ''), 'es');
+  assert.equal(intro.resolveLang('?lang=fr', ''), 'en');
+  assert.equal(intro.resolveLang('', 'es'), 'es');
 });
 
 test('una vez por idioma, sin «reducir movimiento», sin marca blanca; ?intro=0|1', () => {

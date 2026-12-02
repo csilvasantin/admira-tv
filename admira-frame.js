@@ -46,13 +46,13 @@
   // Definición de los tres lados. El SVG dibuja un marco (af-fr) + una franja de panel
   // (af-pn) en el borde correspondiente → el icono «dice» dónde se abre el panel.
   var SIDES = [
-    { key: "left", ls: "af_left", title: "Opciones", cls: "af-left-open", edge: "left",
+    { key: "left", glyph: "☰", ls: "af_left", title: "Opciones", cls: "af-left-open", edge: "left",
       icoCls: "af-ico-left", label: "Opciones · panel izquierdo",
       svg: '<rect class="af-fr" x="1" y="1" width="14" height="12" rx="1.5"/><rect class="af-pn" x="1.6" y="1.6" width="4.4" height="10.8" rx="1"/>' },
-    { key: "right", ls: "af_right", title: "Avanzado", cls: "af-right-open", edge: "right",
+    { key: "right", glyph: "▤", ls: "af_right", title: "Avanzado", cls: "af-right-open", edge: "right",
       icoCls: "af-ico-right", label: "Avanzado · panel derecho",
       svg: '<rect class="af-fr" x="1" y="1" width="14" height="12" rx="1.5"/><rect class="af-pn" x="10" y="1.6" width="4.4" height="10.8" rx="1"/>' },
-    { key: "bottom", ls: "af_bottom", title: "Experto", cls: "af-bottom-open", edge: "right",
+    { key: "bottom", glyph: "⌘", ls: "af_bottom", title: "Experto", cls: "af-bottom-open", edge: "right",
       icoCls: "af-ico-right", label: "Experto · panel inferior",
       svg: '<rect class="af-fr" x="1" y="1" width="14" height="12" rx="1.5"/><rect class="af-pn" x="1.6" y="8.4" width="12.8" height="4" rx="1"/>' }
   ];
@@ -181,7 +181,9 @@
       ico.setAttribute("aria-label", side.label);
       ico.setAttribute("aria-controls", panel.id);
       ico.setAttribute("aria-expanded", "false");
-      ico.innerHTML = '<svg viewBox="0 0 16 14" aria-hidden="true" focusable="false">' + side.svg + "</svg>";
+      // Retícula canónica (#8073, Carlos 2-dic-2026): el mismo botón que admira.studio, admira.store y la portada,
+      // glifo + rótulo: ☰ Opciones · ▤ Avanzado · ⌘ Experto. El rótulo sólo se pliega en móvil (≤720 px).
+      ico.innerHTML = '<span class="af-gl" aria-hidden="true">' + side.glyph + '</span><span class="af-lbl">' + esc(side.title) + "</span>";
       side.icon = ico;
 
       // Colocación: OPCIONES al principio de la barra (esquina izquierda, solo).
@@ -191,6 +193,20 @@
 
       ico.addEventListener("click", function () { setOpen(side, !isOpen(side)); });
     });
+
+    // Idioma (#8073): los rótulos siguen al <html lang> de la página (las páginas con ES/EN lo cambian al elegir).
+    var EN = { left: "Options", right: "Advanced", bottom: "Expert" };
+    function rotular() {
+      var en = String(document.documentElement.getAttribute("lang") || "").slice(0, 2).toLowerCase() === "en";
+      SIDES.forEach(function (side) {
+        var t = en ? EN[side.key] : side.title, l = side.icon && side.icon.querySelector(".af-lbl");
+        if (l && l.textContent !== t) l.textContent = t;
+        var hd = side.panel && side.panel.querySelector(".af-ttl b");
+        if (hd && hd.textContent !== t) hd.textContent = t;
+      });
+    }
+    rotular();
+    try { new MutationObserver(rotular).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] }); } catch (e) {}
 
     // Rellena iconos declarativos (data-af-icon) con el set de admira-nav si existe.
     if (typeof window.AdmiraIcon === "function") {

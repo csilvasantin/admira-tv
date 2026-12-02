@@ -35,7 +35,8 @@
     html.yk-head-mode header.yk-head nav a.nav-cta{padding:6px 12px;border-radius:999px;background:var(--green);color:#04110b;font-weight:700}
     html.yk-head-mode header.yk-head nav a.nav-cta:hover{color:#04110b;filter:brightness(1.08)}
     html.yk-head-mode .yk-rail .yk-slot .yk-pilar-act[aria-pressed="true"]{border-color:var(--yk-brand);color:var(--yk-brand);background:rgba(74,227,209,.08)}
-    @media(max-width:1100px){html.yk-head-mode header.yk-head .yk-ico .yk-ico-lbl{display:none}}
+    /* #8073: a 1100 px los rótulos de ☰ Opciones y ▤ Avanzado siguen a la vista; se pliegan sólo en móvil. */
+    @media(max-width:720px){html.yk-head-mode header.yk-head .yk-ico .yk-ico-lbl{display:none}}
     /* La portada no tiene ⌘ Experto (Carlos, 15-oct-2026). En su hueco, la píldora de idioma
        (ENG pasa la portada a inglés; ESP la devuelve al español) con la caja de ☰ y ▤ con su
        glifo solo: 36 × 36 y, en móvil, 40 × 40. La letra baja a 12 px y el ancho se fija para
@@ -185,7 +186,7 @@
     </nav>
     <span class="private" data-yk-access="publico" title="Página pública" data-es-title="Página pública" data-en-title="Public page">○<span class="yk-access-txt" data-es=" Página pública" data-en=" Public page"> Página pública</span></span>
     <button type="button" class="yk-ico" id="ykAdvancedToggle" aria-controls="ykAdvancedRail" aria-expanded="false" title="▤ Avanzado"><span aria-hidden="true">▤</span><span class="yk-ico-lbl">Avanzado</span></button>
-    <button type="button" class="yk-ico yk-lang" id="ykLangToggle" data-yk-hueco-experto data-admira-compact-control lang="en" aria-label="ENG · Switch to English" title="Switch to English">ENG</button>
+    <button type="button" class="yk-ico yk-lang" id="ykLangToggle" data-yk-hueco-experto data-admira-compact-control lang="en" aria-label="EN · Switch to English" title="Switch to English">EN</button>
   </header>
   <div class="yk-slots" hidden>
     <div data-yk-slot="right" data-yk-label="Filtrar por pilar">

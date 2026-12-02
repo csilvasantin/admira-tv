@@ -30,7 +30,7 @@
 
   /* ============ TOPBAR con iconos cuadráticos ============ */
   .topbar{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;align-items:center;gap:12px;
-    padding:9px 12px;background:linear-gradient(180deg,rgba(6,10,15,.92),rgba(6,10,15,.55) 82%,transparent);
+    padding:calc(9px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 9px max(12px,env(safe-area-inset-left,0px));background:linear-gradient(180deg,rgba(6,10,15,.92),rgba(6,10,15,.55) 82%,transparent);
     -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
   .topbar .brand{font-weight:800;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--txt);white-space:nowrap}
   .topbar .brand b{color:var(--acc);text-shadow:0 0 12px rgba(61,240,138,.4)}
@@ -53,13 +53,27 @@
   .iconbtn.on{border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 0 16px -2px rgba(61,240,138,.5);background:linear-gradient(180deg,#0e1a16,#081210)}
   .iconbtn .gl{font-size:16px;line-height:1}
   .iconbtn .lbl{font-family:var(--mono);font-size:7.5px;letter-spacing:.08em;text-transform:uppercase}
+  /* Retícula canónica (#8073, Carlos 2-dic-2026): ☰ Opciones · ▤ Avanzado · ⌘ Experto con su rótulo, como la
+     cabecera yk-head de admira.studio y admira.store; la marca es el logotipo ADmiraNeXT y vuelve a la portada.
+     Los rótulos sólo se pliegan en móvil (≤720 px); a 1100 px siguen a la vista. */
+  .iconbtn{width:auto;min-width:40px;height:36px;flex-direction:row;gap:7px;padding:0 11px}
+  .iconbtn .gl{font:600 15px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  .iconbtn .lbl{font:600 13px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none;white-space:nowrap}
+  .topbar .brand .wm{color:var(--txt);text-decoration:none;text-transform:none;letter-spacing:.02em;font-size:15px}
+  .yk-wm-n{color:#FF3366}.yk-wm-e{color:#FFCC00}.yk-wm-x{color:#33FF99}.yk-wm-t{color:#FF33CC}
+  @media(max-width:720px){ .iconbtn{width:38px;min-width:38px;padding:0} .iconbtn .lbl{display:none} }
+  /* móvil estrecho y cubierta del Fold: la marca entera; el contador se queda en su número */
+  @media(max-width:480px){ .count .lab,.count .stamp{display:none} .topbar .brand b{display:none} .topbar{gap:8px} }
+  /* ⌘ Experto se redimensiona arrastrando su borde superior (se recuerda; doble clic lo devuelve). */
+  #panel-experto .rc-grip{position:sticky;top:0;z-index:3;height:9px;margin:0 0 -9px;cursor:ns-resize;touch-action:none;
+    background:linear-gradient(180deg,rgba(61,240,138,.35),transparent);border-radius:14px 14px 0 0}
   /* motivo 3-ventanas (patrón AdmiraNeXT) */
   .winmark{display:flex;gap:2px}
   .winmark i{width:6px;height:8px;border:1px solid currentColor;border-radius:1.5px;display:block;position:relative}
   .winmark i::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:currentColor;opacity:.6}
 
   /* ============ STAGE central scrollable (rejilla a pantalla completa) ============ */
-  .stage{position:fixed;inset:58px 0 0 0;overflow:auto;padding:8px 16px calc(28px + env(safe-area-inset-bottom));
+  .stage{position:fixed;inset:calc(58px + env(safe-area-inset-top,0px)) 0 0 0;overflow:auto;padding:8px 16px calc(28px + env(safe-area-inset-bottom));
     background:
       radial-gradient(120% 60% at 50% -8%,rgba(56,214,255,.06),transparent 60%),
       var(--bg)}
@@ -243,9 +257,9 @@
   .panel.open{display:block}
   @keyframes pin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
   /* opciones a la IZQUIERDA (vertical) */
-  #panel-opciones{top:54px;left:12px;width:290px;max-height:calc(100vh - 68px);overflow:hidden auto}
+  #panel-opciones{top:calc(54px + env(safe-area-inset-top,0px));left:12px;width:290px;max-height:calc(100vh - 68px);overflow:hidden auto}
   /* avanzados a la DERECHA (vertical) */
-  #panel-avanzado{top:54px;right:12px;width:310px;max-height:calc(100vh - 68px);overflow:hidden auto}
+  #panel-avanzado{top:calc(54px + env(safe-area-inset-top,0px));right:12px;width:310px;max-height:calc(100vh - 68px);overflow:hidden auto}
   /* experto ABAJO (horizontal) */
   #panel-experto{left:12px;right:12px;bottom:12px;max-height:46vh;overflow:hidden auto}
   .panel::-webkit-scrollbar{width:8px;height:8px}
@@ -304,13 +318,14 @@
 
   /* ============ responsive: paneles apilan como hojas ============ */
   @media(max-width:820px){
-    #panel-opciones,#panel-avanzado,#panel-experto{left:8px!important;right:8px!important;width:auto!important;top:auto;bottom:8px;max-height:74vh}
-    #panel-opciones{top:52px;bottom:auto}
+    #panel-opciones,#panel-avanzado,#panel-experto{left:8px!important;right:8px!important;width:auto!important;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:74vh}
+    #panel-opciones{top:calc(52px + env(safe-area-inset-top,0px));bottom:auto}
     .exp-cols{grid-template-columns:1fr}
     .exp-cols .grp{border-right:0;border-bottom:1px solid var(--line)}
     .exp-cols .grp:last-child{border-bottom:0}
-    .topbar .sub,.topbar .center-ttl{display:none}
-    .iconbtn{width:38px;height:38px}
+    .topbar .sub,.topbar .center-ttl .sub,.topbar .center-ttl .rolebadge{display:none}
+    .topbar .center-ttl{flex:0 1 auto}
+    .iconbtn{height:38px}
   }
   .shotint{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;color:var(--dim);margin:4px 0}
   .shotint select,.shotint input{background:transparent;color:inherit;border:1px solid rgba(255,255,255,.18);border-radius:6px;font:inherit;padding:3px 5px}
@@ -322,21 +337,20 @@
   <div class="topbar">
     <div class="cluster left">
       <button class="iconbtn" id="ic-opciones" aria-pressed="false" title="Opciones — filtros, orden, refresco">
-        <span class="winmark"><i></i><i></i><i></i></span>
-        <span class="lbl">Opciones</span>
+        <span class="gl" aria-hidden="true">☰</span><span class="lbl">Opciones</span>
       </button>
     </div>
-    <span class="brand center-ttl">ADMIRA.TV · <b>REMOTE CONTROL</b><span class="rolebadge" id="roleBadge">comprobando rol…</span> <span class="sub">— Flota que emite el canal · mando con doble acuse</span></span>
+    <span class="brand center-ttl"><a class="wm" href="/" aria-label="ADmiraNeXT · Inicio de admira.tv"><span class="yk-wm-admira">ADmira</span><span class="yk-wm-n">N</span><span class="yk-wm-e">e</span><span class="yk-wm-x">X</span><span class="yk-wm-t">T</span></a> · <b>REMOTE CONTROL</b><span class="rolebadge" id="roleBadge">comprobando rol…</span> <span class="sub">— Flota que emite el canal · mando con doble acuse</span></span>
     <div class="cluster right">
       <div class="count">
         <div class="big"><span id="cOn">·</span><span class="off"> / <span id="cTot">·</span></span> <span class="lab">online/total</span></div>
         <div class="stamp" id="stamp"></div>
       </div>
       <button class="iconbtn" id="ic-avanzado" aria-pressed="false" title="Avanzados — comando en lote, umbral online, campos técnicos">
-        <span class="gl">◫</span><span class="lbl">Avanzado</span>
+        <span class="gl" aria-hidden="true">▤</span><span class="lbl">Avanzado</span>
       </button>
       <button class="iconbtn" id="ic-experto" aria-pressed="false" title="Experto — consola, JSON crudo, colas">
-        <span class="gl">⚙</span><span class="lbl">Experto</span>
+        <span class="gl" aria-hidden="true">⌘</span><span class="lbl">Experto</span>
       </button>
     </div>
   </div>
@@ -495,6 +509,7 @@
 
   <!-- ============ PANEL EXPERTO (inferior, horizontal) ============ -->
   <div class="panel" id="panel-experto">
+    <div class="rc-grip" id="rcGrip" title="Arrastra para cambiar la altura · doble clic: altura por defecto" aria-hidden="true"></div>
     <div class="phead">Modo experto · consola · JSON · colas <button class="x" data-close="ic-experto" aria-label="Cerrar">✕</button></div>
     <div class="exp-cols">
       <div class="grp">
@@ -1394,11 +1409,23 @@
   // ═══ PANELES PLEGABLES · toggles + localStorage (TODO PLEGADO por defecto) ═══
   const PANELS={ 'ic-opciones':'panel-opciones', 'ic-avanzado':'panel-avanzado', 'ic-experto':'panel-experto' };
   const LS_KEY='rc_panels_v1';
-  function savePanels(){ const st={}; for(const ic in PANELS){ st[ic]=$(ic).classList.contains('on'); } try{ localStorage.setItem(LS_KEY,JSON.stringify(st)); }catch(e){} }
-  function setPanel(ic,open){ const btn=$(ic),pan=$(PANELS[ic]); btn.classList.toggle('on',open); btn.setAttribute('aria-pressed',open?'true':'false'); pan.classList.toggle('open',open); savePanels(); }
+  function setPanel(ic,open){ const btn=$(ic),pan=$(PANELS[ic]); btn.classList.toggle('on',open); btn.setAttribute('aria-pressed',open?'true':'false'); pan.classList.toggle('open',open); }
   for(const ic in PANELS){ (function(id){ $(id).addEventListener('click',()=>setPanel(id,!$(id).classList.contains('on'))); })(ic); }
   [].forEach.call(document.querySelectorAll('.phead .x'),x=>x.addEventListener('click',()=>setPanel(x.dataset.close,false)));
-  (function restorePanels(){ let st={}; try{ st=JSON.parse(localStorage.getItem(LS_KEY)||'{}')||{}; }catch(e){} for(const ic in PANELS){ if(st[ic]) setPanel(ic,true); } })();
+  // Canon (#8073): los paneles entran cerrados en cada visita, como en el resto de la suite.
+  try{ localStorage.removeItem(LS_KEY); }catch(e){}
+  // ⌘ Experto: altura ajustable arrastrando el borde superior; se recuerda y el doble clic la devuelve.
+  (function gripExperto(){
+    const pan=$('panel-experto'), grip=$('rcGrip'), K='rc_experto_h'; if(!pan||!grip) return;
+    const aplica=h=>{ if(h){ const v=Math.max(140,Math.min(window.innerHeight-70,h)); pan.style.height=v+'px'; pan.style.maxHeight='none'; } else { pan.style.height=''; pan.style.maxHeight=''; } };
+    try{ aplica(Number(localStorage.getItem(K))||0); }catch(e){}
+    grip.addEventListener('pointerdown',ev=>{ ev.preventDefault(); grip.setPointerCapture(ev.pointerId);
+      const y0=ev.clientY, h0=pan.getBoundingClientRect().height;
+      const mueve=e=>aplica(h0+(y0-e.clientY));
+      const suelta=()=>{ grip.removeEventListener('pointermove',mueve); try{ localStorage.setItem(K,String(Math.round(pan.getBoundingClientRect().height))); }catch(e){} };
+      grip.addEventListener('pointermove',mueve); grip.addEventListener('pointerup',suelta,{once:true}); grip.addEventListener('pointercancel',suelta,{once:true}); });
+    grip.addEventListener('dblclick',()=>{ aplica(0); try{ localStorage.removeItem(K); }catch(e){} });
+  })();
 
   // ═══ TIMER de refresco ═══
   let timer=null;

@@ -3,7 +3,7 @@
 // logotipo oficial, ☰ Opciones · ▤ Avanzado con su rótulo en el HTML, el armazón canónico de
 // admiranext.com (copia en /admiranext-frame.*) y la portada intacta debajo.
 // Desde el 15-oct-2026 la portada NO tiene ⌘ Experto (Carlos: «la primera página no tiene
-// modo Experto»): en su hueco va la píldora de idioma ENG/ESP (portada-idioma.test.mjs).
+// modo Experto»): en su hueco va la píldora de idioma EN/ES (portada-idioma.test.mjs, #8073).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -35,10 +35,10 @@ test('☰ Opciones y ▤ Avanzado llevan su rótulo en el HTML y el armazón los
 
 test('la portada no tiene ⌘ Experto: en su hueco, la píldora de idioma', () => {
   assert.doesNotMatch(home, /ykExpertToggle|ykExpertRail|ADMIRA_FRAME_VERBS|experto-verbos-suite|suite\/loader\.js/);
-  // La píldora va en la cabecera, justo detrás de ▤ (el sitio de ⌘), y empieza en «ENG».
+  // La píldora va en la cabecera, justo detrás de ▤ (el sitio de ⌘); en el HTML dice «EN» (#8073).
   const cabecera = home.match(/<header class="yk-head" data-yk-head>[\s\S]*?<\/header>/)[0];
   assert.doesNotMatch(cabecera, /⌘|Experto/);
-  assert.match(cabecera, /id="ykAdvancedToggle"[^\n]*<\/button>\n\s*<button type="button" class="yk-ico yk-lang" id="ykLangToggle"[^>]*>ENG<\/button>\n\s*<\/header>/);
+  assert.match(cabecera, /id="ykAdvancedToggle"[^\n]*<\/button>\n\s*<button type="button" class="yk-ico yk-lang" id="ykLangToggle"[^>]*>EN<\/button>\n\s*<\/header>/);
   // El armazón: sin ⌘ no crea ni reutiliza su botón, ni la franja, ni el CLI, ni carga la suite.
   assert.match(js, /var sinExperto = body\.dataset\.ykExperto === 'off';/);
   assert.match(js, /var LADOS = sinExperto \? \['left', 'right'\] : \['left', 'right', 'bottom'\];/);

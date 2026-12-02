@@ -25,21 +25,22 @@
   var doc = G.document;
   if (!doc || G.AdmiraPortadaIdioma) return;
   var root = doc.documentElement;
-  var CLAVE = 'admtv-lang';
+  var CLAVE = 'nv-lang';            // #8073: idioma único de admira.tv (antes admtv-lang)
+  var ANTIGUA = 'admtv-lang';
 
   // ?lang=en|es → admtv-lang → español. No toca el DOM (la prueba la llama suelta).
   function resolver(search, guardado) {
     var q = '';
     try { q = String(new URLSearchParams(String(search || '')).get('lang') || '').toLowerCase(); } catch (_) { q = ''; }
     if (q === 'en' || q === 'es') return q;
-    return guardado === 'en' || guardado === 'es' ? guardado : 'es';
+    return guardado === 'en' || guardado === 'es' ? guardado : 'en';   // #8073: inglés por defecto
   }
   function deLaUrl() {
     var q = '';
     try { q = String(new URLSearchParams(G.location.search).get('lang') || '').toLowerCase(); } catch (_) { q = ''; }
     return q === 'en' || q === 'es';
   }
-  function leer() { try { return G.localStorage.getItem(CLAVE); } catch (_) { return null; } }
+  function leer() { try { return G.localStorage.getItem(CLAVE) || G.localStorage.getItem(ANTIGUA); } catch (_) { return null; } }
   function guardar(l) { try { G.localStorage.setItem(CLAVE, l); } catch (_) { /* sin almacenamiento */ } }
 
   // La navegación de la barra (y su copia en ☰), por href: [es, en].
@@ -62,8 +63,8 @@
   ];
   // La píldora dice el idioma AL QUE lleva, en ese idioma.
   var PILDORA = {
-    es: {texto: 'ENG', lang: 'en', label: 'ENG · Switch to English', title: 'Switch to English'},
-    en: {texto: 'ESP', lang: 'es', label: 'ESP · Cambiar a español', title: 'Cambiar a español'}
+    es: {texto: 'EN', lang: 'en', label: 'EN · Switch to English', title: 'Switch to English'},
+    en: {texto: 'ES', lang: 'es', label: 'ES · Cambiar a español', title: 'Cambiar a español'}
   };
 
   function cada(sel, fn) { Array.prototype.forEach.call(doc.querySelectorAll(sel), fn); }

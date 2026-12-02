@@ -31,13 +31,13 @@
   const MUSIC = {campanas: '/media/intro-tv/musica-campanas.mp4', pulso: '/media/intro-tv/musica-pulso.mp4'};
   const BRAND_KEY = 'mb:marca';
   const BRAND_OFF = ['off', 'admira', 'ninguna', 'ninguno', 'none', 'default', 'apagar', 'quitar', 'reset'];
-  const LANG_KEY = 'admtv-lang';
+  const LANG_KEY = 'nv-lang';   // #8073: idioma único de admira.tv (antes admtv-lang)
   // Como assets/portada-idioma.js: ?lang=es|en → la preferencia guardada (admtv-lang) → español.
   function resolveLang(search, stored) {
     let q = '';
     try { q = String(new URLSearchParams(String(search || '')).get('lang') || '').toLowerCase(); } catch (_) {}
     if (q === 'en' || q === 'es') return q;
-    return stored === 'en' || stored === 'es' ? stored : 'es';
+    return stored === 'en' || stored === 'es' ? stored : 'en';   // #8073: inglés por defecto
   }
   const has = lang => Object.prototype.hasOwnProperty.call(SOURCES, lang);
   const LABELS = {
@@ -109,7 +109,7 @@
       if (!shouldShow({search: win.location.search, lang, reducedMotion, seen: seenNow().includes(lang), brand: activeBrand(win.location.search, read(BRAND_KEY))})) return;
       current = open(win, lang, shown => { markSeen(shown); current = null; });
     };
-    tryOpen(resolveLang(win.location.search, (() => { try { return storage(win, 'localStorage').getItem(LANG_KEY); } catch (_) { return ''; } })()));
+    tryOpen(resolveLang(win.location.search, (() => { try { return storage(win, 'localStorage').getItem(LANG_KEY) || storage(win, 'localStorage').getItem('admtv-lang'); } catch (_) { return ''; } })()));
     // Al pasar a otro idioma: con la intro en marcha cambia el vídeo; si no, sale en ese idioma si aún no se ha visto en él.
     win.addEventListener('admira:languagechange', ev => {
       const next = String((ev && ev.detail && ev.detail.lang) || '').toLowerCase();
