@@ -1,4 +1,4 @@
-import {installDemoSetup} from './demo-setup.mjs?v=demo-setup-1';
+import {installDemoSetup} from './demo-setup.mjs?v=demo-setup-2';
 import {DirectionCounter,DEFAULT_DIRECTION_AXIS,validDirectionAxis,audienceSnapshot} from './audience-session.mjs?v=audience-session-1';
 import {installXpaceLink} from './xpace-link.mjs?v=normal-tabs-1';
 import {CLASSES, SNAPSHOT_TTL, PRESENCE_GRACE, PassageTracker, PassageCounts, validRect, validQuad, quadMatrix} from './core.mjs';
@@ -38,6 +38,7 @@ const cutoutJob=new CutoutJob();
 let segmenter=null,cutoutsEnabled=false,cutoutLoading=false,segmentInput=null,pendingCutout=null,cutoutExpiryTimer=0;
 let stream=null, generation=0, analyzing=false, busy=false, loopTimer=0, expiryTimer=0;
 let captureRequest=null;
+let startOnSourceSize=false;
 let analysisRequested=false,suspendedReason=null,recoveryTimer=0,recoveryVideoTime=-1,sourceMuted=false,inferences=0;
 let sourcePlayPending=null,sourcePlayRetryAt=0;
 let modelPhase='',modelError='';
@@ -207,6 +208,7 @@ function clearCapture(message='Sin capturas'){
 }
 function pause(message){
   cancelCapture();
+  startOnSourceSize=false;
   clearTimeout(cameraPreviewTimer);cameraPreviewTimer=0;previewVideoTime=-1;
   xpace.cameraOff();
   xpace.trafficOff();
@@ -239,7 +241,7 @@ function scheduleRecovery(){
 function suspendAnalysis(reason,message){
   // Choosing the shared tab can hide this page. That is not a cancellation of
   // the user's picker; availability is checked again before inference starts.
-  if(captureRequest&&!analysisRequested){controls();return;}
+  if((captureRequest||startOnSourceSize)&&!analysisRequested){controls();return;}
   const wanted=analysisRequested;
   pause(wanted?message:undefined);
   if(!wanted)return;
@@ -295,7 +297,7 @@ async function waitForCaptureDimensions(request){
   try{return await Promise.race([dimensions,request.cancelled]);}
   finally{clearTimeout(timer);scene.removeEventListener('loadedmetadata',ready);scene.removeEventListener('resize',ready);}
 }
-async function connectSource(startWhenReady=false){
+async function connectSource(startWhenReady=false,startAfterMetadataTimeout=false){
   if(stream||captureRequest||busy)return;
   if(!navigator.mediaDevices?.getDisplayMedia){status('Este navegador no permite compartir pestañas aquí. Abre esta vista en Chrome de escritorio, por HTTPS o localhost.');return;}
   const request={selected:null};request.cancelled=new Promise(resolve=>{request.cancel=()=>resolve(false);});
@@ -331,7 +333,10 @@ async function connectSource(startWhenReady=false){
     if(startWhenReady&&!roiReady&&sourceDimensions){
       startCalibration('roi');
       status('Cámara conectada sin un encuadre compatible completo. Marca las esquinas superior izquierda e inferior derecha de Puerta Cam; después pulsa Iniciar análisis. El iPad y la pantalla son opcionales.');
-    }else status(roiReady?'Preset cargado. Comprueba que la zona de cámara coincide con la vista; pulsa Iniciar análisis cuando quieras.':!sourceDimensions?'Pestaña conectada; esperando vídeo para recuperar el encuadre. Cuando esté listo, pulsa Iniciar análisis.':'Pestaña conectada. Marca la zona de cámara y pulsa Iniciar análisis. El iPad y la pantalla son opcionales. No se analiza todavía.');
+    }else if(!sourceDimensions){
+      startOnSourceSize=startAfterMetadataTimeout;
+      status('Pestaña conectada; esperando vídeo para recuperar el encuadre.');
+    }else status(roiReady?'Preset cargado. Comprueba que la zona de cámara coincide con la vista; pulsa Iniciar análisis cuando quieras.':'Pestaña conectada. Marca la zona de cámara y pulsa Iniciar análisis. El iPad y la pantalla son opcionales. No se analiza todavía.');
   }catch(error){
     // A cancelled/older picker must never disconnect a newer capture or replace
     // its status. Its tracks are stopped when the browser eventually returns.
@@ -372,6 +377,11 @@ function updateSourceSize(){
   if((first&&!calibration)||(changed&&!wasCalibrating&&!roiReady&&!tabletReady&&!signageReady))restorePreset();
   sourceSize=next;stage.style.aspectRatio=`${scene.videoWidth} / ${scene.videoHeight}`;
   $('source-info').textContent=`PESTAÑA COMPARTIDA · ${next}`;layout();controls();
+  if(startOnSourceSize){
+    startOnSourceSize=false;
+    if(roiReady)void startAnalysis();
+    else startCalibration('roi');
+  }
 }
 scene.addEventListener('resize',updateSourceSize);
 
@@ -691,10 +701,11 @@ window.addEventListener('pagehide',()=>{clearTimeout(historyTimer);twins.clear()
 history.sync();
 tabletIdle();renderCounts();controls();
 
-installDemoSetup({document,window,prepareDetector:prepareModel,resumePlayer:()=>signage.resume(),share:()=>connectSource(true),startAnalysis:()=>startAnalysis(),snapshot:()=>({
+const demoSetup=installDemoSetup({document,window,prepareDetector:prepareModel,resumePlayer:()=>signage.resume(),share:()=>connectSource(true,true),startAnalysis:()=>startAnalysis(),snapshot:()=>({
   connected:!!stream,capturing:!!captureRequest,sourceMuted,videoReady:scene.readyState>=2,videoTime:scene.currentTime,
   framing:roiReady&&!calibration,calibrating:!!calibration,statusMessage:$('status').textContent,detector:!!model,modelError,analyzing,analysisRequested,player:signage.snapshot()
 })});
+void demoSetup.warmDetector();
 
 // Existing fragment links still reach their controls after moving into native panels.
 function revealQuadraticFragment(hash){

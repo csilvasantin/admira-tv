@@ -7,7 +7,7 @@ import {PRESET_KEY} from './preset.mjs';
 let serial=0;
 const cleanups=[];
 afterEach(async()=>{for(const cleanup of cleanups.splice(0))await cleanup();});
-async function fixture({surface='browser',denied=false,captureError=null,slowLoad=false,slowCapture=false,slowPlay=false,segment,storage,sourceWidth=1280,sourceHeight=720,twin=false}={}){
+async function fixture({surface='browser',denied=false,captureError=null,slowLoad=false,slowCapture=false,slowPlay=false,segment,storage,sourceWidth=1280,sourceHeight=720,twin=false,tfReady=async()=>{}}={}){
   const nodes=new Map();
   class Element {
     get ownerDocument(){return doc;}
@@ -23,7 +23,7 @@ async function fixture({surface='browser',denied=false,captureError=null,slowLoa
   }
   const get=id=>nodes.get(id)||new Element(id);
   const doc=new Element();doc.hidden=false;doc.getElementById=get;doc.createElement=tag=>{const e=Object.assign(new Element(),{tagName:tag});if(tag==='iframe'){e.sent=[];e.contentWindow={postMessage:(data,origin)=>e.sent.push({data,origin})};}return e;};doc.head=new Element();
-  const win=new Element();win.tf={ready:async()=>{},getBackend:()=> 'fixture',io:{http:()=>({load:async()=>({})})}};
+  const win=new Element();win.tf={ready:tfReady,getBackend:()=> 'fixture',io:{http:()=>({load:async()=>({})})}};
   const twinSent=[],twinPeer={closed:false,postMessage:data=>twinSent.push(data)};
   if(twin){
     win.location={origin:'https://admira.tv',search:'?twinOrigin=https%3A%2F%2Fwww.xpaceos.com&twinSession=00000000-0000-0000-0000-000000000001'};
@@ -143,6 +143,18 @@ test('a picker-induced hidden page retains the request but waits for available v
   f.finishCapture();await starting;
   assert.equal(f.track.stopped,false);assert.equal(f.detections.length,0);assert.match(f.get('analysis-health').textContent,/reanudación automática/);
   f.doc.hidden=false;await f.doc.emit('visibilitychange');f.get('scene').currentTime++;t.mock.timers.tick(500);await flush();
+  assert.equal(f.detections.length,1);assert.equal(f.captures.length,1);
+});
+test('demo starts with saved framing even when dimensions first arrive after the metadata timeout',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=await fixture({storage:savedFraming(),sourceWidth:0,sourceHeight:0});
+  const sharing=f.get('demo-share').emit('click');await flush();
+  t.mock.timers.tick(10000);await sharing;
+  assert.equal(f.get('connection').textContent,'Pestaña conectada');
+  assert.equal(f.detections.length,0);
+  f.get('scene').videoWidth=1280;f.get('scene').videoHeight=720;
+  await f.get('scene').emit('resize');await flush();
+  assert.equal(f.get('connection').textContent,'Analizando');
   assert.equal(f.detections.length,1);assert.equal(f.captures.length,1);
 });
 test('disconnect cancels a pending video play or metadata wait and late readiness cannot start analysis',async()=>{
@@ -849,8 +861,7 @@ test('camera-only analysis recovers on fresh video without a tablet and manual p
 
 test('a stalled engine stops preparing with a retryable error while preserving camera and framing',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
-  const f=await fixture({storage:savedFraming({tablet:false})});
-  f.win.tf.ready=()=>new Promise(()=>{});
+  const f=await fixture({storage:savedFraming({tablet:false}),tfReady:()=>new Promise(()=>{})});
   await f.get('connect').emit('click');const source=f.get('scene').srcObject;
   const starting=f.get('analyze').emit('click');await flush();
   assert.match(f.get('analysis-health').textContent,/Inicializando motor/);
