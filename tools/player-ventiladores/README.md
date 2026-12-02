@@ -228,3 +228,14 @@ Interruptor: variable del Worker `AUTOMATICO_TAGS` (`"1"` encendido, `"0"` apaga
 del aviso del puente, lee `https://stock.admira.store/stock/index.json`. `/estado` trae `version`, la marca `tags: 'con-automatico'`
 y `automatico` (activo, revisado, fijos, directo, último cambio, error). Pruebas: `rutas-tags.test.mjs` y `nube-pc-cocina/test/`.
 Este `worker.mjs` recupera en git lo que estaba desplegado (DO `pc-cocina-4`, versión `2026-11-06.4-cada`, Stream Deck), que no estaba en el repo.
+
+## Demo Ventiladores: la playlist de antes vuelve siempre (2-dic-2026 · t155u)
+
+`POST /demo` (solo la función de admira.store, con el pase «consejo» de la demo del Win95) en los dos Workers:
+
+- `{accion:'activar', escena}` guarda la escena que había (instantánea `demo` en el Durable Object) y pone la de la demo.
+  Activar otra vez no pisa la instantánea con la demo ni reinicia los ventiladores.
+- `{accion:'desactivar', previo?}` devuelve la instantánea (desde cualquier navegador) y la borra. `previo` solo se usa si el
+  servidor no tiene instantánea (demo activada con la versión anterior).
+- `/estado` lleva `demo:{activa,desde,conPrevio}` (sin correos). En AdmiraNeXT05 el automático por tags espera mientras la demo esté
+  activa (máx. 12 h) y, al desactivar, recoge lo que llegó. Código en `demo-previo.mjs`.
