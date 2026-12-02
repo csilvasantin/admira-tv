@@ -27,6 +27,41 @@
  * Gestión de acceso: en caliente desde admira.tv/users/.
  */
 (function () {
+  // ===== FLOTA CON CREDENCIAL (encargo #8073, 2-dic-2026) =====
+  // api.admira.store ya no da a cualquiera la IP del player, el equipo ni el User-Agent (/signage/screens y
+  // GET /signage/now). Los paneles de admira.tv sí los necesitan (enlace por ?machine=, ficha del equipo):
+  // sus lecturas de flota llevan el token de la sesión (/auth/api-token, 15 min), que la API comprueba en
+  // https://admira.tv/auth/verify. Sin sesión o sin token, la lectura sale igual y llega sin esos datos.
+  (function () {
+    var f0 = window.fetch; if (!f0) return;
+    var FLOTA = /^https:\/\/api\.admira\.store\/signage\/(screens|now)(?:\?|$)/;
+    var vivo = null, hasta = 0, pidiendo = null;
+    function token() {
+      if (vivo && Date.now() < hasta) return Promise.resolve(vivo);
+      if (pidiendo) return pidiendo;
+      pidiendo = f0.call(window, "/auth/api-token", { credentials: "same-origin", cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; }, function () { return null; })
+        .then(function (d) {
+          pidiendo = null;
+          if (d && d.ok && d.token) { vivo = d.token; hasta = Math.min(Date.now() + 10 * 60 * 1000, (Number(d.exp) || 0) * 1000 - 60 * 1000); return vivo; }
+          vivo = null; hasta = Date.now() + 60 * 1000; return null;   // sin token: no insistir en cada lectura
+        }, function () { pidiendo = null; return null; });
+      return pidiendo;
+    }
+    window.fetch = function (input, init) {
+      var url = String(input && input.url || input);
+      var metodo = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+      if (metodo !== "GET" || !FLOTA.test(url) || typeof input !== "string") return f0.apply(this, arguments);
+      var self = this;
+      return token().then(function (t) {
+        if (!t) return f0.call(self, input, init);
+        var h = new Headers((init && init.headers) || {});
+        if (!h.has("Authorization")) h.set("Authorization", "Bearer " + t);
+        return f0.call(self, input, Object.assign({}, init || {}, { headers: h }));
+      });
+    };
+  })();
+
   // ===== CONFIG =====
   var CLIENT_ID = "861856772040-e1ri6kpu6maagtb6crdfbb923hsaalgb.apps.googleusercontent.com";
   var LOGIN_URI = "https://admira.tv/auth/callback";
