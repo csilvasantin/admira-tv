@@ -8,6 +8,7 @@
 // escrituras de KV, que en octubre llegaron al tope diario de la cuenta.
 import { DurableObject } from 'cloudflare:workers';
 import { normalizarEscena, normalizarLuz } from '../escena.mjs';
+import { rutaDemo, resumenDemo, pausaAutomatico } from '../demo-previo.mjs';
 import { normalizarReposo } from './streamdeck-reposo.mjs';
 import { lanzaderaEstado } from './lanzadera-estado.mjs';
 
@@ -71,7 +72,8 @@ export class Supercomputer extends DurableObject {
       if (url.pathname === '/estado' && metodo === 'GET') {
         const ahora = Date.now();
         return json({ ok: true, ahora, deseado: await this.deseado(), informe: this.informe, visto: this.visto,
-          enLinea: ahora - this.visto < 15000, miniaturas: [...this.miniaturas.keys()] });
+          enLinea: ahora - this.visto < 15000, miniaturas: [...this.miniaturas.keys()],
+          demo: resumenDemo(await this.ctx.storage.get('demo')) });
       }
       const mini = /^\/miniatura\/([1-9])\.jpg$/.exec(url.pathname);
       if (mini && metodo === 'GET') {
@@ -92,6 +94,11 @@ export class Supercomputer extends DurableObject {
         const deseado = { ...actual, ...cambio, revision, por: usuario, at: Date.now() };
         await this.ctx.storage.put('deseado', deseado);
         return json({ ok: true, deseado });
+      }
+      // Demo Ventiladores del Win95 (2-dic-2026 · t155u): la instantánea de «lo que sonaba antes» vive aquí, no en el navegador.
+      if (url.pathname === '/demo' && metodo === 'POST') {
+        const r = await rutaDemo(this.ctx.storage, await request.json(), { normalizarEscena, informe: this.informe, usuario });
+        return json(r.cuerpo, r.status);
       }
       // Stream Deck XL de AdmiraNeXT01 (antes METAHUMAN): el puente lee el perfil activo de Elgato y sube la cara (atlas 8×4).
       if (url.pathname === '/streamdeck' && metodo === 'POST') {

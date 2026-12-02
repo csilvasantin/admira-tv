@@ -14,6 +14,7 @@
 // #AdmiraMediaPlayer (directo) y #AdmiraNeXT05 #ventiladorN (superdirecto). Se apaga poniendo la variable a "0".
 import { DurableObject } from 'cloudflare:workers';
 import { normalizarEscena, normalizarLuz } from '../escena.mjs';
+import { rutaDemo, resumenDemo, pausaAutomatico } from '../demo-previo.mjs';
 import { planificar } from '../rutas-tags.mjs';
 
 const json = (v, status = 200) => new Response(JSON.stringify(v), {
@@ -31,10 +32,10 @@ function igual(a, b) {
 
 // Sube con cada despliegue: el Worker se la pasa al DO y el DO se reinicia solo si la suya es más vieja
 // (tras desplegar, el DO de PC-COCINA siguió dos veces con el código viejo el 6-nov-2026).
-export const VERSION = '2026-12-02.1-ecualizador';
+export const VERSION = '2026-12-02.2-ecualizador';
 export const INDICE = 'https://stock.admira.store/stock/index.json';
 export const AUTOMATICO_MS = 30000;
-const MARCAS = { modos: 'con-secuencia', luces: 'con-galahad', secuencia: 'con-cada', tags: 'con-automatico' };
+const MARCAS = { modos: 'con-secuencia', luces: 'con-galahad', secuencia: 'con-cada', tags: 'con-automatico', demo: 'con-previo' };
 export const automaticoActivo = env => String(env?.AUTOMATICO_TAGS ?? '').trim() === '1';
 
 export default {
@@ -75,6 +76,8 @@ export class Supercomputer extends DurableObject {
         const indice = await r.json();
         const items = Array.isArray(indice?.items) ? indice.items : [];
         if (!items.length) throw new Error('índice vacío');
+        // Con la demo del Win95 activa, el automático espera: no pisa los retratos ni la instantánea de «lo de antes».
+        if (pausaAutomatico(await this.ctx.storage.get('demo'), ahora)) { this.error = ''; return; }
         const actual = (await this.deseado()) || {};
         const previo = (await this.ctx.storage.get('automatico')) || null;
         const { estado, escena } = planificar(previo, actual.escena || null, items, { fans: 7, ahora });
@@ -127,7 +130,7 @@ export class Supercomputer extends DurableObject {
         const ahora = Date.now();
         return json({ ok: true, ahora, deseado: await this.deseado(), informe: this.informe, visto: this.visto,
           enLinea: ahora - this.visto < 15000, miniaturas: [...this.miniaturas.keys()], ...MARCAS, version: VERSION,
-          automatico: await this.resumenAutomatico() });
+          automatico: await this.resumenAutomatico(), demo: resumenDemo(await this.ctx.storage.get('demo')) });
       }
       const mini = /^\/miniatura\/([1-9])\.jpg$/.exec(url.pathname);
       if (mini && metodo === 'GET') {
@@ -148,6 +151,11 @@ export class Supercomputer extends DurableObject {
         const deseado = { ...actual, ...cambio, revision, por: usuario, at: Date.now() };
         await this.ctx.storage.put('deseado', deseado);
         return json({ ok: true, deseado });
+      }
+      // Demo Ventiladores del Win95 (2-dic-2026 · t155u): la instantánea de «lo que sonaba antes» vive aquí, no en el navegador.
+      if (url.pathname === '/demo' && metodo === 'POST') {
+        const r = await rutaDemo(this.ctx.storage, await request.json(), { normalizarEscena, informe: this.informe, usuario });
+        return json(r.cuerpo, r.status);
       }
       // Stream Deck (lo que ya estaba desplegado): el puente sube la cara (atlas 8×4) y la ficha de las teclas.
       if (url.pathname === '/streamdeck' && metodo === 'POST') {

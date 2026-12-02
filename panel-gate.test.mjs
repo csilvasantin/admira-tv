@@ -13,13 +13,18 @@ const FUTURO = Date.now() + 3600_000;
 test("reconoce las páginas de panel con y sin barra, .html o index.html", () => {
   for (const p of ["/cms", "/cms/", "/cms.html", "/cms/calendar/", "/cms/calendar/index.html", "/remotecontrol/",
     "/mando", "/mando.html", "/users/", "/usuarios/", "/accesscontrol/", "/playlists/", "/emision/", "/emision/index.html",
-    "/programacion/sombra/", "/CMS/"]) assert.ok(panelDe(p), p);
+    "/programacion/sombra/", "/CMS/",
+    "/videoanalytics/xtore", "/videoanalytics/xtore/", "/videoanalytics/xtore/index.html",
+    "/videoanalytics/xtore/xtore.mjs", "/videoanalytics/xtore/philips-preview.mjs"]) assert.ok(panelDe(p), p);
   for (const p of ["/", "/canal", "/canal.html", "/player/", "/users/api/access", "/emision/aviso-parrilla.js",
-    "/api/emision", "/programacion/", "/auth/session", "/version.json", "/auth-gate.js"]) assert.equal(panelDe(p), null, p);
+    "/api/emision", "/programacion/", "/auth/session", "/version.json", "/auth-gate.js",
+    "/videoanalytics/", "/videoanalytics/index.html", "/videoanalytics/api/philips-preview",
+    "/api/virtual-players", "/api/audiencia-virtual"]) assert.equal(panelDe(p), null, p);
 });
 
 test("sin sesión: 401 con la verja (no el panel), sin caché", async () => {
-  for (const p of ["/cms", "/cms/calendar/", "/remotecontrol/", "/users/", "/playlists/", "/emision/", "/programacion/sombra/"]) {
+  for (const p of ["/cms", "/cms/calendar/", "/remotecontrol/", "/users/", "/playlists/", "/emision/", "/programacion/sombra/",
+    "/videoanalytics/xtore/", "/videoanalytics/xtore/xtore.mjs"]) {
     const r = await guardaPanel(req(p), env(null));
     assert.equal(r && r.status, 401, p);
     const html = await r.text();
@@ -32,6 +37,7 @@ test("sin sesión: 401 con la verja (no el panel), sin caché", async () => {
 
 test("con sesión viva pasa; caducada o lectura muerta no", async () => {
   assert.equal(await guardaPanel(req("/cms", { cookie: COOKIE }), env({ email: "a@b.c", expiresAt: FUTURO })), null);
+  assert.equal(await guardaPanel(req("/videoanalytics/xtore/", { cookie: COOKIE }), env({ email: "a@b.c", expiresAt: FUTURO })), null);
   assert.equal((await guardaPanel(req("/cms", { cookie: COOKIE }), env({ email: "a@b.c", expiresAt: Date.now() - 1 }))).status, 401);
   const lectura = env({ email: "lectura@x", lectura: true, sid: "s", expiresAt: FUTURO });
   assert.equal(await guardaPanel(req("/emision/", { cookie: COOKIE }), lectura, async () => true), null);
@@ -39,8 +45,11 @@ test("con sesión viva pasa; caducada o lectura muerta no", async () => {
 });
 
 test("el canal, las APIs y los POST no pasan por la verja de paneles", async () => {
-  for (const p of ["/canal", "/canal.html", "/player/", "/"]) assert.equal(await guardaPanel(req(p), env(null)), null, p);
+  for (const p of ["/canal", "/canal.html", "/player/", "/", "/videoanalytics/", "/videoanalytics/api/philips-preview"]) {
+    assert.equal(await guardaPanel(req(p), env(null)), null, p);
+  }
   assert.equal(await guardaPanel(req("/cms", { method: "POST" }), env(null)), null);
+  assert.equal(await guardaPanel(req("/videoanalytics/xtore/", { method: "POST" }), env(null)), null);
 });
 
 test("el middleware aplica la verja antes de seguir", () => {
