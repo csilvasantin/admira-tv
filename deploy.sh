@@ -79,8 +79,10 @@ fi
 jq -n --argjson novedades "$NOVEDADES_JSON" --arg version "$release" --arg deployedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
       --arg deployer "$ADMIRA_RELEASE_AGENT" --arg machine "$ADMIRA_RELEASE_MACHINE" \
       --arg signature "$ADMIRA_RELEASE_AGENT · $ADMIRA_RELEASE_MACHINE" --arg git "$git_full" \
-      '{version:$version,deployedAt:$deployedAt,deployer:$deployer,machine:$machine,signature:$signature,git:$git,gitShort:($git[0:7]),gitFull:$git,dirty:false,novedades:$novedades}' \
+      '{version:$version,deployedAt:$deployedAt,deployer:$deployer,signature:$deployer,git:$git,gitShort:($git[0:7]),gitFull:$git,dirty:false,novedades:$novedades}' \
       > version.json
+# Encargo #8073 (2-dic-2026): el version.json PÚBLICO ya no dice desde qué máquina se publicó.
+# La firma completa (agente · equipo) sigue exigiéndose arriba y queda en release-signature.json.
 echo "  ✓ $release · $ADMIRA_RELEASE_AGENT · $ADMIRA_RELEASE_MACHINE"
 
 # El service worker guarda el shell del canal en una cache cuyo nombre lleva el

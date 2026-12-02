@@ -1,5 +1,6 @@
 import { authHeaders } from "./_auth-session.js";
 import { lecturaBlocksWrite } from "./_lectura-guard.js";
+import { guardaPanel } from "./_panel-gate.js";
 
 // La sesión de solo lectura (encargo #5261) puede ver. No puede escribir en
 // ninguna ruta: playlist, usuarios, mando ni catálogo.
@@ -16,6 +17,8 @@ export const AUTH_FLOW = new Set(["/auth/challenge", "/auth/callback", "/auth/lo
 
 export async function onRequest(context) {
   const path = new URL(context.request.url).pathname;
+  const verja = await guardaPanel(context.request, context.env);
+  if (verja) return verja;
   if (!AUTH_FLOW.has(path) && await lecturaBlocksWrite(context.request, context.env)) {
     return Response.json({ ok: false, error: "solo_lectura" }, { status: 403, headers: authHeaders() });
   }

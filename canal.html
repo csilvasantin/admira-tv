@@ -23,6 +23,55 @@
   if(i) i.href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E';
 }catch(_){} })();
 </script>
+<script>
+/* PREVIO PÚBLICO (encargo #8073, Carlos 2-dic-2026). /canal?screen=<pantalla real> en cualquier pestaña se hacía pasar
+   por esa pantalla: reportaba emisión, recibía el mando y sonaba. Lo público es ahora un PREVIO: sin sonido, sin mando
+   y sin escribir nada a nombre de la pantalla. El canal OPERATIVO queda para: players nativos (token de UA), el WebView
+   de señalética Android, quien tiene sesión en admira.tv (o un equipo que la tuvo: queda dado de alta en adtv_operativo),
+   el previo de parrilla (?rundown, que ya no reporta) y los players virtuales de Xtore. ?previo=1 fuerza el previo.
+   Es la capa del navegador; el cierre de las escrituras en la API de flota va aparte. */
+(function(){ try{
+  var q=new URLSearchParams(location.search), ua=navigator.userAgent||'', LSK='adtv_operativo';
+  var nativo=/Admira(?:MacOS|Android|Windows|Linux)Player\/|Admira(?:TV|Player)\//i.test(ua) || (/Android/i.test(ua)&&/\bwv\b/i.test(ua));
+  var virtual=/^(?:xtore-)?virtual-[a-z0-9-]+$/.test(q.get('screen')||'');
+  var alta=false; try{ alta=!!localStorage.getItem(LSK); }catch(_){}
+  var forzado=q.get('previo')==='1';
+  if(!forzado && (nativo || virtual || q.get('rundown') || alta)) return;
+  window.__ADTV_PREVIO=true;
+  document.documentElement.setAttribute('data-previo','1');
+  // Nada se escribe a nombre de una pantalla y no se escucha al mando: se contesta en local, sin red.
+  var MANDO=/^https:\/\/(api\.admira\.store\/(locations\/(cmd|mode)|signage\/shot)|brain\.digitalavatar\.ai\/(locations|control))(\/|\?|$)/;
+  var f0=window.fetch;
+  if(f0) window.fetch=function(input,init){
+    var url=String(input&&input.url||input), m=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();
+    var mismo=url.charAt(0)==='/'&&url.charAt(1)!=='/' || url.indexOf(location.origin+'/')===0;
+    // /auth/session y el /ctx del visitante (su filtro de marca, ligado a SU sesión) no hablan por ninguna pantalla.
+    var leeSesion=mismo&&/^(?:https:\/\/[^/]+)?\/auth\/session(?:\?|$)/.test(url) || /^https:\/\/(api\.admira\.store|pixer-ctx-[a-z0-9-]+\.csilvasantin\.workers\.dev)\/ctx(?:\?|$)/.test(url);
+    if(!leeSesion && ((m!=='GET'&&m!=='HEAD') || MANDO.test(url))) return Promise.resolve(new Response('{"ok":false,"previo":true}',{status:403,headers:{'Content-Type':'application/json'}}));
+    // Leer la playlist con w/h/lang (o player=1) cuenta como «la pantalla se ha presentado» y reescribe su censo de
+    // etiquetas (functions/api/playlist.js · fromPlayer): el previo lee igual, pero sin presentarse.
+    if(mismo && typeof input==='string' && /^(?:https:\/\/[^/]+)?\/api\/(?:playlist|programacion)(?:\?|$)/.test(url)){
+      try{ var u=new URL(url,location.href); ['w','h','lang','player'].forEach(function(k){ u.searchParams.delete(k); }); arguments[0]=u.pathname+u.search; }catch(_){}
+    }
+    return f0.apply(this,arguments);
+  };
+  if(navigator.sendBeacon) navigator.sendBeacon=function(){ return true; };
+  // Sin sonido: cualquier medio que arranque o suba el volumen vuelve a silencio.
+  var calla=function(e){ var t=e.target; if(t&&'muted' in t&&!t.muted) t.muted=true; };
+  document.addEventListener('play',calla,true); document.addEventListener('volumechange',calla,true);
+  var rotulo=function(){ if(document.getElementById('adtv-previo')) return; var b=document.createElement('a');
+    b.id='adtv-previo'; b.href='/emision/'; b.setAttribute('data-adm-ok','1');
+    b.textContent='PREVIO · sin sonido ni mando';b.title='Previo público: sin sonido, sin mando y sin hablar en nombre de la pantalla. Entra con tu cuenta para el canal operativo.';
+    b.style.cssText='position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2147483000;background:rgba(5,8,12,.82);border:1px solid rgba(125,184,255,.55);color:#7db8ff;border-radius:999px;padding:4px 12px;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.06em;text-decoration:none;white-space:nowrap;max-width:calc(100vw - 140px);overflow:hidden;text-overflow:ellipsis';
+    document.body.appendChild(b); };
+  // Emisión limpia (?clean=1, p. ej. «En antena» de la portada): sin rótulo encima; sigue muda y sin mando.
+  if(q.get('clean')!=='1'){ if(document.body) rotulo(); else document.addEventListener('DOMContentLoaded',rotulo); }
+  // Con sesión en admira.tv este equipo pasa a operativo (y queda dado de alta).
+  if(!forzado) f0.call(window,'/auth/session',{credentials:'same-origin',cache:'no-store'}).then(function(r){
+    if(!r.ok) return; return r.json().then(function(d){ if(d&&d.ok&&!d.lectura){ try{ localStorage.setItem(LSK,JSON.stringify({at:Date.now()})); }catch(_){ return; } location.reload(); } });
+  }).catch(function(){});
+}catch(_){} })();
+</script>
 <meta name="description" content="Canal de cartelería vertical de Admira.tv: emite en bucle todo el media de Pixeria, con playlist, controles y configuración por pantalla/circuito.">
 <meta property="og:title" content="Admira.tv · Canal — en antena, en bucle">
 <meta property="og:description" content="Cartelería vertical: emite todo el Stock de Pixeria, segmentable por audiencia.">
@@ -958,6 +1007,7 @@ function freshBadge(txt){
   b.style.display=txt?'block':'none'; b.textContent=txt||'';
 }
 function applyAudio(){
+  if(window.__ADTV_PREVIO) muted=true;   // #8073: el previo público no suena
   if(mediaEl&&'muted'in mediaEl){ mediaEl.muted=muted; mediaEl.volume=volume; }
   $('mute').textContent=(muted||volume===0)?'🔇':(volume<0.5?'🔉':'🔊'); $('vol').value=volume;
   save('adtv_muted',muted?'1':'0'); save('adtv_vol',String(volume));
