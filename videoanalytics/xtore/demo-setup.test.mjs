@@ -18,16 +18,24 @@ function fixture({blocked=false,fail=false,pending=false}={}){
  return {controller,get,calls,twin,setState:s=>{state=s;},tick:ms=>{time+=ms;},finish:()=>resolve()};
 }
 test('prepare opens IEU synchronously, warms detector, reuses its tab and never requests capture itself',async()=>{
- const f=fixture({pending:true});const promise=f.get('prepare-demo').click();
+ const f=fixture({pending:true});f.setState({connected:false});
+ const warming=f.controller.warmDetector();
+ assert.equal(f.calls.model,1);assert.equal(f.calls.opened.length,0);assert.equal(f.calls.resume,0);
+ await f.get('prepare-demo').click();
  assert.deepEqual(f.calls.opened,[[DIGITAL_TWIN_URL,'xtore-demo-digitaltwin']]);assert.equal(f.calls.model,1);assert.equal(f.calls.resume,1);assert.equal(f.calls.share,0);
- await f.controller.prepare();assert.equal(f.calls.model,1);f.finish();await promise;
+ f.finish();await warming;
  const again=f.controller.prepare();assert.equal(f.calls.opened.length,1);assert.equal(f.calls.focus,1);f.finish();await again;
  f.get('demo-share').click();assert.equal(f.calls.share,1);
 });
 test('blocked popup and detector failure stay retryable without discarding existing capture',async()=>{
- const f=fixture({blocked:true,fail:true});await f.controller.prepare();
- assert.match(f.get('demo-open-status').textContent,/No se pudo abrir/);assert.equal(f.get('prepare-demo').disabled,false);assert.equal(f.calls.share,0);
- await f.controller.prepare();assert.equal(f.calls.model,2);
+ const f=fixture({blocked:true,fail:true});f.setState({connected:false,modelError:'network'});await f.controller.prepare();
+ assert.match(f.get('demo-open-status').textContent,/No se pudo abrir/);assert.equal(f.get('demo-retry-detector').disabled,false);assert.equal(f.calls.share,0);
+ await f.get('demo-retry-detector').click();assert.equal(f.calls.model,2);assert.equal(f.calls.opened.length,1);assert.equal(f.calls.resume,1);
+});
+test('prepare starts analysis for an already shared and framed camera without a popup or a new picker',async()=>{
+ const f=fixture();f.setState({...complete,analyzing:false});
+ await f.get('prepare-demo').click();
+ assert.equal(f.calls.analysis,1);assert.equal(f.calls.opened.length,0);assert.equal(f.calls.share,0);
 });
 test('a frozen source loses readiness even when the connection still exists; a new frame restores it',()=>{
  const f=fixture();assert.equal(f.controller.render().ready,true);

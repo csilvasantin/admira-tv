@@ -20,27 +20,37 @@ export function installDemoSetup({document,window,snapshot,prepareDetector,resum
     for(const [key,ok] of Object.entries(state.checks)){
       const node=$('demo-check-'+key);node.textContent=(ok?'✓ ':'○ ')+labels[key];node.classList.toggle('ready',ok);
     }
-    $('prepare-demo').disabled=preparing;
-    $('prepare-demo').textContent=preparing?'Preparando detector…':prepared?'Preparar de nuevo':'Preparar demo';
+    $('prepare-demo').textContent=prepared?'Preparar de nuevo':'Preparar demo';
     $('demo-share').disabled=!!s.capturing||!!s.connected;
     $('demo-share').textContent=s.capturing?'Seleccionando pestaña…':s.connected?'Pestaña compartida':'Compartir Puerta Cam';
     $('demo-retry-player').hidden=s.player?.running===true;
     $('demo-retry-detector').hidden=!s.modelError;
+    $('demo-retry-detector').disabled=preparing;
     $('demo-review').hidden=!s.connected||state.checks.framing;
     $('demo-start-analysis').hidden=!s.connected||!state.checks.framing||!s.detector||s.analyzing||s.analysisRequested;
     return state;
   }
-  async function prepare(){
+  async function warmDetector(){
     if(preparing)return;
+    preparing=true;render();
+    try{await prepareDetector();}catch{/* The detector status supplies a retry; capture remains untouched. */}
+    finally{preparing=false;render();}
+  }
+  async function prepare(){
+    const s=snapshot();
     shareMessage='';
     // Open synchronously from the gesture. Reuse only this setup's named tab.
     // IEU selects its own office/camera; no invented deep-link or device command.
-    if(!twin||twin.closed)twin=window.open(DIGITAL_TWIN_URL,'xtore-demo-digitaltwin');
-    else twin.focus();
-    $('demo-open-status').textContent=twin?'En Digital Twin: Store → Entrada → Puerta Cam → Ver stream. Vuelve aquí para compartir la pestaña.':'No se pudo abrir Digital Twin. Usa Abrir Digital Twin en Opciones y permite su apertura.';
-    resumePlayer();prepared=true;preparing=true;render();
-    try{await prepareDetector();}catch{/* The detector status supplies a retry; capture remains untouched. */}
-    finally{preparing=false;render();}
+    if(!s.connected&&!s.capturing){
+      if(!twin||twin.closed)twin=window.open(DIGITAL_TWIN_URL,'xtore-demo-digitaltwin');
+      else twin.focus();
+      $('demo-open-status').textContent=twin?'En Digital Twin: Store → Entrada → Puerta Cam → Ver stream. Vuelve aquí para compartir la pestaña.':'No se pudo abrir Digital Twin. Usa Abrir Digital Twin en Opciones y permite su apertura.';
+    }
+    resumePlayer();prepared=true;render();
+    if(s.connected&&s.framing&&!s.analysisRequested&&!s.analyzing){
+      await startAnalysis();
+      render();
+    }else await warmDetector();
   }
   $('prepare-demo').addEventListener('click',prepare);
   $('demo-share').addEventListener('click',async()=>{
@@ -49,11 +59,11 @@ export function installDemoSetup({document,window,snapshot,prepareDetector,resum
     finally{const s=snapshot();if(!s.connected&&!s.capturing)shareMessage=s.statusMessage||shareMessage||'No se ha compartido la pestaña. Puedes volver a intentarlo.';render();}
   });
   $('demo-retry-player').addEventListener('click',()=>{resumePlayer();render();});
-  $('demo-retry-detector').addEventListener('click',prepare);
+  $('demo-retry-detector').addEventListener('click',warmDetector);
   $('demo-review').addEventListener('click',()=>$('set-roi').click());
   $('demo-start-analysis').addEventListener('click',()=>startAnalysis());
   const timer=schedule(render,500);timer?.unref?.();
   window.addEventListener('pagehide',()=>cancel(timer));
   render();
-  return {prepare,render,dispose:()=>cancel(timer)};
+  return {prepare,warmDetector,render,dispose:()=>cancel(timer)};
 }
