@@ -5,11 +5,17 @@ import { cargaLuz } from './escena.mjs';
 
 const HID = createRequire(import.meta.url)('node-hid');
 
+// Rutas HID abiertas ahora mismo: al reabrir una pantalla caída no se toca la de otro ventilador.
+const abiertos = new Set();
+const REABRIR_MS = 3000;
+const candidatos = async () => (await HID.devicesAsync(VID, PID)).filter(d => d.interface === 0 || d.interface === -1);
+
 export class TlLcd {
   constructor(dev, info) {
     this.dev = dev; this.path = info.path;
     this.port = 0; this.index = 0; this.n = 0;
     this.busy = false; this.sent = 0; this.errors = 0; this.lastError = '';
+    this.reabriendo = false; this.reintento = 0; this.reconexiones = 0; this.ajustes = null;
   }
 
   async ask(cmd, payload) {
@@ -32,6 +38,7 @@ export class TlLcd {
   }
 
   async settings(brightness, degrees) {
+    this.ajustes = [brightness, degrees];
     await this.ask(CMD.LCD_CONTROL, settingsPayload(brightness, degrees));
   }
 
@@ -43,11 +50,41 @@ export class TlLcd {
       this.sent++;
     } catch (e) {
       this.errors++; this.lastError = String(e.message || e);
+      this.reabrir().catch(() => {});
       throw e;
     } finally { this.busy = false; }
   }
 
-  close() { try { this.dev.close(); } catch {} }
+  // La pantalla se cayó del USB (WriteFile 0x48F «el dispositivo no está conectado», AdmiraNeXT05, 1-dic-2026: el
+  // ventilador 3 falló 37.000 envíos seguidos): el descriptor abierto ya no sirve aunque la pantalla vuelva. Cada
+  // REABRIR_MS se intenta abrir de nuevo: primero por su ruta y luego entre las rutas libres, hasta dar con la que
+  // responde con este mismo puerto·índice. El número del ventilador no cambia.
+  async reabrir() {
+    if (this.reabriendo || Date.now() < this.reintento) return false;
+    this.reabriendo = true;
+    try {
+      try { this.dev.close(); } catch {}
+      abiertos.delete(this.path);
+      const infos = await candidatos();
+      const orden = [...infos.filter(d => d.path === this.path), ...infos.filter(d => d.path !== this.path && !abiertos.has(d.path))];
+      for (const info of orden) {
+        let dev;
+        try {
+          dev = await HID.HIDAsync.open(info.path, { nonExclusive: true });
+          await dev.write(buildPacket(CMD.READ_SERIAL, 0, 0));
+          const id = parseIdentity(await dev.read(3000));
+          if (id.port !== this.port || id.index !== this.index) { dev.close(); continue; }
+          this.dev = dev; this.path = info.path; abiertos.add(info.path); this.reconexiones++;
+          if (this.ajustes) await this.settings(...this.ajustes).catch(() => {});
+          console.log(JSON.stringify({ at: new Date().toISOString(), state: 'fan_reabierto', fan: this.n, port: this.port, index: this.index, veces: this.reconexiones }));
+          return true;
+        } catch { try { dev?.close(); } catch {} }
+      }
+      return false;
+    } finally { this.reabriendo = false; this.reintento = Date.now() + REABRIR_MS; }
+  }
+
+  close() { abiertos.delete(this.path); try { this.dev.close(); } catch {} }
 }
 
 // Controlador UNI FAN TL (USB 0416:7372): informe 0x01 de 64 bytes [0x01, cmd, 0, 0, 0, longitud, datos…].
@@ -112,7 +149,7 @@ export class Controlador {
 }
 
 export async function openFans() {
-  const infos = (await HID.devicesAsync(VID, PID)).filter(d => d.interface === 0 || d.interface === -1);
+  const infos = await candidatos();
   const fans = [];
   for (const info of infos) {
     let dev;
@@ -120,6 +157,7 @@ export async function openFans() {
       dev = await HID.HIDAsync.open(info.path, { nonExclusive: true });
       const fan = new TlLcd(dev, info);
       await fan.identify();
+      abiertos.add(info.path);
       fans.push(fan);
     } catch (e) {
       try { dev?.close(); } catch {}
