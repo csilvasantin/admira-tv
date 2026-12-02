@@ -15,7 +15,7 @@ test('only the exact canonical virtual screen receives four explicit music choic
     assert.deepEqual(rule.assets,[XTORE_MUSIC_ASSETS[rule.kind]]);
     assert.equal(rule.minCount,1);assert.equal(rule.gender,'any');assert.equal(rule.age,'any');
     assert.equal(rule.enabled,true);assert.equal(rule.musicOnly,true);assert.deepEqual(rule.conds,[]);
-    assert.equal(rule.startFraction,rule.kind==='bicycle'?0.5:undefined);
+    assert.equal(rule.startFraction,{car:0.004,motorcycle:0.004,bicycle:0.5}[rule.kind]);
   }
   assert.equal(matrix.default.assets,undefined);assert.equal(matrix.default.tag,'');
 });

@@ -8,6 +8,9 @@ export const XTORE_MUSIC_ASSETS=Object.freeze({
   motorcycle:'1786532932584-a1412h',
   bicycle:'1789214248874-j6qqjo', // Pixeria #998 — Azul y Negro: Me estoy volviendo loco.
 });
+// The car and motorcycle clip opens with 1.08 s of black in both Stock encodes.
+const START_FRACTION_BY_KIND=Object.freeze({car:0.004,motorcycle:0.004,bicycle:0.5});
+
 export function xtoreMusicRules(screen){
   if(screen!==XTORE_VIRTUAL_SCREEN)return null;
   return {
@@ -16,7 +19,7 @@ export function xtoreMusicRules(screen){
       id:`xtore-music-${kind}`,kind,enabled:true,minCount:1,
       gender:'any',age:'any',slot:'any',category:'any',tag:'',medio:'any',
       assets:[id],musicOnly:true,conds:[],join:'and',
-      ...(kind==='bicycle'?{startFraction:0.5}:{}),
+      ...(START_FRACTION_BY_KIND[kind]?{startFraction:START_FRACTION_BY_KIND[kind]}:{}),
     })),
     default:{category:'any',tag:'',medio:'any'},
   };

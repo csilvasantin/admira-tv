@@ -33,7 +33,7 @@
     get rules() { return rules; },
     ready: refresh().then(async()=>{
       if(enabled && pairing.source?.screen==='xtore-virtual-zapatillas'){
-        try { const music=await import('/assets/xtore-conditional-music.mjs'); rules=music.xtoreMusicRules(pairing.source.screen); }
+        try { const music=await import('/assets/xtore-conditional-music.mjs?v=2'); rules=music.xtoreMusicRules(pairing.source.screen); }
         catch(_){ console.warn('[Player virtual] Reglas musicales no disponibles.'); }
       }
     })
