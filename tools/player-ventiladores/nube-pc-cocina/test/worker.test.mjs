@@ -4,7 +4,7 @@ import worker, { Supercomputer, VERSION } from './worker.bundle.mjs';
 
 function montar(env, indice) {
   const mapa = new Map(), espera = [];
-  const ctx = { storage: { get: async k => structuredClone(mapa.get(k)), put: async (k, v) => { mapa.set(k, structuredClone(v)); } },
+  const ctx = { storage: { get: async k => structuredClone(mapa.get(k)), put: async (k, v) => { mapa.set(k, structuredClone(v)); }, delete: async k => { mapa.delete(k); } },
     waitUntil: p => espera.push(p), abort: () => { throw new Error('abort'); } };
   globalThis.fetch = async url => { assert.match(String(url), /stock\/index\.json/); return new Response(JSON.stringify(indice())); };
   const doo = new Supercomputer(ctx, env);
@@ -21,7 +21,7 @@ test('apagado: el aviso del puente no lee el Stock ni cambia nada', async () => 
   assert.equal(r.deseado.escena.modo, 'secuencia');
   assert.equal(m.espera.length, 0);
   const e = await estado(m.llamar);
-  assert.equal(e.version, VERSION); assert.equal(e.tags, 'con-automatico'); assert.equal(e.luces, 'con-galahad');
+  assert.equal(e.version, VERSION); assert.equal(e.tags, 'con-automatico'); assert.equal(e.demo.activa, false); assert.equal(e.luces, 'con-galahad');
   assert.equal(e.automatico.activo, false);
 });
 
@@ -59,4 +59,49 @@ test('un DO con versión vieja se reinicia', async () => {
   const m = montar({}, () => ({ items: [] }));
   const r = await m.doo.fetch(new Request('https://w/estado', { headers: { 'x-supercomputer-version': '9999' } })).catch(e => e);
   assert.match(String(r.message || ''), /abort/);
+});
+
+const demoPost = (llamar, cuerpo) => llamar('/demo', { method: 'POST', headers: { 'x-proxy-key': 'px', 'x-usuario': 'carlos@example.com' }, body: JSON.stringify(cuerpo) });
+const ESC_DEMO = { modo: 'independiente', ids: { 1: ['jobs'], 2: ['woz'] } };
+
+test('demo: /demo exige la clave del proxy, activa, aparece en /estado y desactivar devuelve la playlist', async () => {
+  const m = montar({ AUTOMATICO_TAGS: '0' }, () => ({ items: [] }));
+  await maquina(m.llamar, { modo: 'secuencia', piezas: ['a', 'b'] });
+  const sin = await m.llamar('/demo', { method: 'POST', body: '{}' });
+  assert.equal(sin.status, 401);
+  const a = await (await demoPost(m.llamar, { accion: 'activar', escena: ESC_DEMO })).json();
+  assert.equal(a.resultado, 'activada');
+  let e = await estado(m.llamar);
+  assert.equal(e.deseado.escena.modo, 'independiente');
+  assert.equal(e.demo.activa, true); assert.equal(e.demo.conPrevio, true);
+  assert.equal(JSON.stringify(e.demo).includes('carlos'), false);
+  assert.equal(e.demo.por, undefined);
+  await demoPost(m.llamar, { accion: 'activar', escena: ESC_DEMO });
+  const d = await (await demoPost(m.llamar, { accion: 'desactivar' })).json();
+  assert.equal(d.resultado, 'restaurada');
+  e = await estado(m.llamar);
+  assert.equal(e.deseado.escena.modo, 'secuencia');
+  assert.deepEqual(e.deseado.escena.piezas, ['a', 'b']);
+  assert.equal(e.demo.activa, false);
+});
+
+test('demo: con la demo activa el automático por tags espera; al desactivar vuelve a trabajar', async () => {
+  let items = [{ id: '1700000000000-viejo', type: 'video', url: 'https://x/v.mp4', tags: ['admiranext05', 'ventilador4'], createdAt: '2026-11-01T00:00:00Z' }];
+  const m = montar({ AUTOMATICO_TAGS: '1' }, () => ({ builtAt: 'b', items }));
+  await maquina(m.llamar, { modo: 'secuencia', piezas: ['p-1'] });
+  await Promise.all(m.espera);
+  await demoPost(m.llamar, { accion: 'activar', escena: ESC_DEMO });
+  items = items.concat({ id: '1796130000000-nuevo', type: 'image', url: 'https://x/i.jpg', tags: ['AdmiraNeXT05', 'ventilador', '3'], createdAt: '2026-12-01T12:00:00Z' });
+  m.doo.revisado = 0;
+  await maquina(m.llamar, {});
+  await Promise.all(m.espera);
+  let e = await estado(m.llamar);
+  assert.deepEqual(e.deseado.escena.ids, { 1: ['jobs'], 2: ['woz'] }, 'la demo no se pisa');
+  await demoPost(m.llamar, { accion: 'desactivar' });
+  m.doo.revisado = 0;
+  await maquina(m.llamar, {});
+  await Promise.all(m.espera);
+  await maquina(m.llamar, {});
+  e = await estado(m.llamar);
+  assert.deepEqual(e.deseado.escena.ids['3'], ['1796130000000-nuevo'], 'el automático recoge lo que llegó durante la demo');
 });
