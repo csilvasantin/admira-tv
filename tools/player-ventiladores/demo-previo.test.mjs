@@ -65,7 +65,7 @@ test('si los ventiladores ya mostraban la demo sin instantánea, no se guarda la
   const a = await llamar(s, { accion: 'activar', escena: { modo: 'independiente', ids: DEMO.ids } });
   assert.equal(a.cuerpo.resultado, 'activada_sin_previo');
   assert.equal(s.m.get('demo').previo, null);
-  const d = await llamar(s, { accion: 'desactivar', previo: LISTA });
+  const d = await llamar(s, { accion: 'desactivar', previo: LISTA, demo: { modo: 'independiente', ids: DEMO.ids } });
   assert.equal(d.cuerpo.resultado, 'restaurada_cliente', 'usa la del navegador');
   assert.deepEqual(d.cuerpo.deseado.escena.piezas, ['a', 'b', 'c']);
   assert.equal(s.m.has('demo'), false);
@@ -73,7 +73,7 @@ test('si los ventiladores ya mostraban la demo sin instantánea, no se guarda la
 
 test('demo activada con la versión vieja (sin instantánea): el previo del navegador lo restaura', async () => {
   const s = almacen({ deseado: { escena: normalizarEscena({ modo: 'independiente', ids: DEMO.ids }, 7), revision: 10 } });
-  const d = await llamar(s, { accion: 'desactivar', previo: LISTA });
+  const d = await llamar(s, { accion: 'desactivar', previo: LISTA, demo: { modo: 'independiente', ids: DEMO.ids } });
   assert.equal(d.cuerpo.resultado, 'restaurada_cliente');
   const sin = await llamar(almacen({ deseado: { escena: LISTA, revision: 1 } }), { accion: 'desactivar' });
   assert.equal(sin.cuerpo.resultado, 'no_activa');
@@ -102,4 +102,13 @@ test('el estado público no lleva el correo ni la escena guardada; el automátic
   assert.ok(pausaAutomatico(g, 2000));
   assert.ok(!pausaAutomatico(g, 1000 + DEMO_PAUSA_AUTOMATICO_MS + 1), 'una demo olvidada no frena el automático');
   assert.ok(!pausaAutomatico(null, 2000));
+});
+
+test('un previo viejo del navegador nunca pisa una playlist que no es la demo', async () => {
+  const s = almacen({ deseado: { escena: normalizarEscena({ modo: 'secuencia', piezas: ['nueva'] }, 7), revision: 10 } });
+  const d = await llamar(s, { accion: 'desactivar', previo: LISTA, demo: { modo: 'independiente', ids: DEMO.ids } });
+  assert.equal(d.cuerpo.resultado, 'no_activa');
+  assert.deepEqual(d.cuerpo.deseado.escena.piezas, ['nueva']);
+  const sin = await llamar(s, { accion: 'desactivar', previo: LISTA });
+  assert.equal(sin.cuerpo.resultado, 'no_activa', 'sin la escena de la demo tampoco');
 });

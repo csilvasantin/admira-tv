@@ -29,12 +29,14 @@ export function activar({ actual, demo, guardado, ahora, por }) {
   return { guardar: { activa: true, desde: ahora, previo, demo, por }, aplicar: demo, resultado: previo ? 'activada' : 'activada_sin_previo' };
 }
 
-// Desactivar: devuelve la instantánea del servidor; si no la hay usa la que mande el cliente (demo activada con la
-// versión anterior, guardada en su navegador); si tampoco, no toca nada.
-export function desactivar({ guardado, previoCliente }) {
+// Desactivar: devuelve la instantánea del servidor. Sin ella (demo activada con la versión anterior) vale la que mande el
+// navegador, pero SOLO si ahora mismo los ventiladores muestran la escena de la demo (`demoCliente`): un «previo» viejo
+// en el navegador nunca pisa una playlist que alguien puso después. Si tampoco, no toca nada.
+export function desactivar({ guardado, previoCliente, demoCliente, actual }) {
   if (guardado?.previo) return { borrar: true, aplicar: guardado.previo, resultado: 'restaurada' };
-  if (guardado?.activa) return { borrar: true, aplicar: previoCliente || null, resultado: previoCliente ? 'restaurada_cliente' : 'sin_previo' };
-  if (previoCliente) return { borrar: false, aplicar: previoCliente, resultado: 'restaurada_cliente' };
+  const sigueLaDemo = !!previoCliente && !!demoCliente && mismaEscena(actual, demoCliente);
+  if (guardado?.activa) return { borrar: true, aplicar: sigueLaDemo ? previoCliente : null, resultado: sigueLaDemo ? 'restaurada_cliente' : 'sin_previo' };
+  if (sigueLaDemo) return { borrar: false, aplicar: previoCliente, resultado: 'restaurada_cliente' };
   return { borrar: false, aplicar: null, resultado: 'no_activa' };
 }
 
@@ -47,7 +49,7 @@ export const pausaAutomatico = (guardado, ahora) => !!guardado?.activa && ahora 
 
 // POST /demo del Worker (lo llama la función de admira.store solo con el pase «consejo»; ver admira-store).
 //   { accion:'activar', escena:{…} }          → guarda la escena de ahora (si no hay instantánea) y pone la de la demo
-//   { accion:'desactivar', previo?:{…} }      → vuelve a la escena guardada (previo = la del navegador, solo si el servidor no tiene)
+//   { accion:'desactivar', previo?, demo? }   → vuelve a la escena guardada (previo/demo = lo del navegador, solo si el servidor no tiene y siguen en la demo)
 // `storage` es el del Durable Object; `normalizarEscena` se inyecta para que esto no dependa de escena.mjs.
 export async function rutaDemo(storage, body, { normalizarEscena, informe, usuario, ahora = Date.now() }) {
   const accion = body?.accion;
@@ -69,7 +71,8 @@ export async function rutaDemo(storage, body, { normalizarEscena, informe, usuar
     return { status: 200, cuerpo: { ok: true, resultado: p.resultado, demo: resumenDemo(p.guardar), deseado } };
   }
   const previoCliente = body.previo && typeof body.previo === 'object' ? body.previo : null;
-  const p = desactivar({ guardado, previoCliente });
+  const demoCliente = body.demo && typeof body.demo === 'object' ? { ...normalizarEscena(body.demo, 7), epoch: 0 } : null;
+  const p = desactivar({ guardado, previoCliente, demoCliente, actual: actual.escena || null });
   const deseado = p.aplicar ? await poner(p.aplicar) : actual;
   if (p.borrar) await storage.delete('demo');
   return { status: 200, cuerpo: { ok: true, resultado: p.resultado, demo: resumenDemo(p.borrar ? null : guardado), deseado } };
