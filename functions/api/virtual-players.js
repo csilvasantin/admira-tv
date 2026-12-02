@@ -1,8 +1,10 @@
 import { accessFor, authHeaders, sessionEmail } from '../_auth-session.js';
+import { canonicalScreen, readAliasedPairing } from '../_screen-aliases.js';
 
 const virtualID = s => typeof s === 'string' && /^(?:xtore-)?virtual-[a-z0-9][a-z0-9-]{2,47}$/.test(s);
 const physicalID = s => typeof s === 'string' && /^[a-z0-9][a-z0-9_-]{1,79}$/.test(s) && !/^(?:xtore-)?virtual-/.test(s);
 const json = (body, status = 200) => Response.json(body, { status, headers: authHeaders() });
+const physicalKey = device => 'physical:' + canonicalScreen(device);
 
 export async function onRequestGet({ request, env }) {
   if (!env.VIRTUAL_PLAYERS) return json({ ok: false, error: 'registry_unavailable' }, 503);
@@ -12,7 +14,8 @@ export async function onRequestGet({ request, env }) {
     if (device !== null) {
       if (!physicalID(device)) return json({ ok: false, error: 'invalid_physical_screen' }, 400);
       // Public programming assignment; never credentials or device telemetry.
-      const pairing = await env.VIRTUAL_PLAYERS.getByName('physical:' + device).readPairing();
+      // p7-mupi y terminator-philips leen la misma pareja (canónica p7-mupi).
+      const pairing = await readAliasedPairing(env.VIRTUAL_PLAYERS, device);
       return json({ ok: true, pairing });
     }
     const screen = params.get('screen');
@@ -42,7 +45,8 @@ export async function onRequestPost({ request, env }) {
     if (body.action !== 'pair' || !physicalID(body.device) || (body.screen !== null && !virtualID(body.screen)) || !Number.isSafeInteger(body.revision)) return json({ ok: false, error: 'invalid_pairing' }, 400);
     const source = body.screen === null ? null : await env.VIRTUAL_PLAYERS.getByName(body.screen).readPlayer();
     if (body.screen !== null && !source) return json({ ok: false, error: 'virtual_player_not_registered' }, 404);
-    const pairing = await env.VIRTUAL_PLAYERS.getByName('physical:' + body.device).assignPairing({ screen: body.device, source, revision: body.revision });
+    const device = canonicalScreen(body.device);
+    const pairing = await env.VIRTUAL_PLAYERS.getByName(physicalKey(device)).assignPairing({ screen: device, source, revision: body.revision });
     return json({ ok: true, pairing });
   } catch (error) {
     const conflict = /revision_conflict|ya está registrado/.test(error.message);

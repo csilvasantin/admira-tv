@@ -26,3 +26,19 @@ test('missing virtual player, virtual device and bad JSON cannot be paired',asyn
  assert.equal(env.pairs.size,0);
  assert.equal((await onRequestGet({env,request:new Request('https://admira.tv/api/virtual-players?device=../ipad')})).status,400);
 });
+test('p7-mupi y terminator-philips comparten el emparejamiento de Xtore',async()=>{
+ const env=environment();
+ assert.equal((await onRequestPost({env,request:request({action:'register',...player})})).status,200);
+ assert.equal((await onRequestPost({env,request:request({action:'pair',device:'terminator-philips',screen:player.screen,revision:0})})).status,200);
+ assert.ok(env.pairs.has('physical:p7-mupi'));
+ assert.equal(env.pairs.has('physical:terminator-philips'),false);
+ const a=await(await onRequestGet({env,request:new Request('https://admira.tv/api/virtual-players?device=p7-mupi')})).json();
+ const b=await(await onRequestGet({env,request:new Request('https://admira.tv/api/virtual-players?device=terminator-philips')})).json();
+ assert.equal(a.pairing.source.screen,player.screen);
+ assert.equal(b.pairing.source.screen,player.screen);
+ assert.equal(a.pairing.revision,b.pairing.revision);
+ assert.equal((await onRequestPost({env,request:request({action:'pair',device:'p7-mupi',screen:player.screen,revision:0})})).status,409);
+ assert.equal((await onRequestPost({env,request:request({action:'pair',device:'terminator-philips',screen:null,revision:1})})).status,200);
+ const c=await(await onRequestGet({env,request:new Request('https://admira.tv/api/virtual-players?device=p7-mupi')})).json();
+ assert.equal(c.pairing.source,null);
+});
