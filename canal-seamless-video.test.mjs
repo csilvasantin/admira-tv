@@ -40,7 +40,7 @@ test('standby clears held images and warming; stale frame callbacks cannot revea
  f.c.reveal(next,()=>true,()=>0);f.c.prepare('next','cached.mp4');const warm=f.made.at(-1);
  f.c.clear();f.frames.shift()();assert.equal(next.style.opacity,'0');assert.equal(f.stage.children.length,0);assert.equal(warm.pauses,1);
 });
-test('only the coffee programme opts in and adopted metadata is applied before playback',()=>{
+test('opted-in playback applies adopted metadata before playback',()=>{
  const canal=readFileSync(new URL('./canal.html',import.meta.url),'utf8');
  assert.match(canal,/startsWith\('starbucks-gdg51-seven-20261015-r'\)/);
  assert.match(canal,/if\(!seamless\)\{v.addEventListener\('playing', _reveal/);
@@ -56,4 +56,13 @@ test('the optional helper is cached offline and cannot prevent the ordinary play
 test('a decoded pre-seek frame is rejected even when currentTime already points to the target',()=>{
  const f=fixture();f.c.freeze();f.c.attach();const v=new f.Node('video');v.style.opacity='0';v.currentTime=5;f.c.reveal(v,()=>true,()=>5);
  f.frames.shift()(0,{mediaTime:0});assert.equal(v.style.opacity,'0');f.frames.shift()(0,{mediaTime:5});assert.equal(v.style.opacity,'1');
+});
+
+test('paired Xtore holds its outgoing frame before releasing the video',()=>{
+ const canal=readFileSync(new URL('./canal.html',import.meta.url),'utf8');
+ const start=canal.indexOf('async function play(i, forced)');
+ const play=canal.slice(start,canal.indexOf('function next(',start));
+ assert.match(play,/const pairedXtoreTransition=.*AdmiraPlayerPairing\?\.rules/);
+ assert.match(play,/if\(pairedXtoreTransition\)\{[^}]*coffeeTransitions\.freeze\(\)[^}]*\}\s*if\(xtoreMusicEnabled\(\)\)xtoreMusicRelease\(\)/);
+ assert.match(play,/const seamless=.*\(coffeeVideo\|\|pairedXtoreTransition\)/);
 });

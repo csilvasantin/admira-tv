@@ -3038,6 +3038,11 @@ async function play(i, forced){
   guardPlayStarted();               // guardia de emisión: empieza a contar el turno              // en standby no se reproduce nada (ni audio detrás del negro)
   const _tok=++_playTok;
   if(activeScheduledStockFrame) clearActiveScheduledStockFrame();
+  const pairedXtoreTransition=!!window.AdmiraSeamlessVideo&&xtoreMusicEnabled()&&!!window.AdmiraPlayerPairing?.rules;
+  if(pairedXtoreTransition){
+    // Freeze before releasing the old video so a slow remote clip never starts on a blank stage.
+    if(coffeeTransitions.freeze())coffeeTransitions.attach();
+  }
   if(xtoreMusicEnabled())xtoreMusicRelease();
   clearTimeout(timer); stopBar(); bar.style.width='0'; mediaEl=null; usesAdv=false;
   paused=false; document.body.classList.remove('paused'); $('pause').textContent='⏸';
@@ -3103,8 +3108,10 @@ async function play(i, forced){
   }
   // Keep the previous surface while probing the optional codec variant.
   if(DEFAULT_DRAFT.music&&!xtoreMusicEnabled())xtoreMusicRelease();
-  const seamless=!!window.AdmiraSeamlessVideo&&coffeeItem(it)&&k==='video'&&!codecCard;
-  if(seamless)coffeeTransitions.freeze();else coffeeTransitions.clear();
+  const coffeeVideo=coffeeItem(it);
+  const seamless=!!window.AdmiraSeamlessVideo&&(coffeeVideo||pairedXtoreTransition)&&k==='video'&&!codecCard;
+  if(seamless&&!pairedXtoreTransition)coffeeTransitions.freeze();
+  if(!seamless)coffeeTransitions.clear();
   stage.innerHTML='';
   if(seamless)coffeeTransitions.attach();
   const CARD_SRC=codecCard?(it.thumbnail||it.thumb||it.poster||('data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920"><rect width="100%" height="100%" fill="#000"/><text x="50%" y="48%" fill="#cfe9f5" font-family="-apple-system,system-ui,sans-serif" font-size="56" font-weight="600" text-anchor="middle">'+String(title).replace(/[<>&]/g,' ')+'</text><text x="50%" y="55%" fill="#7aa" font-family="ui-monospace,monospace" font-size="24" text-anchor="middle">// esta pantalla no decodifica este vídeo (AV1)</text></svg>'))):'';
@@ -3125,7 +3132,7 @@ async function play(i, forced){
     if(!seamless&&typeof v.requestVideoFrameCallback==='function'){
       v.requestVideoFrameCallback(()=>{ v._admiraDecodedFrameSeen=true; });
     }
-    if(XTORE_PARENT)v.addEventListener('playing',()=>{if(_tok===_playTok){v._xtoreAutoplayBlocked=false;v._xtorePlaybackStarted=true;emitFrameState(it,'playing');}},{once:true});
+    if(XTORE_PARENT||pairedXtoreTransition)v.addEventListener('playing',()=>{if(_tok===_playTok){v._xtoreAutoplayBlocked=false;v._xtorePlaybackStarted=true;emitFrameState(it,'playing');}},{once:true});
     v.onloadedmetadata=()=>{ if(_tok!==_playTok||paused) return;
       if(!v.videoWidth&&!v.videoHeight&&!AV1_OK&&!_codecBad.has(String(it.id))&&VSRC===SRC){ codecBadMark(it,'sin-pista-video'); play(cur,it); return; }
       if(v.duration&&isFinite(v.duration)){
@@ -3171,7 +3178,7 @@ async function play(i, forced){
       // Adopted warm videos have already fired their metadata event.
       if(v.readyState>=1){v.onloadedmetadata();if(_tok!==_playTok||paused)return;}
       const following=playlist[(cur+1)%playlist.length];
-      if(coffeeItem(following)&&(KIND[following.type]||'image')==='video')cachedSrc(following).then(src=>{if(_tok===_playTok&&!_standby&&!paused)coffeeTransitions.prepare(String(following.id)+'|'+following.url,src||following.url);});
+      if(coffeeVideo&&coffeeItem(following)&&(KIND[following.type]||'image')==='video')cachedSrc(following).then(src=>{if(_tok===_playTok&&!_standby&&!paused)coffeeTransitions.prepare(String(following.id)+'|'+following.url,src||following.url);});
     }
     if(xtoreMusicEnabled())xtoreMusicPlayAudio(v,it,_tok);
     else v.play().then(()=>tap.classList.remove('show')).catch(()=>{
@@ -3199,13 +3206,15 @@ async function play(i, forced){
       if(xtoreMusicEnabled()&&!v.error&&Date.now()-decodeStarted<3500){setTimeout(checkDecoded,750);return;}
       // Online Xtore may still be buffering. Allow up to 15 s for actual
       // media data before falling back; do not diagnose a codec from latency.
-      if(XTORE_PARENT&&!v.error&&v.readyState<2&&Date.now()-decodeStarted<15000){setTimeout(checkDecoded,750);return;}
+      if((XTORE_PARENT||pairedXtoreTransition)&&!v.error&&v.readyState<2&&Date.now()-decodeStarted<15000){setTimeout(checkDecoded,750);return;}
       try{ console.warn('[canal] sin frames tras espera de media →', it&&it.id, '· caigo a miniatura'); }catch(_){}
       try{ v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }catch(_){}
       mediaEl=null;
       const poster=it.thumbnail||it.thumb||it.poster||((it.type==='image'||it.type==='animation')?it.url:'');
       stage.innerHTML='';
+      if(pairedXtoreTransition)coffeeTransitions.attach();
       if(poster){ const im=document.createElement('img');
+        if(pairedXtoreTransition)im.addEventListener('load',()=>{if(_tok===_playTok)coffeeTransitions.clear();},{once:true});
         if(XTORE_PARENT)im.onload=()=>{if(_tok===_playTok&&im.isConnected&&im.naturalWidth&&im.naturalHeight)emitFrameState(it,'poster-loaded');};
         im.src=poster; im.alt=title; stage.appendChild(im); }
       else { const dv=document.createElement('div'); dv.className='empty'; dv.textContent='▣ '+title; stage.appendChild(dv); }
