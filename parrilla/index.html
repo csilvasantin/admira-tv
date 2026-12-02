@@ -7,8 +7,8 @@
   <meta name="description" content="Editor de parrilla municipal y publicitaria de Admira.tv.">
   <meta name="theme-color" content="#070a10">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <script>if(!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){document.write('<script src="/auth-gate.js?v=02.12.2026.r3.0909"><\/script>')}</script>
-  <script src="/admira-contexto.js?v=02.12.2026.r3.0909"></script>
+  <script>if(!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){document.write('<script src="/auth-gate.js?v=02.12.2026.r7.1201"><\/script>')}</script>
+  <script src="/admira-contexto.js?v=02.12.2026.r7.1201"></script>
   <script src="https://www.clearchannel.tv/locations.js?v=14.07.2026.r17"></script>
   <style>
     :root{--bg:#070a10;--panel:#0e141d;--panel2:#121b28;--line:#223049;--ink:#d9e4f2;--dim:#8999ae;--green:#3df08a;--blue:#7aa2ff;--amber:#ffbd59;--red:#ff6262}
@@ -146,11 +146,11 @@
 </head>
 <body>
   <script>
-    window.ADMIRA_VERSION='v.02.12.2026.r3.09:09';
+    window.ADMIRA_VERSION='v.02.12.2026.r7.12:01';
     window.ADMIRA_NAV={active:'parrilla',title:'Parrilla por Xpacio',topRight:'<a class="admtR" href="/playlists/">Playlists</a><a class="admtR admtR-cta" href="/canal.html" target="_blank" rel="noopener">Ver canal ↗</a>'};
   </script>
   <script src="/assets/virtual-players.js"></script>
-  <script src="/admira-nav.js?v=02.12.2026.r3.0909"></script>
+  <script src="/admira-nav.js?v=02.12.2026.r7.1201"></script>
 
   <main class="page">
     <section class="context-picker" aria-label="Selector de proyecto, Xpacio y dispositivo IoT">
@@ -711,7 +711,7 @@
     // Y además se resuelven las equivalencias del vocabulario (7-oct-2026): «tech» es «tecnología»,
     // «gaming» es «videojuego», los plurales a una sola forma. Misma tabla que el canal y el servidor.
     function plNorm(t){
-      const TAG_ALIAS={music:"musica",muscia:"musica",technology:"tecnologia",tech:"tecnologia",business:"negocio",creativity:"creatividad",ai:"ia",gaming:"videojuego",videojuegos:"videojuego",robotics:"robotica",historias:"historia",bebida:"bebidas",canciones:"cancion",robot:"robots",comics:"comic",curiosidad:"curiosidades",oferta:"ofertas",artistas:"artista",pelicula:"peliculas",personaje:"personajes",herramienta:"herramientas"};
+      const TAG_ALIAS={music:"musica",muscia:"musica",technology:"tecnologia",tech:"tecnologia",business:"negocio",creativity:"creatividad",ai:"ia",gaming:"videojuego",videojuegos:"videojuego",robotics:"robotica",historias:"historia",bebida:"bebidas",canciones:"cancion",robot:"robots",comics:"comic",curiosidad:"curiosidades",oferta:"ofertas",artistas:"artista",pelicula:"peliculas",personaje:"personajes",herramienta:"herramientas","admira-media-player":"admiramediaplayer","admira media player":"admiramediaplayer",admirador:"admiramediaplayer"};
       const n=String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
         .toLowerCase().replace(/^#+/,'').replace(/[_\-\s]+/g,' ').trim();
       return TAG_ALIAS[n]||n;
@@ -1016,6 +1016,6 @@
     setDraftStatus();render();loadContext().then(()=>{if(DEFAULT_MODE&&$('plPanel').hidden)$('plOpen').click()});setInterval(liveStatus,30000);
   })();
   </script>
-  <script src="/emision/aviso-parrilla.js?v=02.12.2026.r3.0909" defer></script>
+  <script src="/emision/aviso-parrilla.js?v=02.12.2026.r7.1201" defer></script>
 </body>
 </html>

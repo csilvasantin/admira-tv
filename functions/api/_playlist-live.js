@@ -21,7 +21,9 @@ export const MAX_LIVE = 100;
 // Equivalencias del vocabulario (7-oct-2026): sinónimos en inglés y plurales apuntan a UNA forma, la misma tabla
 // que canal.html y /parrilla/ (tags-alias.test.mjs comprueba que coinciden). El Stock ya guarda la forma buena;
 // esto es para que una regla o una consulta escrita con la antigua siga encontrando lo mismo.
-export const TAG_ALIAS = {music:"musica",muscia:"musica",technology:"tecnologia",tech:"tecnologia",business:"negocio",creativity:"creatividad",ai:"ia",gaming:"videojuego",videojuegos:"videojuego",robotics:"robotica",historias:"historia",bebida:"bebidas",canciones:"cancion",robot:"robots",comics:"comic",curiosidad:"curiosidades",oferta:"ofertas",artistas:"artista",pelicula:"peliculas",personaje:"personajes",herramienta:"herramientas"};
+// #8078: alias tolerante del Admira Media Player (minúsculas, sin #): admira-media-player, «admira media player»
+// (forma tras fold) y admirador → admiramediaplayer.
+export const TAG_ALIAS = {music:"musica",muscia:"musica",technology:"tecnologia",tech:"tecnologia",business:"negocio",creativity:"creatividad",ai:"ia",gaming:"videojuego",videojuegos:"videojuego",robotics:"robotica",historias:"historia",bebida:"bebidas",canciones:"cancion",robot:"robots",comics:"comic",curiosidad:"curiosidades",oferta:"ofertas",artistas:"artista",pelicula:"peliculas",personaje:"personajes",herramienta:"herramientas","admira-media-player":"admiramediaplayer","admira media player":"admiramediaplayer",admirador:"admiramediaplayer"};
 const fold = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .toLowerCase().replace(/^#+/, "").replace(/[_\-\s]+/g, " ").trim();
 /** Misma normalización que /parrilla/ (plNorm): sin tildes, minúsculas, sin # y separadores → espacio, y equivalencias. */
@@ -195,7 +197,10 @@ const THEMES = new Set(("cafe café bebidas bebida musica music audio video imag
   "otoño navidad verano invierno primavera ofertas oferta promocion promo catalogo creador ia demo " +
   "interactivo animaciones robots inspiracion marca hilomusical backgroundmusic es en ca textosanimados logooficial " +
   "seispantallas metaestilo trinitystyle originalia adaptation adaptacion mostrador").split(/\s+/).map(routeKey));
-for (const t of [...Object.keys(TAG_ALIAS), ...Object.values(TAG_ALIAS)]) THEMES.add(routeKey(t));
+// Encargo #8078 (2-dic-2026): admira-media-player / admirador → admiramediaplayer es tolerancia del player virtual
+// de Win95 (el traductor del Stock convertía #AdmiraMediaPlayer en «#admirador»), NO un tema: no se mezcla con marcas.
+const NO_THEME = new Set(["admiramediaplayer"]);
+for (const [k, v] of Object.entries(TAG_ALIAS)) if (!NO_THEME.has(v)) { THEMES.add(routeKey(k)); THEMES.add(routeKey(v)); }
 const DEVICE_TYPES = new Set(["ipad", "iphone", "tpv", "pantalla", "altavoz", "audio", "tablet", "kiosko", "totem", "monitor"]);
 const iotParts = v => /^(.*)_([^_]+)_(\d+)$/.exec(String(v || ""));
 export function destinationSelectors(facts = {}) {

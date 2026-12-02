@@ -1,7 +1,7 @@
 (function(root){
   'use strict';
   // Las equivalencias se comprueban contra el canal, parrilla y servidor en tags-alias.test.mjs.
-  const TAG_ALIAS={music:"musica",muscia:"musica",technology:"tecnologia",tech:"tecnologia",business:"negocio",creativity:"creatividad",ai:"ia",gaming:"videojuego",videojuegos:"videojuego",robotics:"robotica",historias:"historia",bebida:"bebidas",canciones:"cancion",robot:"robots",comics:"comic",curiosidad:"curiosidades",oferta:"ofertas",artistas:"artista",pelicula:"peliculas",personaje:"personajes",herramienta:"herramientas"};
+  const TAG_ALIAS={music:"musica",muscia:"musica",technology:"tecnologia",tech:"tecnologia",business:"negocio",creativity:"creatividad",ai:"ia",gaming:"videojuego",videojuegos:"videojuego",robotics:"robotica",historias:"historia",bebida:"bebidas",canciones:"cancion",robot:"robots",comics:"comic",curiosidad:"curiosidades",oferta:"ofertas",artistas:"artista",pelicula:"peliculas",personaje:"personajes",herramienta:"herramientas","admira-media-player":"admiramediaplayer","admira media player":"admiramediaplayer",admirador:"admiramediaplayer"};
   const MEDIA = new Set(['video','animation','image','digital-twin','audio','music','locucion','interactive']);
   function canonicalTag(value){
     const key=String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
