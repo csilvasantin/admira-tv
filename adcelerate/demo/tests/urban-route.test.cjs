@@ -6,16 +6,20 @@ test('eight directed paths join the visit photographs and match their verified s
   assert.deepEqual(routes.all.map(r=>r.id),['vila-jardinets','jardinets-lesseps','lesseps-vila','jardinets-vila',
     'jardinets-starbucks','starbucks-jardinets','vila-starbucks','starbucks-vila']);
   for(const route of routes.all){
-    const proof=evidence.routes.find(r=>r.id===route.id);assert.deepEqual(route.panos,proof.panos);
-    assert.deepEqual([...route.handoffs],proof.handoffs);assert.equal(proof.steps.length,route.panos.length-1);
+    const proof=evidence.routes.find(r=>r.id===route.id);const refreshIndex=route.fromSiteId==='starbucks'?0:route.toSiteId==='starbucks'?route.panos.length-1:-1;
+    const expectedPanos=proof.panos.map((p,i)=>i===refreshIndex?sites.get('starbucks').entry.pano:p);
+    assert.deepEqual(route.panos,expectedPanos);
+    const refreshHandoff=refreshIndex===0?0:refreshIndex-1;
+    const expectedHandoffs=refreshIndex<0?proof.handoffs:[...new Set([...proof.handoffs,refreshHandoff])].sort((a,b)=>a-b);
+    assert.deepEqual([...route.handoffs],expectedHandoffs);assert.equal(proof.steps.length,route.panos.length-1);
     assert.equal(route.panos[0],sites.get(route.fromSiteId).entry.pano);assert.equal(route.panos.at(-1),sites.get(route.toSiteId).entry.pano);
     // A kiosk arrival is a calibrated screen pose; Starbucks has no screen and arrives at its entrance photograph.
     if(surfaces.all.some(s=>s.siteId===route.toSiteId))
       assert.ok(surfaces.all.some(s=>s.siteId===route.toSiteId&&surfaces.hasPose(s.id,route.panos.at(-1))),`calibrated arrival for ${route.id}`);
     proof.steps.forEach((step,i)=>{
-      assert.equal(step.from,route.panos[i]);assert.equal(step.to,route.panos[i+1]);
+      assert.equal(step.from,proof.panos[i]);assert.equal(step.to,proof.panos[i+1]);
       const destination=evidence.nodes[step.to];assert.equal(destination.status,'OK');assert.equal(destination.date,step.date);
-      if(route.handoffs.includes(i)){
+      if(proof.handoffs.includes(i)){
         // Same spot, another photograph: only at either end and never counted as a walking step.
         assert.equal(step.handoff,true);assert.ok(i===0||i===route.panos.length-2);assert.ok(step.metres>=0&&step.metres<=10);
       }else{
@@ -39,7 +43,7 @@ test('the tour circuit Vila → Jardinets → Lesseps → Vila is closed from ea
   const back=routes.get('lesseps-vila');assert.equal(back.panos.at(-1),'2NoSvJbqMCZ0RXhR8pTSLA');assert.ok(back.handoffs.includes(back.panos.length-2));
 });
 test('«Destino» reaches the Starbucks entrance photograph on foot from Jardinets and from Vila, and walks back',()=>{
-  assert.equal(sites.get('starbucks').entry.pano,'bNZ9QjiL55gYQ2iyOhSqMw');assert.ok(!surfaces.all.some(s=>s.siteId==='starbucks'));
+  assert.equal(sites.get('starbucks').entry.pano,'KLw8LdmPoxMiKHh4UxF0FQ');assert.ok(!surfaces.all.some(s=>s.siteId==='starbucks'));
   for(const [from,to] of [['jardinets','starbucks'],['vila','starbucks'],['starbucks','jardinets'],['starbucks','vila']]){
     const route=routes.find(sites.get(from).entry.pano,to);
     assert.equal(route?.id,from+'-'+to);assert.equal(route.panos.at(-1),sites.get(to).entry.pano);

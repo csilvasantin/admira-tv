@@ -1,7 +1,6 @@
 /* Puertas fotográficas: pulsar la fachada de una tienda entra en su gemelo digital.
- * Starbucks Passeig de Gràcia 103 (Carlos, 30-sep-2026): arco STARBUCKS + escaparate del 103,
- * calibrado sobre bNZ9QjiL55gYQ2iyOhSqMw (ago-2026), 1512×917, POV 218.70/5.17, zoom 1.167;
- * esquinas en pantalla (718,442),(1066,448),(1066,605),(684,609) → rumbo/inclinación. */
+ * Starbucks Passeig de Gràcia 103: arco de entrada calibrado sobre el panorama
+ * de agosto de 2026 verificado en Google Maps el 3 de diciembre de 2026. */
 (function(root){
  const sites=typeof module!=='undefined'&&module.exports?require('./outdoor-sites.js'):root.OutdoorSites;
  const doors=sites.all.filter(site=>site.twin&&site.twin.door).map(site=>({siteId:site.id,label:site.twin.label,href:site.twin.url,...site.twin.door}));
