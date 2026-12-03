@@ -191,7 +191,7 @@ recorre Vila → Jardinets (40 enlaces), Jardinets → Lesseps (115) y Lesseps �
 (124); Jardinets → Vila (40) cubre empezar el tour en Jardinets. Starbucks no
 tiene pantalla y queda fuera del circuito, pero **Destino** camina Jardinets →
 Starbucks (29), Starbucks → Jardinets (30), Vila → Starbucks (58) y Starbucks → Vila
-(56) hasta su fotografía de entrada (`bNZ9…`, agosto de 2026).
+(56) hasta su fotografía de entrada (`KLw8…`, agosto de 2026).
 Cada enlace se comprueba de nuevo contra los enlaces del panorama cargado.
 
 Google renueva sus fotos y caduca IDs de panorama. El 21-oct-2026 el Paseo se

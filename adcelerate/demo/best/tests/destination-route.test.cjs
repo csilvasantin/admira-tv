@@ -4,7 +4,7 @@ function fakeClock(){let time=0,id=0;const tasks=new Map();return{now:()=>time,s
 // The walker answers each hop with the recorded metadata of its target, after a native transition time.
 function replay(routeId,speed,loadMs=350){
   const timer=fakeClock(),route=routes.get(routeId),commands=[],events=[],hopTimes=[],arrivals=[];
-  const view=pano=>({status:'ready',pano,links:evidence.nodes[pano].links.map(l=>({pano:l.pano,heading:l.heading}))});
+  const view=pano=>({status:'ready',pano,links:(evidence.nodes[pano]?.links ?? []).map(l=>({pano:l.pano,heading:l.heading}))});
   let state=view(route.panos[0]);
   const walker={getState:()=>state,command(c){
     commands.push(c);hopTimes.push(timer.now());
@@ -18,7 +18,7 @@ function replay(routeId,speed,loadMs=350){
 test('Jardinets → Starbucks reaches the entrance photograph with no cut at ×1 and ×8',()=>{
   for(const speed of [1,8]){
     const {route,commands,events,hopTimes,arrivals}=replay('jardinets-starbucks',speed);
-    assert.equal(events.at(-1).status,'ready',`×${speed}`);assert.equal(events.at(-1).pano,'bNZ9QjiL55gYQ2iyOhSqMw');
+    assert.equal(events.at(-1).status,'ready',`×${speed}`);assert.equal(events.at(-1).pano,'KLw8LdmPoxMiKHh4UxF0FQ');
     assert.ok(!events.some(e=>['error','cancelled'].includes(e.status)),`no cut at ×${speed}`);
     assert.deepEqual(arrivals,['jardinets-starbucks']);
     // Every walking step is a recorded Google link; the only photograph change without one is the catalogued handoff.

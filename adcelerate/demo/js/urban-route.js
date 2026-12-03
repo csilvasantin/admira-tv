@@ -627,6 +627,16 @@
     ]
   }
 ];
-  const api={...create(records),create};
+  // Google retired the original Starbucks panorama. Keep the recorded walking
+  // steps and switch photographs at the Starbucks end of each route.
+  const routes=records.map(route=>{
+    const fromStarbucks=route.fromSiteId==='starbucks';
+    if(!fromStarbucks&&route.toSiteId!=='starbucks')return route;
+    const panos=route.panos.slice();
+    const handoff=fromStarbucks?0:panos.length-2;
+    panos[fromStarbucks?0:panos.length-1]='KLw8LdmPoxMiKHh4UxF0FQ';
+    return {...route,panos,handoffs:[...new Set([...route.handoffs,handoff])].sort((a,b)=>a-b)};
+  });
+  const api={...create(routes),create};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.UrbanRoutes=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

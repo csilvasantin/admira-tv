@@ -1584,7 +1584,11 @@ const routeWalk=RouteWalk.create({getRoute:id=>UrbanRoutes.get(id),getWalker:()=
     streetWalk?.setSite({homePano,homePov,frontPano:activeWalkSite.front?.pano,frontPov:activeWalkSite.front?.pov});
     if(streetWalk)handleWalkState(streetWalk.getState());
     // Starbucks has no screen whose focus follows the arrival: face its calibrated entrance (Carlos, 21-oct-2026).
-    if(!pose&&homePano===activeWalkSite.entry.pano)walkOrientation.turn(homePov.heading)?.catch(()=>{});
+    if(!pose&&homePano===activeWalkSite.entry.pano){
+      sv.setPov({heading:sv.getPov().heading,pitch:homePov.pitch});
+      sv.setZoom(homePov.zoom);
+      walkOrientation.turn(homePov.heading)?.catch(()=>{});
+    }
   },
   onState:state=>{if(!outdoorStopped)window.parent.postMessage(OutdoorContext.message('route-state',state),location.origin);},
 });
