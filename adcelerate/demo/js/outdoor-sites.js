@@ -15,10 +15,10 @@
     // anterior a la tienda. El interior es el gemelo XpaceOS Matrix.
     position:{lat:41.39574,lng:2.15979},audienceSiteId:null,
     inventoryLabel:'TIENDA · STARBUCKS ALSEA',
-    entry:{pano:'KLw8LdmPoxMiKHh4UxF0FQ',pov:{heading:211,pitch:1.5,zoom:2.4}},front:null,
+    entry:{pano:'KLw8LdmPoxMiKHh4UxF0FQ',pov:{heading:205.7,pitch:0.3,zoom:2.4}},front:null,
     twin:{label:'Entrar en la tienda · gemelo XpaceOS',url:'https://www.xpaceos.com/admira-xp/?autostart=xtanco&visual=matrix&loc=alsea-sbux-021',
       // Fachada pulsable (js/store-entrance.js): arco STARBUCKS + escaparate del 103.
-      door:{pano:'KLw8LdmPoxMiKHh4UxF0FQ',corners:[[209.37,4.17],[212.68,4.15],[212.94,-1.23],[209.46,-1.5]]}}
+      door:{pano:'KLw8LdmPoxMiKHh4UxF0FQ',corners:[[202.86,5.44],[208.66,5.46],[208.36,-4.88],[202.93,-4.87]]}}
   },{
     id:'jardinets',name:'Quiosco de Jardinets',area:'Plaça de Nicolás Salmerón · Jardinets',shortLabel:'Jardinets',targetLabel:'Punto de visita',
     // Street View camera position, verified against the requested photograph.
