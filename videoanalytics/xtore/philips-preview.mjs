@@ -45,13 +45,14 @@ async function checkPhilips(signal) {
     getJSON('/videoanalytics/api/philips-preview', signal).catch(() => null),
   ]);
   if (assignment.pairing?.source?.screen !== SOURCE) throw new Error('La Philips07 no está vinculada a Xtore.');
-  return now?.playing === true;
+  return now?.playing === true ? true : now?.playing === false ? false : null;
 }
 
 function showEmissionStatus(playing) {
   status.textContent = playing
     ? 'Philips07 en emisión · Ojos Remotos del 04'
-    : 'Ojos Remotos del 04 · emisión sin confirmar';
+    : 'Philips07 vinculada · imagen de Ojos Remotos del 04 · ' +
+      (playing === null ? 'telemetría no disponible' : 'emisión sin confirmar');
 }
 
 async function fetchFrame(signal) {

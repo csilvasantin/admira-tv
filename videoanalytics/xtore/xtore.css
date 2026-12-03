@@ -86,3 +86,5 @@ html.af-on .workspace{display:block}.workspace .viewer{position:relative;top:aut
 .inspector{padding:0;border:0;border-radius:0;background:none}.inspector .capture{max-height:220px}
 .xtore-expert{max-width:100%;padding:12px}.xtore-expert h2{margin:0}.xtore-expert a{color:var(--green)}
 @media(max-width:600px){html.af-on main{padding:14px}.demo-setup{padding:14px}.demo-actions .badge{width:100%;margin:0}.demo-actions button{flex:1}.demo-checks{gap:10px}.heading{margin-bottom:16px}}
+#predator-view{position:absolute;inset:0;width:100%;height:100%}
+#stage.predator-active #scene{visibility:hidden}
