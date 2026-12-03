@@ -16,9 +16,9 @@
     position:{lat:41.39574,lng:2.15979},audienceSiteId:null,
     inventoryLabel:'TIENDA · STARBUCKS ALSEA',
     entry:{pano:'KLw8LdmPoxMiKHh4UxF0FQ',pov:{heading:205.7,pitch:0.3,zoom:2.4}},front:null,
-    twin:{label:'Entrar en la tienda · gemelo XpaceOS',url:'https://www.xpaceos.com/admira-xp/?autostart=xtanco&visual=matrix&loc=alsea-sbux-021',
+    twin:{label:'Entrar en la tienda · gemelo XpaceOS',url:'https://www.admira.store/admira-xp/?autostart=xtanco&visual=matrix&loc=alsea-sbux-021&project=starbucks&circuit=alsea_starbucks',
       // Fachada pulsable (js/store-entrance.js): arco STARBUCKS + escaparate del 103.
-      door:{pano:'KLw8LdmPoxMiKHh4UxF0FQ',corners:[[202.86,5.44],[208.66,5.46],[208.36,-4.88],[202.93,-4.87]]}}
+      door:{pano:'KLw8LdmPoxMiKHh4UxF0FQ',corners:[[202.86,5.44],[208.66,5.46],[208.36,-4.88],[202.93,-4.87]],windowCorners:[[213.52,1.57],[217.80,1.55],[217.79,-1.96],[213.52,-1.99]]}}
   },{
     id:'jardinets',name:'Quiosco de Jardinets',area:'Plaça de Nicolás Salmerón · Jardinets',shortLabel:'Jardinets',targetLabel:'Punto de visita',
     // Street View camera position, verified against the requested photograph.

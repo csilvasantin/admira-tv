@@ -99,7 +99,7 @@
    if(!['ready','unavailable'].includes(s?.status)){fail(run,'unavailable');return false;}
    next(run);return true;
   }
-  return {start,setSpeed,cancel,observe,dispose(){cancel();disposed=true},get active(){return active?{routeId:active.route.id,requestId:active.requestId,speed:active.speed}:null}};
+  return {start,setSpeed,cancel,observe,dispose(){cancel();disposed=true},get travelling(){return Boolean(active&&!active.ready)},get active(){return active?{routeId:active.route.id,requestId:active.requestId,speed:active.speed}:null}};
  }
  const api={create};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RouteWalk=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
