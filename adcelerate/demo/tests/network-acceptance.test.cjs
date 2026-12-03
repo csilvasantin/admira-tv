@@ -82,7 +82,7 @@ test('Starbucks Passeig de Gràcia 103 follows CanalKiosk and opens the XpaceOS 
  assert.equal(s.entry.pano,'KLw8LdmPoxMiKHh4UxF0FQ');
  assert.equal(s.audienceSiteId,null);
  assert.equal(s.front,null);
- assert.match(s.twin.url,/^https:\/\/www\.xpaceos\.com\/admira-xp\/\?.*loc=alsea-sbux-021/);
+ assert.match(s.twin.url,/^https:\/\/www\.admira\.store\/admira-xp\/\?.*loc=alsea-sbux-021/);
  assert.equal(Contract.validateWalkCommand({action:'site',siteId:'starbucks'}).siteId,'starbucks');
 });
 
@@ -92,6 +92,10 @@ test('la fachada del Starbucks es una puerta al gemelo Matrix sobre el panorama 
  assert.equal(door.pano,site.entry.pano);
  assert.equal(door.href,site.twin.url);
  assert.match(door.href,/visual=matrix/);
+ const window=Door.doors.find(d=>d.siteId==='starbucks'&&d.window);
+ assert.equal(window.href,door.href);
+ assert.equal(window.pano,door.pano);
+ assert.ok(Math.min(...window.corners.map(p=>p[0]))>Math.max(...door.corners.map(p=>p[0])));
  // Con el encuadre de entrada la puerta cae entera dentro de la vista y centrada.
  const pts=door.corners.map(p=>Surfaces.project(...p,site.entry.pov,site.entry.pov.zoom,1512,917));
  assert.ok(pts.every(p=>p&&p[0]>0&&p[0]<1512&&p[1]>0&&p[1]<917));

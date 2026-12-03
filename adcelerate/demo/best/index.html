@@ -1687,7 +1687,7 @@ function releaseWalk(){if(WALK_MODE)streetWalk?.command({action:'release'});}
 addEventListener('keyup',event=>{if(['w','W','ArrowUp','ArrowDown'].includes(event.key))releaseWalk();},true);
 addEventListener('blur',releaseWalk);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){closePlayerRemote();releaseWalk();routeWalk.cancel();screenAudio.mute();}});
-$('streetview').addEventListener('pointerdown',()=>{releaseWalk();manualSurfaceInteraction()},true);
+$('streetview').addEventListener('pointerdown',event=>{if(event.target.closest('.store-door'))return;releaseWalk();manualSurfaceInteraction()},true);
 $('streetview').addEventListener('wheel',manualSurfaceInteraction,{capture:true,passive:true});
 $('sv-signage').addEventListener('pointerdown',event=>{if(!event.target.closest('[data-screen-id]'))manualSurfaceInteraction()},true);
 
@@ -1950,7 +1950,7 @@ const signMapping=InteractiveScene.create({getPanorama:()=>sv,container:$('stree
 if(WALK_MODE)mappedMusic.warm().catch(()=>{});
 const shoeMapping=JardinetsShoes.create({getPanorama:()=>sv,container:$('streetview'),warp:quadWarp,isAvailable:()=>WALK_MODE&&!remoteSession&&!routeWalk.active,onLeave:()=>{mappedMusic.stop();screenAudio.mute();routeWalk.cancel();}});
 // Fachada de la tienda = puerta a su gemelo digital en Matrix (Carlos, 30-09-2026).
-const storeDoor=StoreEntrance.create({getPanorama:()=>sv,container:$('streetview'),warp:quadWarp,isAvailable:()=>WALK_MODE&&!remoteSession&&!routeWalk.active,onLeave:()=>{mappedMusic.stop();screenAudio.mute();routeWalk.cancel();}});
+const storeDoor=StoreEntrance.create({getPanorama:()=>sv,container:$('streetview'),warp:quadWarp,isAvailable:()=>WALK_MODE&&!remoteSession&&!routeWalk.travelling,onLeave:()=>{mappedMusic.stop();screenAudio.mute();routeWalk.cancel();}});
 // ZONAS DE LA TAZA (Carlos, 16-09-2026): la papelera suena a Queen y el armario de
 // contadores a Michael Jackson. Las dos piezas llevan #taza.
 //

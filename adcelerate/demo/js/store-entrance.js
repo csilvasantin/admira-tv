@@ -3,11 +3,16 @@
  * de agosto de 2026 verificado en Google Maps el 3 de diciembre de 2026. */
 (function(root){
  const sites=typeof module!=='undefined'&&module.exports?require('./outdoor-sites.js'):root.OutdoorSites;
- const doors=sites.all.filter(site=>site.twin&&site.twin.door).map(site=>({siteId:site.id,label:site.twin.label,href:site.twin.url,...site.twin.door}));
+ const doors=sites.all.filter(site=>site.twin?.door).flatMap(site=>{
+  const {pano,corners,windowCorners}=site.twin.door;
+  const door={siteId:site.id,label:site.twin.label,href:site.twin.url,pano};
+  return [{...door,corners},...(windowCorners?[{...door,corners:windowCorners,window:true}]:[])];
+ });
  function create({getPanorama,container,warp,isAvailable=()=>true,onLeave=()=>{}}){
   const links=doors.map(door=>{
    const link=document.createElement('a');link.className='store-door';link.href=door.href;link.target='_top';link.hidden=true;
-   link.setAttribute('aria-label',document.documentElement.lang.startsWith('en')?'Enter Starbucks · Matrix digital twin':door.label);link.dataset.site=door.siteId;
+   link.setAttribute('aria-label',document.documentElement.lang.startsWith('en')?'Enter Starbucks · Matrix digital twin':door.label);link.dataset.site=door.siteId;link.dataset.target=door.window?'window':'arch';
+   if(door.window)link.setAttribute('aria-label',document.documentElement.lang.startsWith('en')?'Enter Starbucks through the storefront':'Entrar en Starbucks desde el escaparate');
    link.addEventListener('pointerdown',e=>e.stopPropagation());
    link.addEventListener('click',e=>{if(!isAvailable()||getPanorama()?.getPano()!==door.pano){e.preventDefault();return;}e.stopPropagation();onLeave();});
    container.append(link);return link;
