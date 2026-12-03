@@ -89,3 +89,12 @@ test('el default de adulto no vuelve a colarse en el consumidor del bus', () => 
   assert.doesNotMatch(canal, /AUD_AGE_MAP\[[^\]]*\]\s*\|\|\s*'adulto'/, 'r65 traducía a adulto por defecto');
   assert.match(canal, /window\.__xplCam=\{ faces:1, gender:r\.sex==='u'\?null:r\.sex, age:r\.age, kind:r\.kind, ts:now \};/);
 });
+
+test('Xtore interpreta la persona sin sexo, los vehiculos y la caducidad', () => {
+  for (const kind of ['person','car','motorcycle','bicycle']) {
+    const sample = bus({kind,sex:'u'}, {lane:'neutral'});
+    assert.equal(ctx.carril(sample,true).kind,kind);
+    assert.equal(ctx.carril({...sample,fresh:false},true).kind,'none');
+  }
+  assert.equal(ctx.carril(bus({kind:'person',sex:'u'},{lane:'neutral'})).kind,'none');
+});

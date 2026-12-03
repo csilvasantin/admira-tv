@@ -24,6 +24,10 @@ export class HistoryClient{
     this.onState(this);
     return queued;
   }
+  discardImages(){
+    this.proofQueue=[];
+    this.personQueue=[];
+  }
   queueProof(id,jpeg){
     if(typeof jpeg!=='string'||jpeg.length<40||jpeg.length>60000)return false;
     if(this.proofQueue.length>=30)this.proofQueue.shift();
@@ -60,14 +64,16 @@ export class HistoryClient{
         if(!Array.isArray(ack.accepted)||events.some(e=>!ack.accepted.includes(e.id)))throw new Error('unconfirmed');
         const ids=new Set(events.map(e=>e.id));this.pending=this.pending.filter(e=>!ids.has(e.id));this.saved+=events.length;sent=true;
         for(const item of this.proofQueue.filter(item=>ids.has(item.id))){
+          if(!this.proofQueue.includes(item))continue;
           try{await this.request('/videoanalytics/api/proof',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,jpeg:item.jpeg})});this.proofQueue=this.proofQueue.filter(queued=>queued.id!==item.id);}catch{/* the passage is saved; the crop can retry */ }
         }
         for(const item of this.personQueue.filter(queued=>ids.has(queued.id))){
+          if(!this.personQueue.includes(item))continue;
           try{
             await this.request('/videoanalytics/api/twin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,stage:'original',jpeg:item.jpeg})});
             let twin=null;
-            if(this.anonymize){try{twin=await this.anonymize(item);}catch{twin=null;}}
-            if(typeof twin==='string'&&twin&&twin!==item.jpeg)await this.request('/videoanalytics/api/twin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,stage:'twin',jpeg:twin})});
+            if(this.anonymize&&this.personQueue.includes(item)){try{twin=await this.anonymize(item);}catch{twin=null;}}
+            if(this.personQueue.includes(item)&&typeof twin==='string'&&twin&&twin!==item.jpeg)await this.request('/videoanalytics/api/twin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,stage:'twin',jpeg:twin})});
             item.tries++;item.jpeg='';
             if(twin||item.tries>2)this.personQueue=this.personQueue.filter(queued=>queued.id!==item.id);
           }catch{item.tries++;}

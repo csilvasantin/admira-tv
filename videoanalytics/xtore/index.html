@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090e14">
   <meta name="description" content="Xtore: análisis local de Puerta Cam y capturas efímeras en un iPad virtual, con permiso explícito para compartir la pestaña de Digital Twin.">
-  <meta name="admiranext-version" content="v.02.12.2026.r14.21:58">
+  <meta name="admiranext-version" content="v.03.12.2026.r4.13:53">
   <meta name="admiranext-agent" content="OraculoMacMini">
   <title>Xtore · Analítica de vídeo · Admira.tv</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./xtore.css?v=02.12.2026.r14.2158">
-  <link rel="stylesheet" href="/admira-frame.css?v=02.12.2026.r14.2158">
-  <script src="/admira-nav.js?v=02.12.2026.r14.2158" data-active="apps" data-title="Xtore · Preparar demo" defer></script>
-  <script src="/admira-frame.js?v=02.12.2026.r14.2158" defer></script>
-  <script type="module" src="./xtore.mjs?v=demo-setup-3"></script>
-  <script type="module" src="./philips-preview.mjs?v=4"></script>
+  <link rel="stylesheet" href="./xtore.css?v=03.12.2026.r4.1353">
+  <link rel="stylesheet" href="/admira-frame.css?v=03.12.2026.r4.1353">
+  <script src="/admira-nav.js?v=03.12.2026.r4.1353" data-active="apps" data-title="Xtore · Preparar demo" defer></script>
+  <script src="/admira-frame.js?v=03.12.2026.r4.1353" defer></script>
+  <script type="module" src="./xtore.mjs?v=predator-1"></script>
+  <script type="module" src="./philips-preview.mjs?v=5"></script>
 </head>
 <body>
   <main id="admskip-target">
@@ -31,6 +31,7 @@
         <button id="mupi-virtual" type="button" aria-pressed="true">Solo virtual</button>
         <button id="mupi-philips" type="button" aria-pressed="false">Solo Philips07</button>
         <button id="mupi-both" type="button" aria-pressed="false">Ver ambas</button>
+        <button id="predator-toggle" type="button" aria-pressed="false">Modo Depredador</button>
         <span id="mupi-status" class="small" role="status"></span>
       </div>
       <div class="demo-recovery"><button id="demo-start-analysis" hidden>Iniciar análisis</button><button id="demo-review" hidden>Marcar Puerta Cam</button><button id="demo-retry-detector" hidden>Reintentar detector</button><button id="demo-retry-player">Reanudar player</button></div>
@@ -38,6 +39,7 @@
     <div class="workspace">
       <section class="viewer" aria-label="Escena Xtore con iPad virtual">
         <div id="stage" class="stage">
+          <canvas id="predator-view" hidden aria-label="Siluetas sintéticas de las personas detectadas"></canvas>
           <video id="scene" muted playsinline aria-label="Pestaña compartida de Digital Twin"></video>
           <div id="empty-scene" class="empty-scene"><span class="scene-mark" aria-hidden="true">⌗</span><h2>Tu Xtore, conectada.</h2><p>La escena real aparecerá aquí al compartir la pestaña.<br>No hay vídeo ni detecciones simuladas.</p><span class="small">Chrome de escritorio · sesión de IEU necesaria</span></div>
           <div id="tablet" hidden aria-label="Player virtual sobre el iPad"><canvas id="tablet-canvas" width="640" height="480"></canvas><div id="tablet-tracking" hidden aria-hidden="true"></div></div>
@@ -52,7 +54,7 @@
       </section>
 
     </div>
-    <footer><span>OraculoMacMini · <span data-release-version>v.02.12.2026.r14.21:58</span></span><span>Superposición de cuatro esquinas · patrón CanalKiosk</span><span id="bridge-state">Puente directo al player · MCP remoto no activado</span></footer>
+    <footer><span>OraculoMacMini · <span data-release-version>v.03.12.2026.r4.13:53</span></span><span>Superposición de cuatro esquinas · patrón CanalKiosk</span><span id="bridge-state">Puente directo al player · MCP remoto no activado</span></footer>
   </main>
   <section class="xtore-options" data-af-slot="left" aria-label="Opciones de Xtore"><h2>Conexión y análisis</h2>    <section class="toolbar" aria-label="Conexión y análisis">
       <button id="analyze" class="primary" disabled>Arrancar cámara y análisis</button>

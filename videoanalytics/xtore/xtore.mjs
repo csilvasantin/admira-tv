@@ -9,9 +9,10 @@ import {loadDetectorModel} from './model-loader.mjs?v=detector-download-2';
 import {installSignageUI} from './signage-ui.mjs?v=demo-setup-1';
 import {generateTwin} from './pixeria.mjs?v=twin-edit-1';
 import {toBase64} from './twins.mjs';
-import {installHistoryUI} from './history.mjs?v=proof-twin-1';
+import {installHistoryUI} from './history.mjs?v=proof-twin-2';
 import {CalibrationPresetStore,compatiblePreset} from './preset.mjs?v=audience-session-1';
 import {TrackingOverlay} from './tracking-overlay.mjs?v=track-id-2';
+import {installPredatorView} from './predator-view.mjs';
 import {installCleanStreetUI} from './clean-street-ui.mjs?v=track-id-2';
 import {installScooterTracks} from './scooter-tracks.mjs';
 import {VaProducer} from './va-producer.mjs?v=va-producer-1';
@@ -138,6 +139,22 @@ const cleanStreet=installCleanStreetUI({document,getPassages:()=>passages.counts
   clearCapture();
   $('capture-empty').textContent=enabled?'Vídeo original en directo en el iPad':'Esperando un paso confirmado';
 }});
+const predator=installPredatorView({
+  button:$('predator-toggle'), canvas:$('predator-view'), stage,
+  onToggle:enabled=>{
+    if(enabled&&cleanStreet.enabled)cleanStreet.setEnabled(false);
+    cleanStreet.reset();
+    clearCapture();
+    tabletIdle();
+    xpace.cameraOff();
+    cameraPreview.width=1;cameraPreview.height=1;previewVideoTime=-1;
+    if(enabled){
+      twins.clear();
+      history.discardImages();
+    }
+    controls();
+  },
+});
 let historyTimer=0;
 function vehicleJpeg(source,bbox){
   if(!source||!Array.isArray(bbox)||bbox.length!==4||!bbox.every(Number.isFinite))return '';
@@ -150,9 +167,9 @@ function vehicleJpeg(source,bbox){
   const url=canvas.toDataURL('image/jpeg',.72),jpeg=url.slice(url.indexOf(',')+1);
   return jpeg.length<=60000?jpeg:'';
 }
-function queueHistory(events,source='detector'){
+function queueHistory(events,source='detector',images=true){
   const queued=history.add(events,source)||[];
-  for(const item of queued){
+  for(const item of images&&!predator.enabled?queued:[]){
     const jpeg=vehicleJpeg(frame,item.event?.bbox);
     if(!jpeg)continue;
     if(['car','motorcycle','bicycle'].includes(item.event.class))history.queueProof(item.id,jpeg);
@@ -176,7 +193,7 @@ function controls(){
   const connected=!!stream;
   $('connect').disabled=connected||busy||!!captureRequest;
   $('stop').disabled=!connected&&!captureRequest;
-  $('hide-people').disabled=!connected||!roiReady||!!calibration;
+  $('hide-people').disabled=predator.enabled||!connected||!roiReady||!!calibration;
   $('add-scooter').disabled=!connected;
   for(const id of ['set-roi','set-tablet','set-signage','edit-coordinates','set-direction'])$(id).disabled=!connected;
   // Playback owns its browser instance, independently of the captured video.
@@ -216,7 +233,7 @@ function pause(message){
   // Pausing detection returns to the normal loop; it is not a screen power-off.
   analysisRequested=false;suspendedReason=null;clearTimeout(recoveryTimer);recoveryTimer=0;
   twins.cancelOriginal();
-  analyzing=false;generation++;clearTimeout(loopTimer);vaProducer.stop();trackingOverlay.clear();cleanStreet.reset();tracker.resetPresence();clearCapture();controls();
+  analyzing=false;generation++;clearTimeout(loopTimer);vaProducer.stop();trackingOverlay.clear();cleanStreet.reset();predator.reset();tracker.resetPresence();clearCapture();controls();
   frameContext.clearRect(0,0,frame.width,frame.height);
   if(message)status(message);
 }
@@ -532,18 +549,23 @@ async function loop(token){
       if(frame.width!==width||frame.height!==height){frame.width=width;frame.height=height;}
       frameContext.drawImage(scene,x*sw,y*sh,w*sw,h*sh,0,0,width,height);
       const start=performance.now(),threshold=Number($('confidence').value)/100,bikeThreshold=Number($('bicycle-confidence').value||40)/100;
+      const capturedPrivately=predator.enabled;
       let predictions;inferences++;
       try{predictions=await detectObjects(model,window.tf,frame,Math.min(.25,threshold,bikeThreshold));}finally{inferences--;}
       if(!analyzing||token!==generation)return;
       const events=performance.now()-now<PRESENCE_GRACE?tracker.update(predictions,now,width,height,{person:threshold,car:threshold,motorcycle:threshold,bicycle:bikeThreshold}):[];
-      if(events.length){passages.add(events);queueHistory(events);}
+      if(events.length){passages.add(events);queueHistory(events,'detector',!capturedPrivately);}
       const directionChanged=directions.update(tracker.visible(now),events,now,directionAxis);
       if(events.length||directionChanged)renderCounts();
       $('source-info').textContent=`PUERTA CAM · ${width} × ${height} · ${Math.round(performance.now()-start)} ms / análisis`;
       const bikes=predictions.filter(p=>p.class==='bicycle'),best=bikes.reduce((score,p)=>Math.max(score,p.score),0);
       $('detection-status').textContent=`Bicis candidatas: ${bikes.length} · mejor ${Math.round(best*100)} % · umbral ${Math.round(bikeThreshold*100)} % · ${Math.round(performance.now()-start)} ms`;
-      if(events.length)showCapture(events);
-      cleanStreet.update(frame,predictions,tracker.visible(performance.now()),now);
+      if(predator.enabled){
+        predator.update(predictions,width,height,roi,now);
+      }else if(!capturedPrivately){
+        if(events.length)showCapture(events);
+        cleanStreet.update(frame,predictions,tracker.visible(performance.now()),now);
+      }
     }
     const observedNow=performance.now(),visible=tracker.visible(observedNow);
     trackingOverlay.render(visible);signage.presence(visible);
@@ -563,6 +585,7 @@ async function loop(token){
 function previewCamera(token){
   clearTimeout(cameraPreviewTimer);
   if(!analysisRequested||token!==generation||!stream)return;
+  if(predator.enabled){cameraPreviewTimer=setTimeout(()=>previewCamera(token),250);return;}
   const views=xpace.cameraOnly?cleanStreet.frames():null;
   if(xpace.cameraOnly&&views&&sourceVisible()&&!sourceMuted&&!calibration){
     const at=performance.now();
