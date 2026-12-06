@@ -32,7 +32,7 @@ function igual(a, b) {
 
 // Sube con cada despliegue: el Worker se la pasa al DO y el DO se reinicia solo si la suya es más vieja
 // (tras desplegar, el DO de PC-COCINA siguió dos veces con el código viejo el 6-nov-2026).
-export const VERSION = '2026-12-02.1-demo';
+export const VERSION = '2026-12-02.2-ecualizador';
 export const INDICE = 'https://stock.admira.store/stock/index.json';
 export const AUTOMATICO_MS = 30000;
 const MARCAS = { modos: 'con-secuencia', luces: 'con-galahad', secuencia: 'con-cada', tags: 'con-automatico', demo: 'con-previo' };
