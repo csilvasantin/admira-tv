@@ -21,9 +21,22 @@ export function validateEvents(body,now){
   }
   return body.events;
 }
+// Conteo EN VIVO · Santa Rosa 19 (Carlos, 7-12-2026): reenvía a la demo de PortAventura NeXT, servidor a servidor,
+// solo los pasos NUEVOS del detector de clase persona/coche (id, kind, at, source). Sin imágenes ni datos de cámara.
+// Requiere los secretos de Pages PAN_CONTEO_URL (solo el host de la demo) y PAN_CONTEO_TOKEN; sin ellos no hace nada.
+const PAN_HOSTS=new Set(['www.portaventuranext.com']);
+export function panBridge(env,events,results){
+  const token=env?.PAN_CONTEO_TOKEN;let url;
+  try{url=new URL(env?.PAN_CONTEO_URL||'');}catch{return null;}
+  if(!token||url.protocol!=='https:'||!PAN_HOSTS.has(url.hostname)||url.pathname!=='/api/conteo-vivo/ingest')return null;
+  const fresh=events.filter((e,i)=>results?.[i]?.meta?.changes>0&&e.source==='detector'&&(e.kind==='person'||e.kind==='car'))
+    .map(({id,kind,at,source})=>({id,kind,at,source}));
+  if(!fresh.length)return null;
+  return {url:url.href,init:{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({events:fresh})}};
+}
 // Fixed Xtore scope. Never trust a camera/tenant supplied by the browser.
 // The existing, verified portal session and root admin/owner role are required.
-export async function onRequest({request,env}){
+export async function onRequest({request,env,waitUntil}){
   try{
     if(!['GET','POST'].includes(request.method))return json({ok:false,error:'method'},405);
     const origin=new URL(request.url).origin;
@@ -62,6 +75,8 @@ export async function onRequest({request,env}){
     // Atomic batches + primary key make uncertain retries idempotent. Fields are
     // whitelisted above: images, descriptions, bounding boxes and identities fail.
     const results=await db.batch(events.map(e=>db.prepare('INSERT INTO xtore_passages (id, kind, at, source) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING').bind(e.id,e.kind,e.at,e.source)));
+    const bridge=panBridge(env,events,results);
+    if(bridge&&typeof waitUntil==='function')waitUntil(fetch(bridge.url,bridge.init).then(r=>{if(!r.ok)console.error(JSON.stringify({event:'pan_conteo_bridge',status:r.status}));}).catch(()=>console.error(JSON.stringify({event:'pan_conteo_bridge_unavailable'}))));
     return json({ok:true,accepted:events.map(e=>e.id),inserted:results.reduce((sum,r)=>sum+r.meta.changes,0)});
   }catch{
     console.error(JSON.stringify({event:'xtore_history_unavailable'}));
