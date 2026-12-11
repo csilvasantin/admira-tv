@@ -82,3 +82,20 @@ test('a late neutral response cannot clear a new local detection',async()=>{
   await c.xtoreRelease(c.window.__xplForce);
   assert.deepEqual(clears,['u']);
 });
+
+test('a cached Philips clock waits for attachment, including after a blocked switch',async()=>{
+  for(const arrival of [350,2600]){
+    const {c,el,starts}=run(false,arrival);
+    c._playTok++;
+    const d=sample(arrival-40);
+    d.decision.age_ms=100;
+    c.AUD_REMOTE={clock07:{d,sent:arrival-80,received:arrival}};
+    c.mediaEl=null;
+    c.xtoreMusicPrepareStart(el,{id:'1786533143983-n2y09e'},2);
+    c.mediaEl=el;
+    await settle();
+    assert.equal(starts.length,1);
+    assert.equal(el._xtoreClockPending,false);
+    if(arrival>2000)assert.ok(el.currentTime>1.5);
+  }
+});

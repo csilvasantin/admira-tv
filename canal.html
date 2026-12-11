@@ -2324,6 +2324,9 @@ async function xtorePassStart(el,it,token,kinds){
     const sample=!XTORE_PARENT&&typeof AUD_REMOTE!=='undefined'&&AUD_REMOTE.clock07;
     if(sample&&performance.now()-sample.received<650)
       deadline=xtorePassDeadline(sample.d,sample.sent,sample.received,kinds);
+    // A cached poll skips every network await. The caller still has to attach
+    // the video and assign mediaEl before the first ownership check.
+    if(deadline!==null)await Promise.resolve();
     // Allow time for the matching POST, without making local playback depend on it.
     for(const delay of XTORE_PARENT?[140,120,160]:[0]){
       if(deadline!==null)break;
