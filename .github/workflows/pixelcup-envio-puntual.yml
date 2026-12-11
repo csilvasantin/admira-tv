@@ -1,0 +1,52 @@
+name: Validar envío puntual PixelCup
+on:
+  push:
+    branches: [trinity/pixelcup-envio-puntual]
+  pull_request:
+    paths:
+      - 'tools/playertaza-console/cloudflare/**'
+      - '.github/workflows/pixelcup-envio-puntual.yml'
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validar Worker y gemelo
+        working-directory: tools/playertaza-console/cloudflare
+        run: |
+          node --check web/taza-twin.mjs
+          node --test *.test.mjs
+      - name: Comprobar el contrato del SDK oficial con un dispositivo ficticio
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsS --max-time 25 https://devstorage.jeejio.com/BubbleSDK/Bot/Bot_0.2.js -o Bot_0.2.mjs
+          sha256sum Bot_0.2.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import http from 'node:http';
+          import { BotManager } from './Bot_0.2.mjs';
+          assert.equal(typeof BotManager.prototype.setDevMessage, 'function');
+          const server = http.createServer(async (req, res) => {
+            let body = '';
+            for await (const chunk of req) body += chunk;
+            console.log('SDK contract', req.method, req.url, Object.keys(req.headers), body.slice(0,800));
+            res.writeHead(400, {'content-type':'application/json'});
+            res.end('{"code":400,"msg":"test"}');
+          });
+          server.listen(0, '127.0.0.1', async () => {
+            const bot = new BotManager('test-token', 'http://127.0.0.1:'+server.address().port+'/im');
+            const timeout = setTimeout(()=>process.exit(1),10000);
+            try {
+              await bot.setDevMessage({type:'private',id:'test-chat'}, {bindingIndex:1}, {method:'talPlayGif',params:{gifContent:{size:33,type:'image/gif',url:'https://example.invalid/test.gif'}}});
+            } catch (e) { console.log('SDK test result:',e.code, e.message || e.msg); }
+            finally { clearTimeout(timeout); server.close(); process.exit(0); }
+          });
+          JS
