@@ -28,3 +28,31 @@ test('al relé solo llega la categoría, y su fallo no toca la orden al player l
   assert.match(sent[0].command,/^admiratv audiencia bici$/);
   const {bridge:sinRele,sent:local}=puente(null); sinRele.command('car'); assert.equal(local.length,1);
 });
+
+import {makeAudienceRelay} from './signage-ui.mjs';
+test('live requests avoid keepalive and recover a transient error',async()=>{
+  const results=[],requests=[];
+  const relay=makeAudienceRelay(async (url,opts)=>{
+    requests.push(opts);
+    if(requests.length===1)throw Error('offline');
+    return Response.json({ok:true,relayed:true});
+  },s=>results.push(s));
+  await relay('person');
+  assert.equal(requests.length,2);
+  assert.equal(requests[0].keepalive,undefined);
+  assert.deepEqual(results,['Bus Xtore conectado']);
+});
+test('neutral invalidates a delayed retry and denied requests are not repeated',async()=>{
+  let reject;
+  const sent=[],out=[];
+  const relay=makeAudienceRelay((url,o)=>{
+    sent.push(JSON.parse(o.body).kind);
+    return sent.length===1?new Promise((_,r)=>{reject=r}):Promise.resolve(new Response('',{status:403}));
+  },v=>out.push(v));
+  const pending=relay('person');
+  await relay('none');
+  reject(Error('offline'));
+  await pending;
+  assert.deepEqual(sent,['person','none']);
+  assert.deepEqual(out,['Bus Xtore HTTP 403']);
+});

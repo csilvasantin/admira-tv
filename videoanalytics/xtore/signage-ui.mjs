@@ -4,10 +4,42 @@ import {PlayerAudioBridge} from './player-audio.mjs';
 import {XTORE_VIRTUAL_SCREEN} from './virtual-player.mjs';
 // FLT-100400: publica SOLO la categoría en el bus del player virtual para los equipos emparejados.
 // Mismo origen y sesión del portal; sin sesión válida el relé responde 401 y el player local sigue igual.
-const relayAudience=kind=>fetch('/api/audiencia-virtual',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({screen:XTORE_VIRTUAL_SCREEN,kind})});
+// Live observations are short lived. Avoid the browser's keepalive quota
+// and never resend a superseded observation or an expired presence.
+export function makeAudienceRelay(send,report){
+  let revision=0;
+  return async kind=>{
+    const current=++revision;
+    const start=Date.now();
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        const r=await send('/api/audiencia-virtual',{method:'POST',credentials:'same-origin',
+          signal:AbortSignal.timeout(800),headers:{'content-type':'application/json'},
+          body:JSON.stringify({screen:XTORE_VIRTUAL_SCREEN,kind})});
+        if(current!==revision)return;
+        if(!r.ok&&r.status<500){report('Bus Xtore HTTP '+r.status);return;}
+        if(r.ok){
+          const d=await r.json();
+          if(current!==revision)return;
+          if(d.ok&&(kind==='none'||d.relayed===true)){
+            report(kind==='none'?'':'Bus Xtore conectado');
+            return;
+          }
+        }
+      }catch{}
+      if(current!==revision)return;
+      if(kind==='none'||Date.now()-start>450)break;
+    }
+    report('Bus Xtore sin confirmar');
+  };
+}
 const LABEL={none:'Bucle general',person:'Persona',car:'Coche',motorcycle:'Moto',bicycle:'Bici'};
 export function installSignageUI({document,window,onMirror=()=>{},onStop=()=>{}}){
   const $=id=>document.getElementById(id);
+  const relayAudience=makeAudienceRelay((url,options)=>window.fetch(url,options),text=>{
+    const status=$('signage-relay');
+    if(status)status.textContent=text;
+  });
   let iframe=null,bridge=null,dataBridge=null,eligible=false,analysisEnabled=false,emissionTimer=0,emissionSeen=false,emissionDelayed=false,mediaReported=false,manuallyOff=false,failed=false;
   let manualAllowed=true,manualTestActive=false,audioBridge=null,playerMuted=false,audioPending=false;
   let playback=null,playbackAt=0,playbackProgressAt=0,audioBlocked=false;

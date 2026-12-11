@@ -6,7 +6,7 @@ import {CutoutJob} from './cutouts.mjs';
 import {installTwinUI} from './twin-ui.mjs?v=twin-edit-1';
 import {detectObjects} from './detector.mjs';
 import {loadDetectorModel} from './model-loader.mjs?v=detector-download-2';
-import {installSignageUI} from './signage-ui.mjs?v=demo-setup-1';
+import {installSignageUI} from './signage-ui.mjs?v=relay07-2';
 import {generateTwin} from './pixeria.mjs?v=twin-edit-1';
 import {toBase64} from './twins.mjs';
 import {installHistoryUI} from './history.mjs?v=proof-twin-2';
