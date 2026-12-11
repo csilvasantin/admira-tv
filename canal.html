@@ -5364,36 +5364,6 @@ const XPLCanal = (function(){
     const sig=JSON.stringify([ids, next.category||'all', next.tag||'', next.medio||'all',startFraction]);
     if(sig===lastSig&&!repair) return;
     lastSig=sig;
-    // Temporary, one-shot Santa Rosa commissioning test. Drop the switch
-    // after recording its signature. Expiry never plays or reloads anything.
-    if(repair&&AUD_REMOTE.server07&&philips07Paired()&&_xtoreMusicBase&&ids?.[0]==='1786533143983-n2y09e'){
-      const now=performance.now(), probe=AUD_REMOTE.test07;
-      if(probe&&now<probe.end)return;
-      const key='xtore-07-20261211-1059';
-      if(!probe&&now>14000&&mediaEl&&
-         AUD_REMOTE.server07>=Date.parse('2026-12-11T10:59:00Z')&&AUD_REMOTE.server07<Date.parse('2026-12-11T11:13:00Z')){
-        try{
-          if(!localStorage.getItem(key)){
-            localStorage.setItem(key,'1');
-            const badge=document.createElement('div');
-            badge.style.cssText='position:fixed;top:30%;left:5%;z-index:2147483647;padding:1vw 2vw;font:bold 3.2vw sans-serif;color:white;background:#b13305';
-            badge.textContent='07 · PRUEBA · BASE';
-            document.getElementById('wrap').appendChild(badge);
-            AUD_REMOTE.test07={end:now+2000,badge};
-            setTimeout(()=>badge.remove(),2000);
-            return;
-          }
-        }catch(_){}
-      }
-      if(probe&&!probe.done&&now<probe.end+2500&&AUD_REMOTE.kind==='person'){
-        probe.done=true;
-        const badge=probe.badge;
-        badge.textContent='07 · REINTENTO';
-        badge.style.background='#164989';
-        document.getElementById('wrap').appendChild(badge);
-        setTimeout(()=>badge.remove(),1600);
-      }
-    }
     seg.ids=ids;
     seg.startFraction=startFraction;
     seg.category=ids?'all':(next.category||'all');
@@ -5558,20 +5528,6 @@ async function pollPhilips07(){
     if(!valid())return;
     if(!d||d.screen!=='xtore-virtual-zapatillas')throw new Error('Invalid Xtore response');
     AUD_REMOTE.clock07={d,sent,received:performance.now()};
-    AUD_REMOTE.server07=Date.parse(d.server_ts);
-    if(AUD_REMOTE.server07<Date.parse('2026-12-11T11:13:00Z')&&performance.now()<480000){
-      try{
-        const b=AUD_REMOTE.testLabel||(AUD_REMOTE.testLabel=document.createElement('div'));
-        if(!b.isConnected){
-          b.style.cssText='position:fixed;bottom:10%;left:5%;z-index:2147483647;padding:1vw 2vw;font:bold 3vw sans-serif;color:white;background:#026b62';
-          document.getElementById('wrap').appendChild(b);
-        }
-        const used=localStorage.getItem('xtore-07-20261211-1059');
-        b.textContent='07 · '+(used?'USADA':'LISTA')+' · '+(AUD_REMOTE.repairs||0)+' · '+(_xtoreMusicBase?'BASE':'XPL')+' · '+(d.fresh?d.label.kind:'-');
-        clearTimeout(AUD_REMOTE.labelTimer);
-        AUD_REMOTE.labelTimer=setTimeout(()=>b.remove(),2200);
-      }catch(_){}
-    }
     audienceRemoteApply(d);
     AUD_REMOTE.fails=0; AUD_REMOTE.ok++;
   }catch(_){
