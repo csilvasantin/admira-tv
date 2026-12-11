@@ -24,21 +24,44 @@ jobs:
         with:
           node-version: 22
       - name: Validar el gemelo
-        run: node --check web/taza-twin.mjs
+        run: |
+          node --check web/taza-twin.mjs
+          node --check web/queue-follow.js
+          node --test *.test.mjs
       - name: Guardar retorno, publicar y verificar el módulo servido
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.PIXELCUP_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 deployments status | tee -a "$GITHUB_STEP_SUMMARY"
+          active() {
+            npx --yes wrangler@4 deployments status | tee -a "$GITHUB_STEP_SUMMARY" | sed -nE 's/^Version\(s\):[[:space:]]+\(100%\) ([a-f0-9-]{36}).*/\1/p'
+          }
+          previous=$(active)
+          test -n "$previous"
+          echo "Retorno: npx wrangler@4 versions deploy ${previous}@100% --yes" >> "$GITHUB_STEP_SUMMARY"
           npx --yes wrangler@4 versions upload --message "Gemelo PixelCup ${GITHUB_SHA}"
           # Select this build by its unique message instead of promoting the latest unrelated upload.
           npx --yes wrangler@4 versions list --json > "$RUNNER_TEMP/versions.json"
           version=$(jq -er --arg msg "Gemelo PixelCup ${GITHUB_SHA}" '[.[] | select(.annotations["workers/message"] == $msg)] | first | .id // empty' "$RUNNER_TEMP/versions.json")
+          test "$(active)" = "$previous" || { echo "Versión activa modificada durante la publicación, se cancela."; exit 1; }
           npx --yes wrangler@4 versions deploy "${version}@100%" --yes
           for attempt in 1 2 3 4 5; do
-            if curl -fsS "https://ainimation.studio/taza/taza-twin.mjs?v=${GITHUB_SHA}" -o "$RUNNER_TEMP/live.mjs" && cmp -s web/taza-twin.mjs "$RUNNER_TEMP/live.mjs"; then exit 0; fi
+            if curl --max-time 10 -fsS "https://ainimation.studio/taza/taza-twin.mjs?v=${GITHUB_SHA}" -o "$RUNNER_TEMP/live.mjs" &&
+               cmp -s web/taza-twin.mjs "$RUNNER_TEMP/live.mjs" &&
+               curl --max-time 10 -fsS "https://ainimation.studio/taza/?v=${GITHUB_SHA}" -o "$RUNNER_TEMP/page" &&
+               grep -q 'id="share-gif"' "$RUNNER_TEMP/page" &&
+               test "$(curl --max-time 10 -sS -X POST -o /dev/null -w '%{http_code}' 'https://ainimation.studio/taza/api/twin-send')" = 403; then
+              echo "Verificados módulo, página y rechazo de envío sin origen. No se envió nada."
+              status=$(curl --max-time 10 -sS -X POST -H 'Origin: https://ainimation.studio' -o /dev/null -w '%{http_code}' 'https://ainimation.studio/taza/api/twin-send') || continue
+              case "$status" in
+                401) echo "Configuración disponible. Falta autenticar el navegador."; exit 0 ;;
+                503) echo "Vinculación privada pendiente. Envío desactivado."; exit 0 ;;
+              esac
+            fi
             sleep 3
           done
+          if test "$(active)" = "$version"; then
+            npx --yes wrangler@4 versions deploy "${previous}@100%" --yes
+          fi
           exit 1
