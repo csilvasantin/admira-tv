@@ -9,7 +9,7 @@ const screen='xtore-virtual-zapatillas';
 const sample={fresh:true,screen,label:{source:'xtore-analizador',kind:'person'},decision:{kind:'person',lane:'Persona'}};
 function fixture(){
   const timers=new Map(),plays=[];
-  const c={window:{AdmiraPlayerPairing:{source:{screen,mode:'conditional'},rules:xtoreMusicRules(screen)}},
+  const c={performance,window:{AdmiraPlayerPairing:{source:{screen,mode:'conditional'},rules:xtoreMusicRules(screen)}},
     scr:{screen:'p7-mupi'},XTORE_PARENT:'',playoutMode:'conditional',syncOn:false,directOn:false,
     paused:false,_standby:false,_liveTag:false,_forcedTagPlayback:null,_sdLock:null,_extendedAssignment:null,
     DEFAULT_DRAFT:{ready:true},_xtoreMusicBase:true,_condPlaylist:true,MEDIA:['video'],lastSig:'',seg:{},

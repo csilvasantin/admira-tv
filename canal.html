@@ -2291,45 +2291,56 @@ function xtoreMusicRebuild(){
 // Xtore Santa Rosa: the parent command precedes the relay. The bus clock
 // identifies the transition, even when the label is renewed every second.
 // Only time is read here. Local XPL remains the sole selector of the clip.
-function xtorePassDeadline(data,sent,received){
+function xtorePassDeadline(data,sent,received,kinds=['person']){
+  const kind=data?.label?.kind;
   const server=Date.parse(data?.server_ts), since=Date.parse(data?.decision?.since);
   const age=server-since;
-  if(!data?.fresh||data.label?.source!=='xtore-analizador'||data.label.kind!=='person'||
-    data.decision?.kind!=='person'||!Number.isFinite(age)||age<0||age>2000||received-sent>600)return null;
+  if(!data?.fresh||data.label?.source!=='xtore-analizador'||!kinds.includes(kind)||
+    data.decision?.kind!==kind||!Number.isFinite(age)||age<0||age>180000||received-sent>600||
+    (age>2000&&!(data.decision.age_ms>=0&&Number.isFinite(data.decision.age_ms)&&data.decision.age_ms<2000)))return null;
   return (sent+received)/2+1050-age;
 }
-async function xtorePassStart(el,it,token){
+async function xtorePassStart(el,it,token,kinds){
   const current=()=>token===_playTok&&mediaEl===el;
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   let deadline=null;
   try{
+    const sample=!XTORE_PARENT&&typeof AUD_REMOTE!=='undefined'&&AUD_REMOTE.clock07;
+    if(sample&&performance.now()-sample.received<650)
+      deadline=xtorePassDeadline(sample.d,sample.sent,sample.received,kinds);
     // Allow time for the matching POST, without making local playback depend on it.
     for(const delay of XTORE_PARENT?[140,120,160]:[0]){
+      if(deadline!==null)break;
       await wait(delay);
       if(!current())return;
       const sent=performance.now();
       const response=await window.fetch(AUDIENCE_API+'/audience/xtore-virtual-zapatillas',
         {cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(450)});
       if(!response.ok)break;
-      deadline=xtorePassDeadline(await response.json(),sent,performance.now());
+      deadline=xtorePassDeadline(await response.json(),sent,performance.now(),kinds);
       if(deadline!==null)break;
     }
   }catch(_){}
   if(!current())return;
   // At Santa Rosa the embedded PC paints earlier than the Philips decoder.
   // Leave the camera sampling interval out of the compensation.
-  if(deadline!==null&&XTORE_PARENT)deadline+=330;
+  if(deadline!==null&&XTORE_PARENT)deadline+=400;
   if(deadline!==null)await wait(Math.max(0,deadline-performance.now()));
   if(!current())return;
   el._xtoreClockPending=false;
   el._xtoreStartPending=false;
-  if(deadline!==null&&!paused&&!_standby)el.addEventListener('playing',()=>{
-    if(!current()||paused||_standby)return;
-    const target=(performance.now()-deadline)/1000;
-    if(target<3&&target-el.currentTime>0.16&&target<el.duration){
+  // Seek before reveal on a late join. Retry on playing for slow metadata.
+  const catchUp=()=>{
+    if(!current()||paused||_standby||!Number.isFinite(el.duration)||el.duration<=0)return;
+    const offset=el.duration*el._xtoreStartFraction;
+    const late=deadline===null?0:Math.max(0,performance.now()-deadline)/1000;
+    const target=offset+late%(el.duration-offset);
+    if(target-el.currentTime>0.10||(!el.currentTime&&offset)){
       try{el.currentTime=target;}catch(_){}
     }
-  },{once:true});
+  };
+  catchUp();
+  el.addEventListener('playing',catchUp,{once:true});
   xtoreMusicPlayAudio(el,it,token);
 }
 function xtoreMusicPrepareStart(el,it,token){
@@ -2338,12 +2349,15 @@ function xtoreMusicPrepareStart(el,it,token){
   const fraction=it._xtoreStartFraction;
   el._xtoreStartFraction=xtoreMusicEnabled()&&!_xtoreMusicBase&&!syncOn&&!directOn&&
     Number.isFinite(fraction)&&fraction>0&&fraction<1?fraction:0;
-  if(!el._xtoreStartFraction&&it.id==='1786533143983-n2y09e'&&xtoreMusicEnabled()&&
+  const kinds=it.id==='1786533143983-n2y09e'?['person']:
+    it.id==='1786532932584-a1412h'?['car','motorcycle']:
+    it.id==='1789214248874-j6qqjo'?['bicycle']:null;
+  if(kinds&&xtoreMusicEnabled()&&
      !_xtoreMusicBase&&!syncOn&&!directOn&&typeof window.fetch==='function'&&
      (XTORE_PARENT||['p7-mupi','terminator-philips'].includes(scr.screen))){
     el.autoplay=false;
     el._xtoreClockPending=el._xtoreStartPending=true;
-    xtorePassStart(el,it,token);
+    xtorePassStart(el,it,token,kinds);
     return;
   }
   el._xtoreStartPending=el._xtoreStartFraction>0;
@@ -4026,7 +4040,29 @@ const AUD_KIND_ALIAS={ person:'person', persona:'person', people:'person', car:'
 const AUD_KIND_LANE={ person:'Persona', car:'Coche', motorcycle:'Moto', bicycle:'Bici' };
 const AUD_KIND_ICON={ person:'🧍', car:'🚗', motorcycle:'🏍', bicycle:'🚲' };
 const AUD_KIND_TXT={ person:'persona', car:'coche', motorcycle:'moto', bicycle:'bici' };
-function forceAudience(r){
+// The detector releases presence before the relay TTL expires. Only defer
+// a local release, never adopt a category from another source.
+async function xtoreRelease(force){
+  const valid=()=>window.__xplForce===force&&playoutMode==='conditional'&&!syncOn&&!directOn;
+  const until=performance.now()+2100;
+  try{
+    while(valid()&&performance.now()<until){
+      const response=await window.fetch(AUDIENCE_API+'/audience/xtore-virtual-zapatillas',
+        {cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(450)});
+      if(!response.ok)break;
+      const d=await response.json();
+      if(!d.fresh||d.label?.source!=='xtore-analizador'||d.label.kind!==force.kind)break;
+      await new Promise(resolve=>setTimeout(resolve,200));
+    }
+  }catch(_){}
+  if(valid())forceAudience('u',true);
+}
+function forceAudience(r,released=false){
+  if(!released&&r==='u'&&XTORE_PARENT&&xtoreMusicEnabled()&&window.__xplForce?.kind&&playoutMode==='conditional'){
+    const force=window.__xplForce;
+    if(!force.releasing){force.releasing=true;xtoreRelease(force);}
+    return 'Xtore';
+  }
   r=String(r||'').toLowerCase().trim(); let msg;
   const kind=AUD_KIND_ALIAS[r]||null;
   if(kind){ window.__xplForce={gender:null,age:null,kind}; msg=AUD_KIND_ICON[kind]+' forzado: '+AUD_KIND_TXT[kind]; }
@@ -5465,7 +5501,7 @@ function audienceRemoteApply(d){
 // Some embedded browsers stop completing a fetch after a network change.
 // Ignore late responses and re-arm only the paired screen, never a stopped poll.
 async function pollPhilips07(){
-  const request=++AUD_REMOTE.polls;
+  const request=++AUD_REMOTE.polls, sent=performance.now();
   const valid=()=>AUD_REMOTE.on&&request===AUD_REMOTE.polls&&philips07Paired();
   clearTimeout(AUD_REMOTE.timer);
   AUD_REMOTE.timer=setTimeout(audienceRemotePoll,3200);
@@ -5474,6 +5510,7 @@ async function pollPhilips07(){
     const d=r.ok?await r.json():null;
     if(!valid())return;
     if(!d||d.screen!=='xtore-virtual-zapatillas')throw new Error('Invalid Xtore response');
+    AUD_REMOTE.clock07={d,sent,received:performance.now()};
     audienceRemoteApply(d);
     AUD_REMOTE.fails=0; AUD_REMOTE.ok++;
   }catch(_){

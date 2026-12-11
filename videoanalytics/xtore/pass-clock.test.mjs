@@ -27,8 +27,8 @@ test('same server instant despite separate clocks and polling delay',async()=>{
   const local=run(true,0);
   assert.equal(local.c.xtoreMusicApplyStart(local.el,{},1),false);
   await settle();
-  assert.deepEqual(local.starts,[1380]);assert.deepEqual(b.starts,[1050]);
-  assert.equal(local.starts[0],b.starts[0]+330,'allow for the panel decoder');
+  assert.deepEqual(local.starts,[1450]);assert.deepEqual(b.starts,[1050]);
+  assert.equal(local.starts[0],b.starts[0]+400,'allow for the panel decoder');
 });
 test('failed relay falls back locally and superseded transitions never fire',async()=>{
   const a=run(true,0,true),b=run(false,400);b.c._playTok++;
@@ -46,4 +46,39 @@ test('both Philips07 identities participate, other displays are unchanged',async
   assert.deepEqual(alias.starts,[1050]);
   assert.equal(other.el.autoplay,true);
   assert.deepEqual(other.starts,[]);
+});
+
+test('late repair joins the current clip before playing and honors renewed decisions',async()=>{
+  const {c,el}=run(false,1960);
+  await settle();
+  assert.ok(Math.abs(el.currentTime-0.99)<0.001);
+  const d=sample(8000);
+  d.decision.age_ms=150;
+  assert.equal(c.xtorePassDeadline(d,8000,8080),1090);
+  d.decision.age_ms=2100;
+  assert.equal(c.xtorePassDeadline(d,8000,8080),null);
+});
+test('paired poll supplies the clock and preserves the vehicle cue',async()=>{
+  const {c,el}=run(false,450);
+  c._playTok++;
+  const d=sample(410);
+  d.label.kind=d.decision.kind='car';
+  c.AUD_REMOTE={clock07:{d,sent:370,received:450}};
+  c.xtoreMusicPrepareStart(el,{id:'1786532932584-a1412h',_xtoreStartFraction:0.004},2);
+  await settle();
+  assert.equal(el.currentTime,0.8);
+});
+
+test('a late neutral response cannot clear a new local detection',async()=>{
+  const force={kind:'person'}, clears=[];
+  const c={window:{__xplForce:force,fetch:async()=>({ok:true,json:async()=>({fresh:false})})},
+    playoutMode:'conditional',syncOn:false,directOn:false,performance,AbortSignal,
+    AUDIENCE_API:'',forceAudience:r=>clears.push(r)};
+  vm.runInNewContext(html.slice(html.indexOf('async function xtoreRelease('),html.indexOf('function forceAudience(')),c);
+  const pending=c.xtoreRelease(force);
+  c.window.__xplForce={kind:'car'};
+  await pending;
+  assert.deepEqual(clears,[]);
+  await c.xtoreRelease(c.window.__xplForce);
+  assert.deepEqual(clears,['u']);
 });
