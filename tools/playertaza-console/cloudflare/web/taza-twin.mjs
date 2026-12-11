@@ -268,6 +268,7 @@ const flashes = {};
 const fn = () => FUNCTIONS[state.fn];
 function interact(point, arg) {
   const now = performance.now();
+  const screenWasOn = state.screen;
   let message;
   if (point === 'touch' || point === 'swipe' || point === 'hold') {
     if (!state.power) message = 'La taza está apagada: mantén 3 s el botón inferior para encenderla';
@@ -300,7 +301,12 @@ function interact(point, arg) {
   } else return;
   flashes[point] = now;
   reflect();
-  mirrorSoon();
+  if (point === 'power' || state.screen !== screenWasOn) {
+    clearTimeout(mirrorTimer);
+    message += ' · Para controlar la pantalla física, usa Bubble.';
+  } else {
+    mirrorSoon();
+  }
   $('sim').textContent = 'Simulado en el gemelo · ' + message;
   window.dispatchEvent(new CustomEvent('taza:interaction', { detail: { point, function: fn().id, entered: state.entered, power: state.power, screen: state.screen, docked: state.docked } }));
   return message;
@@ -373,6 +379,11 @@ function shown() {
 }
 async function sendToMug() {
   if (sending) return;
+  if (!state.power || !state.screen) {
+    sendState.dataset.state = 'down';
+    sendState.textContent = 'Pantalla del gemelo apagada. Para apagar o encender la pantalla física, usa Bubble.';
+    return;
+  }
   const wait = 3200 - (Date.now() - sentAt);
   if (wait > 0) { sendState.textContent = 'La taza admite un envío cada 3 s; espera un momento.'; clearTimeout(mirrorTimer); mirrorTimer = setTimeout(sendToMug, wait); return; }
   sending = true; sendButton.disabled = true;
