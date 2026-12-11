@@ -2316,6 +2316,9 @@ async function xtorePassStart(el,it,token){
     }
   }catch(_){}
   if(!current())return;
+  // At Santa Rosa the embedded PC paints earlier than the Philips decoder.
+  // Leave the camera sampling interval out of the compensation.
+  if(deadline!==null&&XTORE_PARENT)deadline+=330;
   if(deadline!==null)await wait(Math.max(0,deadline-performance.now()));
   if(!current())return;
   el._xtoreClockPending=false;

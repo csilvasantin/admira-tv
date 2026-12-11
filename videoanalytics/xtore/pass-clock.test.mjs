@@ -27,7 +27,8 @@ test('same server instant despite separate clocks and polling delay',async()=>{
   const local=run(true,0);
   assert.equal(local.c.xtoreMusicApplyStart(local.el,{},1),false);
   await settle();
-  assert.deepEqual(local.starts,[1050]);assert.deepEqual(b.starts,[1050]);
+  assert.deepEqual(local.starts,[1380]);assert.deepEqual(b.starts,[1050]);
+  assert.equal(local.starts[0],b.starts[0]+330,'allow for the panel decoder');
 });
 test('failed relay falls back locally and superseded transitions never fire',async()=>{
   const a=run(true,0,true),b=run(false,400);b.c._playTok++;
