@@ -62,4 +62,19 @@ class Previo(unittest.TestCase):
         self.assertEqual(m['01']['semaforo'], 'rojo')
         self.assertEqual(pc.componer_teclas(S(), d, cache), 0, 'sin cambios no se reescribe nada')
 
+    def test_tambien_ventana_player_de_admira_exe(self):
+        v = [{'h': 5, 'proc': 'admira.exe', 'titulo': 'player', 'w': 3840, 'hh': 1080, 'min': False},
+             {'h': 6, 'proc': 'admira.exe', 'titulo': 'Ajustes del player', 'w': 4000, 'hh': 2000, 'min': False}]
+        with mock.patch.object(pc, 'capturar', return_value=Image.new('RGB', (320, 90), (20, 120, 20))) as cap:
+            info, im = pc.leer_pantalla('03', v)
+        self.assertEqual(info['estado'], 'vivo'); self.assertEqual(cap.call_args[0][0]['h'], 5)
+        # Admira Signage visible tiene preferencia sobre admira.exe
+        v.append({'h': 1, 'proc': 'admira signage.exe', 'titulo': 'Admira.tv · Digital Signage Loop', 'w': 3840, 'hh': 1080, 'min': False})
+        with mock.patch.object(pc, 'capturar', return_value=Image.new('RGB', (320, 90), (20, 120, 20))) as cap:
+            pc.leer_pantalla('03', v)
+        self.assertEqual(cap.call_args[0][0]['h'], 1)
+        with mock.patch.object(pc, 'capturar') as cap:
+            info, _ = pc.leer_pantalla('03', [{'h': 7, 'proc': 'chrome.exe', 'titulo': 'player', 'w': 900, 'hh': 600, 'min': False}])
+        self.assertEqual(info['estado'], 'sin_player'); cap.assert_not_called()
+
 if __name__ == '__main__': unittest.main()

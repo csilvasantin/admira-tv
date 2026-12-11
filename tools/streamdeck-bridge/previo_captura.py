@@ -25,7 +25,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 DATOS = os.path.join(os.environ.get('LOCALAPPDATA') or AQUI, 'AdmiraPrevio')
 LOG = os.path.join(DATOS, 'previo.log')
 # Ventana del player de cada pantalla: (proceso, texto que debe contener el título o '' para cualquiera)
-PLAYERS = {'a': ('admira signage.exe', 'digital signage'), '01V': ('admiravertical01b.exe', '')}
+# En orden de preferencia: en algunos PC (p. ej. el 03) el player visible es admira.exe con la ventana «player».
+PLAYERS = {'a': [('admira signage.exe', 'digital signage'), ('admira.exe', '=player')], '01V': [('admiravertical01b.exe', '')]}
 
 def log(m):
     try:
@@ -70,8 +71,11 @@ def ventanas():
     return out
 
 def elegir(lista, proc, texto):
-    """La ventana del player: la del proceso (y título) con más área. None si no hay proceso; 'min' si está minimizada."""
-    mias = [v for v in lista if v['proc'] == proc and (not texto or texto in v['titulo'].lower())]
+    """La ventana del player: la del proceso (y título) con más área. None si no hay proceso; 'min' si está minimizada.
+    texto con '=' delante: el título debe ser exactamente ese texto."""
+    exacto = texto.startswith('=')
+    if exacto: texto = texto[1:]
+    mias = [v for v in lista if v['proc'] == proc and (not texto or (v['titulo'].strip().lower() == texto if exacto else texto in v['titulo'].lower()))]
     if not mias: return None
     vivas = [v for v in mias if not v['min'] and v['w'] >= 200 and v['hh'] >= 200]
     if vivas: return max(vivas, key=lambda v: v['w'] * v['hh'])
@@ -114,8 +118,11 @@ def negra(im):
     ex = im.convert('L').getextrema(); return ex[1] < 8
 
 def leer_pantalla(pid_pantalla, lista):
-    proc, texto = PLAYERS['01V'] if pid_pantalla == '01V' else PLAYERS['a']
-    v = elegir(lista, proc, texto)
+    v = None
+    for proc, texto in PLAYERS['01V'] if pid_pantalla == '01V' else PLAYERS['a']:
+        c = elegir(lista, proc, texto)
+        if isinstance(c, dict): v = c; break          # ventana visible de este player
+        if c == 'min' and v is None: v = 'min'
     if v is None: return {'estado': 'sin_player'}, None
     if v == 'min': return {'estado': 'minimizado'}, None
     try: im = capturar(v)
