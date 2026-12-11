@@ -39,33 +39,7 @@ const topicsAllowed = env => new Set(String(env.XTORE_AUDIENCE_TOPICS || '').spl
 const BUS = 'https://mcp-tv.admira.store/audience/';
 const json = (body, status = 200, request) => Response.json(body, { status, headers: authHeaders(corsExtra(request)) });
 
-const end07=Date.parse('2026-12-11T10:45:00Z');
-const cache07=request=>new Request(new URL('/api/audiencia-virtual?probe=xtore07',request.url));
-export async function onRequestGet({request,env}){
-  if(Date.now()>end07||new URL(request.url).search!=='?estado=xtore07')return json({},404,request);
-  const actor=await sessionEmail(request,env);
-  if(!actor)return json({},401,request);
-  const a=await accessFor(env,actor,'digitalsignage-player');
-  if(!a.allowed||a.role!=='owner')return json({},403,request);
-  const hit=await caches.default.match(cache07(request));
-  return json({result:hit?await hit.json():null},200,request);
-}
-export async function onRequestPost(context){
-  if(Date.now()>=end07||!context.waitUntil)return relay07(context);
-  const scope=await context.request.clone().json().catch(()=>null);
-  if(scope?.screen!=='xtore-virtual-zapatillas'||scope.kind==='none')return relay07(context);
-  const res=await relay07(context);
-  if(Date.now()<end07&&context.waitUntil)context.waitUntil((async()=>{
-    try{
-      const data=await res.clone().json();
-      if(data.relayed===false)return;
-      const out={at:Date.now(),code:res.status,upstream:data.status||0,error:data.error||null};
-      await caches.default.put(cache07(context.request),Response.json(out,{headers:{'Cache-Control':'public, max-age=60'}}));
-    }catch{}
-  })());
-  return res;
-}
-async function relay07({ request, env, fetchImpl = fetch }) {
+export async function onRequestPost({ request, env, fetchImpl = fetch }) {
   const jsonR = (body, status = 200) => json(body, status, request);
   const origin = request.headers.get('Origin');
   const self = new URL(request.url).origin;
