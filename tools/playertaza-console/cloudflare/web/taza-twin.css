@@ -94,3 +94,7 @@ html, body { margin: 0; background: var(--ain-bg, #020805); color: var(--ain-ink
 #send-state[data-state=down] { color: #ff8a6a; }
 #send-state[data-state=up] { color: var(--ain-accent); }
 @media (max-width: 480px) { .taza-send { grid-template-columns: 1fr; } }
+
+.taza-send #pair:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px; grid-column:1 / -1; }
+.taza-send #pair-key { min-width:0; width:12ch; }
+.taza-send #send-state[data-state=pending] { color:#f7ce78; }
