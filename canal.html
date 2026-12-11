@@ -5305,12 +5305,12 @@ const XPLCanal = (function(){
   // Aplica el resultado de una regla al segmento, unificado y con dedup por firma:
   //  - si la regla trae assets CONCRETOS → se emiten exactamente esos (seg.ids).
   //  - si no → el TEMA (categoría/tag/medio); audience/age a 'all' (no doble-filtro).
-  function applySeg(next){
+  function applySeg(next,repair=false){
     const ids=(next.ids&&next.ids.length)?next.ids.slice():null;
     const startFraction=xtoreMusicEnabled()&&ids&&Number.isFinite(next.startFraction)&&
       next.startFraction>0&&next.startFraction<1?next.startFraction:0;
     const sig=JSON.stringify([ids, next.category||'all', next.tag||'', next.medio||'all',startFraction]);
-    if(sig===lastSig) return;
+    if(sig===lastSig&&!repair) return;
     lastSig=sig;
     seg.ids=ids;
     seg.startFraction=startFraction;
@@ -5369,7 +5369,28 @@ const XPLCanal = (function(){
     // No dejar local/sync filtrado a assets de una regla; las piezas fijadas con ?ids= siguen mandando.
     lastSig=''; if(typeof seg==='object'&&seg.ids){ seg.ids=URL_IDS.length?URL_IDS.slice():null; } }
 
-  return { start, stop, tick, refreshMatrix:fetchMatrix, get world(){ return world; }, get want(){ return want; }, get engine(){ return engine; } };
+  // A segment signature describes intent. Reconcile it with the mounted item
+  // on a fresh relay sample, including renewals of the same category.
+  function recoverPhilips07(kind){
+    if(!philips07Paired()||playoutMode!=='conditional'||syncOn||directOn||paused||_standby||
+       _liveTag||_forcedTagPlayback||_sdLock||_extendedAssignment||window.__xplForce||
+       !DEFAULT_DRAFT.ready||DEFAULT_DRAFT.managedEmpty||!_xtoreMusicBase)return;
+    const rule=window.AdmiraPlayerPairing.rules?.rules?.find(r=>r.enabled!==false&&r.kind===kind);
+    if(!rule?.assets?.length)return;
+    if(!all.some(it=>it&&rule.assets.includes(it.id)&&MEDIA.includes(it.type)&&/^https:\/\//i.test(it.url||''))){
+      if(Date.now()>=(AUD_REMOTE.retryCatalogAt||0)){
+        AUD_REMOTE.retryCatalogAt=Date.now()+30000;
+        resolveMatrixAssets(rule.assets);
+      }
+      return;
+    }
+    // Keep the paired rules authoritative on the next neutral tick too.
+    MATRIX=window.AdmiraPlayerPairing.rules;
+    _condPlaylist=false;
+    applySeg({ids:rule.assets,startFraction:rule.startFraction},true);
+    AUD_REMOTE.repairs=(AUD_REMOTE.repairs||0)+1;
+  }
+  return { start, stop, tick, recoverPhilips07, refreshMatrix:fetchMatrix, get world(){ return world; }, get want(){ return want; }, get engine(){ return engine; } };
 })();
 window.XPLCanal = XPLCanal;
 
@@ -5414,6 +5435,11 @@ function audienceRemoteLane(d, categoryOnly=false){
   const age=(present&&kind==='person')?audienceAge(lab,(d&&d.decision)||null):null;
   return { lab, fresh, sex, kind, present, lane, age };
 }
+function philips07Paired(){
+  return !XTORE_PARENT&&['p7-mupi','terminator-philips'].includes(scr.screen)&&
+    window.AdmiraPlayerPairing?.source?.screen==='xtore-virtual-zapatillas'&&
+    window.AdmiraPlayerPairing.source.mode==='conditional';
+}
 function audienceRemoteApply(d){
   const r=audienceRemoteLane(d, xtoreMusicEnabled()); AUD_REMOTE.last=r;
   const now=Date.now(), changed=(r.lane!==AUD_REMOTE.lane)||(r.sex!==AUD_REMOTE.sex)||(r.kind!==AUD_REMOTE.kind);
@@ -5425,6 +5451,10 @@ function audienceRemoteApply(d){
     if(AUD_REMOTE.lane==='neutral' && AUD_REMOTE.neutralSince && (now-AUD_REMOTE.neutralSince)<6000){ window.__xplCam=null; return; }
     window.__xplCam=null; if(changed) AUD_REMOTE.neutralSince=now;
   }
+  if(r.present&&r.fresh&&r.lab?.source==='xtore-analizador'&&r.lab.kind===r.kind&&
+     d.screen==='xtore-virtual-zapatillas'&&philips07Paired()){
+    try{window.XPLCanal?.recoverPhilips07(r.kind);}catch(error){console.warn('[Xtore] Philips07',error);}
+  }
   if(!changed) return;
   AUD_REMOTE.lane=r.lane; AUD_REMOTE.sex=r.sex; AUD_REMOTE.kind=r.kind;
   try{ setNowAudience(!r.present?null:{ cam:false, bus:true, faces:1, gender:window.__xplCam.gender, age:window.__xplCam.age, kind:r.kind }); }catch(_){}
@@ -5432,8 +5462,34 @@ function audienceRemoteApply(d){
   try{ flashCli(!r.present?'👥 audiencia remota: neutro':(r.sex==='f'?'👩 audiencia remota: mujer → ':r.sex==='m'?'👨 audiencia remota: hombre → ':(AUD_KIND_ICON[r.kind]||'👥')+' audiencia remota: '+(AUD_KIND_TXT[r.kind]||r.kind)+' → ')+r.lane); }catch(_){}
   emitAudienceState(r.lane, r.sex, r.fresh, r.kind);
 }
+// Some embedded browsers stop completing a fetch after a network change.
+// Ignore late responses and re-arm only the paired screen, never a stopped poll.
+async function pollPhilips07(){
+  const request=++AUD_REMOTE.polls;
+  const valid=()=>AUD_REMOTE.on&&request===AUD_REMOTE.polls&&philips07Paired();
+  clearTimeout(AUD_REMOTE.timer);
+  AUD_REMOTE.timer=setTimeout(audienceRemotePoll,3200);
+  try{
+    const r=await fetch(AUDIENCE_API+'/audience/xtore-virtual-zapatillas',{cache:'no-store',signal:AbortSignal.timeout(2000)});
+    const d=r.ok?await r.json():null;
+    if(!valid())return;
+    if(!d||d.screen!=='xtore-virtual-zapatillas')throw new Error('Invalid Xtore response');
+    audienceRemoteApply(d);
+    AUD_REMOTE.fails=0; AUD_REMOTE.ok++;
+  }catch(_){
+    if(!valid())return;
+    AUD_REMOTE.fails++;
+    try{audienceRemoteApply(null);}catch(_){}
+  }finally{
+    if(valid()){
+      clearTimeout(AUD_REMOTE.timer);
+      AUD_REMOTE.timer=setTimeout(audienceRemotePoll,AUD_REMOTE.fails>=5?2000:500);
+    }
+  }
+}
 async function audienceRemotePoll(){
   if(!AUD_REMOTE.on) return;
+  if(philips07Paired())return pollPhilips07();
   AUD_REMOTE.polls++;
   try{
     const r=await fetch(AUDIENCE_API+'/audience/'+encodeURIComponent(programScreen()||programCircuit()||'default'),{cache:'no-store',signal:AbortSignal.timeout(2000)});
