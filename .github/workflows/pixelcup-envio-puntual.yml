@@ -6,6 +6,9 @@ on:
     paths:
       - 'tools/playertaza-console/cloudflare/**'
       - '.github/workflows/pixelcup-envio-puntual.yml'
+concurrency:
+  group: pixelcup-test-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -55,6 +58,8 @@ jobs:
             assert.match(traceId, /^trace_\d+_[a-z0-9]+$/);
             assert.deepEqual(payload, {token:'test-token',chat:{type:'private',id:'test-chat'},slot:1,
               msg:{value:{method:'talPlayGif',params:{gifContent:{size:33,type:'image/gif',url:'https://example.invalid/test.gif'}}}}});
+            // The SDK keeps background timers even with the fake server closed.
+            process.exit(0);
           });
           JS
       - name: Probar el botón en Chrome con red simulada
