@@ -158,7 +158,7 @@ const entries = [
   { title: 'Queen · Don’t stop me now', url: 'mj-queen/queen-dsmn-32x16.gif' },
 ];
 const picker = $('playlist');
-picker.replaceChildren(new Option('Señal real del player (lo mismo que la taza)', LIVE), ...entries.map((e, i) => new Option('Prueba · ' + e.title, String(i))));
+picker.replaceChildren(new Option('Señal del player', LIVE), ...entries.map((e, i) => new Option('Prueba · ' + e.title, String(i))));
 let current = -1, clip = null, clipFrame = 0, clipAt = 0, liveStamp = null, liveText = '', liveReceived = 0, request = 0;
 const state = { power: true, screen: true, fn: 0, entered: false, overlay: null, overlayUntil: 0, boot: 0, docked: true, battery: 82, reels: [0, 1, 2], spin: 0, physical: null };
 
@@ -174,13 +174,14 @@ async function load(url, token) {
 }
 
 function select(index) {
-  if (index < 0 || !entries.length) { current = -1; picker.value = LIVE; liveStamp = null; request++; status.textContent = 'Señal real del player · esperando a la taza…'; void pollLive(); return; }
+  clip = null;
+  if (index < 0 || !entries.length) { current = -1; picker.value = LIVE; liveStamp = null; request++; status.textContent = 'Consultando la señal del player…'; void pollLive(); return; }
   current = (index + entries.length) % entries.length;
   picker.value = String(current);
   const token = ++request, entry = entries[current];
   status.textContent = 'Cargando «' + entry.title + '»…';
   $('caption').textContent = 'Pieza de prueba: ' + entry.title; strip.closest('figure').hidden = true; stripStamp = null;
-  load(api(entry.url), token).then(ok => { if (ok) mirrorSoon(); if (ok) status.textContent = 'Prueba en el gemelo · ' + entry.title + ' · ' + clip.frames.length + ' fotograma(s) · pulsa «Enviar a la taza» para mandarla'; })
+  load(api(entry.url), token).then(ok => { if (ok) status.textContent = 'Prueba en el gemelo · ' + entry.title + ' · ' + clip.frames.length + ' fotograma(s) · pulsa «Enviar a la taza» para mandarla'; })
     .catch(e => { if (token === request) status.textContent = 'No se pudo cargar la pieza: ' + e.message; });
 }
 picker.onchange = () => select(picker.value === LIVE ? -1 : Number(picker.value));
@@ -201,13 +202,15 @@ async function pollLive() {
     const stamp = String(data.gif_at || '');
     if (stamp !== liveStamp) {
       const token = ++request;
-      if (await load(api('gif.gif?t=' + encodeURIComponent(stamp)), token)) liveStamp = stamp;
+      clip = null;
+      if (!await load(api('gif.gif?t=' + encodeURIComponent(stamp)), token)) return;
+      liveStamp = stamp;
     }
-    $('caption').textContent = liveText ? 'En pantalla: ' + liveText + (liveText.length > 8 ? ' · la taza lo desplaza (8 caracteres de ancho)' : '') : 'Sin texto en la señal';
+    $('caption').textContent = liveText ? 'En el player: ' + liveText + (liveText.length > 8 ? ' · desplazamiento en la vista previa (8 caracteres de ancho)' : '') : 'Sin texto en la señal';
     if (stamp !== stripStamp) { stripStamp = stamp; paintStrip(data.mug_status?.name, data.mug_status?.verb); }
-    status.textContent = 'Señal real del player · ' + (liveText || 'sin texto') + ' · ' + (clip?.frames.length || 0) + ' fotograma(s) · leída hace un instante';
+    status.textContent = 'Señal real del player · ' + (liveText || 'sin texto') + ' · ' + (clip?.frames.length || 0) + ' fotograma(s) · lectura ' + when(liveReceived);
   } catch (e) {
-    if (current < 0) status.textContent = 'Sin señal del player (' + (e.name === 'TimeoutError' ? 'no responde' : e.message) + '). Reintentando…';
+    if (current < 0) status.textContent = 'Sin señal del player (' + (e.name === 'TimeoutError' ? 'no responde' : e.message) + '). Pulsa «Actualizar».';
   } finally { polling = false; }
 }
 
@@ -241,7 +244,12 @@ function renderPhysical() {
     if (rpc?.[1] === '11303') { mode = 'down'; label = 'Desconectada en el último intento'; }
     else if (['0', '200'].includes(rpc?.[1]) || /confirmó el RPC/i.test(bridge.text)) { mode = 'up'; label = 'Respondió al último envío'; }
   }
-  const detail = p.logError || !log ? 'registro del puente no disponible'
+  const delivery = s.mug_status?.delivery;
+  if (delivery && write >= (bridge?.ts || 0)) {
+    mode = delivery.status === 'failed' ? 'down' : 'unknown';
+    label = mode === 'down' ? 'Último envío fallido' : 'LED sin verificar';
+  }
+  const detail = delivery && write >= (bridge?.ts || 0) ? delivery.message : p.logError || !log ? 'registro del puente no disponible'
     : bridge ? 'último registro del puente: ' + when(bridge.ts) + (rpc ? ' · RPC ' + rpc[1] : '')
     : 'sin respuesta del puente registrada';
   physical.textContent = 'Taza física: ' + label + ' · ' + detail;
@@ -249,7 +257,7 @@ function renderPhysical() {
   $('phys-state').textContent = label;
   $('phys-state').dataset.state = mode;
   $('phys-write').textContent = write ? when(write) + ' · ' + ago(Date.now() - write) : '—';
-  $('phys-bridge').textContent = bridge ? when(bridge.ts) + ' · ' + (rpc ? 'RPC ' + rpc[1] + (rpc[2] ? ' · ' + rpc[2] : '') : bridge.text) : (log ? 'Sin envíos en el registro' : 'No disponible');
+  $('phys-bridge').textContent = delivery && write >= (bridge?.ts || 0) ? when(write) + ' · ' + delivery.message : bridge ? when(bridge.ts) + ' · ' + (rpc ? 'RPC ' + rpc[1] + (rpc[2] ? ' · ' + rpc[2] : '') : bridge.text) : (log ? 'Sin envíos en el registro' : 'No disponible');
   $('phys-ble').textContent = s.ble_name ? s.ble_name + ' · visto ' + ago(s.ble_age_ms || 0) : 'No visto';
   $('phys-project').textContent = s.mug_status?.storeId || '—';
 }
@@ -308,10 +316,7 @@ function interact(point, arg) {
   flashes[point] = now;
   reflect();
   if (point === 'power' || state.screen !== screenWasOn) {
-    clearTimeout(mirrorTimer);
     message += ' · Para controlar la pantalla física, usa Bubble.';
-  } else {
-    mirrorSoon();
   }
   $('sim').textContent = 'Simulado en el gemelo · ' + message;
   window.dispatchEvent(new CustomEvent('taza:interaction', { detail: { point, function: fn().id, entered: state.entered, power: state.power, screen: state.screen, docked: state.docked } }));
@@ -368,12 +373,9 @@ function drawFace(now) {
   if (state.entered) { dot(31, 0, [0, 255, 65]); dot(30, 0, [0, 255, 65]); dot(31, 1, [0, 255, 65]); }
 }
 
-// ── Envío real a la taza física: lo que muestra el gemelo viaja por el puente del player.
-// Manual con «Enviar a la taza», o automático con «Reflejar en la taza física».
-const sendButton = $('send'), sendState = $('send-state'), mirror = $('mirror');
-let sentAt = 0, sending = false, mirrorTimer = 0;
-try { mirror.checked = localStorage.getItem('taza:mirror') === '1'; } catch {}
-mirror.onchange = () => { try { localStorage.setItem('taza:mirror', mirror.checked ? '1' : '0'); } catch {} if (mirror.checked) mirrorSoon(); };
+// Las interacciones solo actualizan la vista previa. El botón y la orden Expert comparten el envío.
+const sendButton = $('send'), sendState = $('send-state'), pair = $('pair');
+let sending = false, sentAt = 0;
 function shown() {
   // La pieza animada va con sus fotogramas originales; las demás caras, como una instantánea 32×16.
   if (state.power && state.screen && fn().id === 'content' && clip?.bytes && !(state.overlay && performance.now() < state.overlayUntil))
@@ -383,46 +385,80 @@ function shown() {
   for (let i = 0; i < W * H; i++) { rgb[i * 3] = logical[i * 4]; rgb[i * 3 + 1] = logical[i * 4 + 1]; rgb[i * 3 + 2] = logical[i * 4 + 2]; }
   return { bytes: gifFromRgb(W, H, rgb), title: 'Gemelo · ' + (!state.power ? 'apagada' : !state.screen ? 'pantalla apagada' : fn().name) };
 }
-async function sendToMug() {
-  if (sending) return;
+function notice(message, state = 'down') {
+  sendState.textContent = message;
+  sendState.dataset.state = state;
+}
+function ready() {
   if (!state.power || !state.screen) {
-    sendState.dataset.state = 'down';
-    sendState.textContent = 'Pantalla del gemelo apagada. Para apagar o encender la pantalla física, usa Bubble.';
-    return;
+    notice('Pantalla simulada apagada. Controla la pantalla física desde Bubble.');
+    return false;
   }
-  const wait = 3200 - (Date.now() - sentAt);
-  if (wait > 0) { sendState.textContent = 'La taza admite un envío cada 3 s; espera un momento.'; clearTimeout(mirrorTimer); mirrorTimer = setTimeout(sendToMug, wait); return; }
-  sending = true; sendButton.disabled = true;
+  if (fn().id === 'content' && !clip?.bytes) {
+    notice('Espera a que se cargue la señal o selecciona una pieza.');
+    return false;
+  }
+  return true;
+}
+async function sendToMug() {
+  if (sending || !ready()) return;
+  if (Date.now() - sentAt < 3000) return notice('Espera tres segundos antes de volver a enviar.');
   const { bytes, title } = shown();
-  sendState.dataset.state = 'pending'; sendState.textContent = 'Enviando «' + title + '» a la taza física…';
+  sending = true;
+  sendButton.disabled = true;
+  sentAt = Date.now();
+  notice('Contactando con Bubble · ' + title, 'pending');
   try {
-    const r = await fetch(api('api/twin-gif?title=' + encodeURIComponent(title)), { method: 'POST', headers: { 'Content-Type': 'image/gif' }, body: bytes, signal: AbortSignal.timeout(12000) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok || !d.ok) throw new Error(d.error || 'HTTP ' + r.status);
-    sentAt = Date.now(); liveStamp = String(d.gif_at || '');
-    sendState.textContent = d.bubble?.queued ? '«' + title + '» en cola · esperando la respuesta de la taza…' : '«' + title + '» publicado, pero el puente no está listo: ' + (d.bubble?.reason || d.bubble?.message || 'sin cola');
-    if (d.bubble?.queued) for (const ms of [3500, 7000, 12000]) setTimeout(() => answer(sentAt, title), ms);
-    else sendState.dataset.state = 'down';
-  } catch (e) { sendState.dataset.state = 'down'; sendState.textContent = 'No se pudo enviar a la taza: ' + (e.name === 'TimeoutError' ? 'el player no responde' : e.message); }
-  finally { sending = false; sendButton.disabled = false; }
+    const r = await fetch(api('api/twin-send?title=' + encodeURIComponent(title)), {
+      method:'POST', headers:{ 'Content-Type':'image/gif', 'X-PixelCup-Id':crypto.randomUUID() },
+      body:bytes, signal:AbortSignal.timeout(15000)
+    });
+    const data = await r.json();
+    if (!r.ok || !data.ok) {
+      if (r.status === 401) { pair.hidden = false; $('pair-key').focus(); }
+      return notice(data.error || 'Resultado desconocido. Comprueba los LED antes de repetir.');
+    }
+    const result = data.delivery;
+    notice('«' + title + '» · ' + result.message, result.status === 'failed' ? 'down' : 'pending');
+    if (data.published) {
+      const status = { ...state.physical?.status, mug_status:data.status, gif_at:data.status.ts };
+      state.physical = { ...state.physical, status };
+      renderPhysical();
+    }
+  } catch {
+    notice('Sin respuesta del player. Comprueba los LED antes de repetir.', 'pending');
+  } finally { sending = false; sendButton.disabled = false; }
 }
-async function answer(at, title) {
-  if (at !== sentAt || sendState.dataset.state !== 'pending') return;
-  await pollPhysical();
-  const reply = (state.physical?.log || []).filter(m => m.author === 'PlayerTaza' && m.ts >= at - 500 && /fotograma|Texto/.test(m.text || '')).at(-1);
-  if (!reply) return;
-  const rpc = RPC.exec(reply.text), failed = rpc && rpc[1] !== '0';
-  sendState.dataset.state = failed ? 'down' : 'up';
-  sendState.textContent = failed
-    ? '«' + title + '» NO ha llegado: la taza ' + (/11303|不在线/.test(reply.text) ? 'está fuera de línea para Bubble' : 'no responde') + ' (RPC ' + rpc[1] + '). Revisa su Wi-Fi de 2,4 GHz en la app.'
-    : '«' + title + '» aceptado por la taza a las ' + new Date(reply.ts).toLocaleTimeString('es-ES') + '. Compruébalo en la cerámica.';
-}
-function mirrorSoon() {
-  if (!mirror?.checked) return;
-  if (current < 0 && fn().id === 'content' && state.power && state.screen && !(state.overlay && performance.now() < state.overlayUntil)) return;   // la señal real ya es lo que tiene la taza
-  clearTimeout(mirrorTimer); mirrorTimer = setTimeout(sendToMug, 700);
-}
+pair.onsubmit = async event => {
+  event.preventDefault();
+  const field = $('pair-key'), body = JSON.stringify({ key:field.value });
+  field.value = '';
+  try {
+    const r = await fetch(api('api/twin-link'), { method:'POST', headers:{'Content-Type':'application/json'},
+      body, signal:AbortSignal.timeout(8000) });
+    const data = await r.json();
+    if (!r.ok || !data.ok) return notice(data.error || 'No se pudo vincular el navegador.');
+    pair.hidden = true;
+    sentAt = 0;
+    notice('Navegador vinculado. Pulsa «Enviar a la taza» para probar.', 'up');
+  } catch { notice('No se pudo vincular el navegador.'); }
+};
 sendButton.onclick = sendToMug;
+const share = $('share-gif');
+if (navigator.canShare?.({ files:[new File(['GIF'], 'pixelcup.gif', {type:'image/gif'})] })) share.textContent = 'Compartir GIF';
+share.onclick = async () => {
+  if (!ready()) return;
+  const file = new File([shown().bytes], 'pixelcup.gif', {type:'image/gif'});
+  if (navigator.canShare?.({files:[file]})) {
+    try { await navigator.share({ files:[file] }); return; }
+    catch (error) { if (error.name === 'AbortError') return; }
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+};
 
 // ── Bucle
 let last = performance.now(), painted = 0;
@@ -448,9 +484,23 @@ requestAnimationFrame(tick);
 
 select(-1);
 void pollPhysical();
-const liveTimer = setInterval(pollLive, 2000), physicalTimer = setInterval(pollPhysical, 15000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { void pollLive(); void pollPhysical(); } });
-addEventListener('pagehide', () => { clearInterval(liveTimer); clearInterval(physicalTimer); }, { once: true });
+const follow = $('follow');
+let liveTimer, physicalTimer;
+function refresh() { void pollLive(); void pollPhysical(); }
+$('refresh').onclick = refresh;
+function stopLive() { clearInterval(liveTimer); clearInterval(physicalTimer); }
+function updateLive() {
+  stopLive();
+  if (!follow.checked || document.hidden) return;
+  refresh();
+  liveTimer = setInterval(pollLive, 2000);
+  physicalTimer = setInterval(pollPhysical, 15000);
+}
+follow.onchange = updateLive;
+document.addEventListener('visibilitychange', updateLive);
+addEventListener('pagehide', stopLive);
+if (new URLSearchParams(location.search).has('store')) follow.checked = true;
+if (follow.checked) updateLive();
 
 // API para la consola Expert y para las pruebas
 window.TazaTwin = {

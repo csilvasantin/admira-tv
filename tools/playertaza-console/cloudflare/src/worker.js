@@ -378,6 +378,10 @@ var IPhoneQueue = class {
         message: (hb?.ready || hb?.gifReady) && now - hb.ts < 15e3 ? "iPhone conectado \xB7 Bubble" : "Conecta y desbloquea el iPhone; inicia el puente en el Mac."
       });
     }
+    // No public routing to /internal. A client-supplied "source" is never trusted.
+    if (p === '/internal/twin-reserve' && req.method === 'POST') {
+      return this.route(new Request(url.origin + '/api/iphone/jobs', { method:'POST' }), body, 'twin');
+    }
     if (p === "/api/iphone/jobs" && req.method === "POST") {
       let info;
       if (body.kind === "gif") {
@@ -392,7 +396,9 @@ var IPhoneQueue = class {
       if (old) return (body.kind === "gif" ? old.kind === "gif" && old.gif === body.gif : old.kind !== "gif" && old.text === body.text) ? json(old) : fail("Identificador ya usado con otro contenido.", 409);
       if (active) return fail("Hay un env\xEDo en curso. Espera a que termine.", 409);
       const hb = await s.get("heartbeat");
-      if (!(body.kind === "gif" ? hb?.gifReady : hb?.ready) || now - hb.ts >= 15e3) return fail(body.kind === "gif" ? "El puente para GIF no est\xE1 disponible. In\xEDcialo en el Mac." : "El iPhone no est\xE1 disponible. Con\xE9ctalo y desbloqu\xE9alo.", 503);
+      const manual = source === 'twin' && body.kind === 'gif';
+      if (manual && now - (await s.get('lastTwin') || 0) < 3000) return fail('Espera tres segundos entre envíos.', 429);
+      if (!manual && (!(body.kind === "gif" ? hb?.gifReady : hb?.ready) || now - hb.ts >= 15e3)) return fail(body.kind === "gif" ? "El puente para GIF no est\xE1 disponible. In\xEDcialo en el Mac." : "El iPhone no est\xE1 disponible. Con\xE9ctalo y desbloqu\xE9alo.", 503);
       const job = {
         ok: true,
         id: body.id,
@@ -417,7 +423,8 @@ var IPhoneQueue = class {
         cfg.lastKey = "";
         await s.put("activity", cfg);
       }
-      await s.put({ ["job:" + job.id]: job, active: job.id });
+      if (manual) Object.assign(job, { status:'sending', source:'twin', message:'Contactando con Bubble.' });
+      await s.put({ ["job:" + job.id]: job, active: job.id, ...(manual ? {lastTwin:now} : {}) });
       return json(job, 202);
     }
     if (p.startsWith("/api/iphone/jobs/") && req.method === "GET") {
@@ -1390,9 +1397,139 @@ async function storeRoute(req,env,url){
  return json2({ok:false,error:'Ruta de asociación no encontrada'},404);
 }
 
+// Manual only. The editor key authorizes one browser. The bot credential never leaves the Worker
+// except in the SDK-compatible request to the fixed Bubble API. No MQTT listener or polling.
+const CUP_ORIGIN = 'https://playertaza.csilvasantin.workers.dev';
+const BUBBLE_ENDPOINT = 'https://us.jeejio.com/im/bot/device/msg';
+function manualConfig(env) {
+  try {
+    const c = JSON.parse(env.PIXELCUP_BUBBLE);
+    if (c.target !== 'CarlosGdG' || c.slot !== 1 || c.chat?.type !== 'private' ||
+        !['number', 'string'].includes(typeof c.chat.id) || !c.chat.id ||
+        typeof c.botToken !== 'string' || !c.botToken.trim()) return null;
+    return { token: c.botToken, slot: 1, chat: c.chat };
+  } catch { return null; }
+}
+
+async function bubbleOnce(config, job) {
+  const unknown = { status: 'uncertain', message: 'Sin acuse de Bubble. Comprueba los LED antes de repetir.' };
+  const expected = CUP_ORIGIN + '/api/iphone/content/' + job.id + '.gif';
+  if (job.contentUrl !== expected) return { status: 'failed', message: 'Destino del GIF incorrecto.' };
+  try {
+    const gifContent = { size: atob(job.gif).length, type: 'image/gif', url: expected };
+    const response = await fetch(BUBBLE_ENDPOINT, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        traceId: 'trace_' + Date.now() + '_' + job.id.slice(-9),
+        token: config.token, msg: { value: { method: 'talPlayGif', params: { gifContent } } },
+        slot: config.slot, chat: config.chat
+      })
+    });
+    const data = await response.json().catch(() => null);
+    const code = Number(data?.code);
+    if (code === 11303) return { status: 'failed', message: 'Bubble indica que la taza está desconectada (RPC 11303).' };
+    if (response.status >= 500 || code === 408 || response.status === 408) return unknown;
+    if (!response.ok || data?.error || (Number.isInteger(code) && code >= 400))
+      return { status: 'failed', message: 'Bubble rechazó el envío (' + (code || response.status) + ').' };
+    // Without an MQTT trace even a successful HTTP response is not a device acknowledgement.
+    if (data && !data.error && (code === 201 || code === 200))
+      return { status: 'uncertain', message: 'Bubble aceptó la orden. Falta comprobar los LED.' };
+    return unknown;
+  } catch { return unknown; }
+}
+
+// The existing editor key is checked once, never written to a cookie on the site.
+async function manualTicket(env, origin, until) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(env.IPHONE_EDITOR_KEY),
+    {name:'HMAC', hash:'SHA-256'}, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode('pixelcup-send|' + origin + '|' + until));
+  return until + '.' + btoa(String.fromCharCode(...new Uint8Array(sig)));
+}
+async function linkTwin(req, env, origin) {
+  if (req.headers.get('origin') !== origin || req.headers.get('content-type') !== 'application/json')
+    return fail('Origen o formato no permitido.', 403);
+  if (!env.IPHONE_EDITOR_KEY || !manualConfig(env)) return fail('Falta vincular el bot Bubble.', 503);
+  if (Number(req.headers.get('content-length') || Infinity) > 1024) return fail('Petición demasiado grande.', 413);
+  const data = await req.json().catch(() => null);
+  if (typeof data?.key !== 'string' || !await equal(data.key, env.IPHONE_EDITOR_KEY))
+    return fail('Clave de editor incorrecta.', 401);
+  const ticket = await manualTicket(env, origin, Date.now() + 30 * 86400000);
+  return json({ok:true}, 200, {'set-cookie': '__Host-pixelcup-send=' + ticket + '; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000'});
+}
+
+async function manualTwin(req, env, originalOrigin) {
+  if (req.headers.get('origin') !== originalOrigin) return fail('Origen no permitido.', 403);
+  const config = manualConfig(env);
+  if (!config || !env.IPHONE_QUEUE || !env.IPHONE_EDITOR_KEY || !env.IPHONE_BRIDGE_KEY)
+    return fail('Falta vincular el bot Bubble. No se ha enviado nada.', 503);
+  const cookie = req.headers.get('cookie')?.split(';').map(x => x.trim())
+    .find(x => x.startsWith('__Host-pixelcup-send='))?.slice('__Host-pixelcup-send='.length);
+  const until = Number(cookie?.split('.')[0]);
+  if (!Number.isSafeInteger(until) || until <= Date.now() ||
+      !await equal(cookie, await manualTicket(env, originalOrigin, until)))
+    return fail('Vincula este navegador con la clave del editor.', 401);
+  const id = req.headers.get('x-pixelcup-id');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) return fail('Identificador incorrecto.');
+  if (req.headers.get('content-type') !== 'image/gif') return fail('Se requiere un GIF.', 415);
+  const reader = req.body?.getReader();
+  if (!reader) return fail('Falta la imagen.');
+  const bytes = new Uint8Array(40960);
+  let length = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (length + value.length > bytes.length) { await reader.cancel(); return fail('El GIF supera 40 KiB.', 413); }
+    bytes.set(value, length);
+    length += value.length;
+  }
+  const gif = bytes.slice(0, length);
+  try { inspectGif(gif); } catch { return fail('GIF 32×16 inválido.'); }
+  const title = (new URL(req.url).searchParams.get('title') || 'Gemelo').replace(/[\x00-\x1f]/g, ' ').slice(0,60);
+  const binding = async () => JSON.parse(await env.KV.get(STORE_BINDING_KEY) || 'null');
+  const current = await binding();
+  const revision = current?.revision || null;
+  const stub = env.IPHONE_QUEUE.get(env.IPHONE_QUEUE.idFromName('pixeltext'));
+  const post = (path, body) => stub.fetch(new Request(CUP_ORIGIN + path, {
+    method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body)
+  }));
+  // Reserve atomically; the Durable Object must be free while Bubble downloads this exact GIF.
+  const reservation = await post('/internal/twin-reserve', {
+    id, kind: 'gif', gif: btoa(String.fromCharCode(...gif)), bindingRevision: revision
+  });
+  if (!reservation.ok) return reservation;
+  const job = await reservation.json();
+  if (reservation.status !== 202) return fail('Petición ya registrada. No se ha repetido el envío.', 409);
+  let result = { status:'failed', message:'No se pudo preparar el envío.' };
+  try {
+    if (((await binding())?.revision || null) !== revision) {
+      result.message = 'Proyecto cambiado. Vuelve a seleccionar la pieza.';
+    } else {
+      result = await bubbleOnce(config, job);
+    }
+  } finally {
+    await post('/api/iphone/bridge/result', { id, ...result }).catch(() => {});
+  }
+  const rec = { text:title, via:'gemelo', source:'ainimation.studio/taza', ts:job.createdAt,
+    bindingRevision:revision, storeId:current?.storeId || null, screen:current?.screen || null,
+    delivery:result };
+  let published = false;
+  try {
+    if (((await binding())?.revision || null) === revision && Number(await env.KV.get('gifAt')) < rec.ts) {
+      await env.KV.put('gif', gif);
+      await env.KV.put('gifAt', String(rec.ts));
+      await env.KV.put('mugStatus', JSON.stringify(rec));
+      published = true;
+    }
+  } catch { /* Publishing the preview must never repeat an RPC. */ }
+  return json({ ok:true, id, published, status:rec, delivery:result });
+}
+
 var worker_default = {
   async fetch(req, env) {
     const publicUrl=new URL(req.url);
+    const originalOrigin=publicUrl.origin;
     if(publicUrl.pathname==='/taza')return Response.redirect(publicUrl.origin+'/taza/'+publicUrl.search,302);
     if(publicUrl.pathname==='/taza/'){
       const asset=await env.ASSETS.fetch(new Request(new URL('/taza-shell.html',publicUrl.origin)));
@@ -1612,6 +1749,11 @@ var worker_default = {
     // Gemelo digital (ainimation.studio/taza): envío MANUAL de lo que muestra el gemelo a la taza física.
     // Es una acción explícita de quien opera el gemelo, así que no la filtra el proyecto activo; el
     // siguiente aviso del proyecto la sustituye. Mismo límite que el resto de escrituras: una cada 3 s.
+    if (path === '/api/twin-link' && req.method === 'POST') return linkTwin(req, env, originalOrigin);
+    if (path === '/api/twin-send' && req.method === 'POST') {
+      try { return await manualTwin(req, env, originalOrigin); }
+      catch { return fail('Resultado desconocido. Comprueba la taza antes de repetir.', 502); }
+    }
     if (path === "/api/twin-gif" && req.method === "POST") {
       const buf = new Uint8Array(await req.arrayBuffer());
       if (!isGif32(buf)) return json2({ ok: false, error: "GIF 32\xD716 \u226440KB requerido" }, 400);
@@ -1764,4 +1906,3 @@ export {
   IPhoneQueue,
   worker_default as default
 };
-

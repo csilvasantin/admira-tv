@@ -28,16 +28,17 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           curl -fsS --max-time 25 https://devstorage.jeejio.com/BubbleSDK/Bot/Bot_0.2.js -o Bot_0.2.mjs
-          sha256sum Bot_0.2.mjs
+          echo '16d325a6318453df7acfc5f282152b14b539783267ea0a9e0b9971ef93d08760  Bot_0.2.mjs' | sha256sum -c -
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import http from 'node:http';
           import { BotManager } from './Bot_0.2.mjs';
           assert.equal(typeof BotManager.prototype.setDevMessage, 'function');
+          let captured;
           const server = http.createServer(async (req, res) => {
             let body = '';
             for await (const chunk of req) body += chunk;
-            console.log('SDK contract', req.method, req.url, Object.keys(req.headers), body.slice(0,800));
+            captured = {method:req.method, path:req.url, data:JSON.parse(body)};
             res.writeHead(400, {'content-type':'application/json'});
             res.end('{"code":400,"msg":"test"}');
           });
@@ -46,7 +47,18 @@ jobs:
             const timeout = setTimeout(()=>process.exit(1),10000);
             try {
               await bot.setDevMessage({type:'private',id:'test-chat'}, {bindingIndex:1}, {method:'talPlayGif',params:{gifContent:{size:33,type:'image/gif',url:'https://example.invalid/test.gif'}}});
-            } catch (e) { console.log('SDK test result:',e.code, e.message || e.msg); }
-            finally { clearTimeout(timeout); server.close(); process.exit(0); }
+            } catch (e) { assert.equal(Number(e.code),400); }
+            finally { clearTimeout(timeout); server.close(); }
+            assert.equal(captured.method, 'POST');
+            assert.equal(captured.path, '/im/bot/device/msg');
+            const {traceId,...payload} = captured.data;
+            assert.match(traceId, /^trace_\d+_[a-z0-9]+$/);
+            assert.deepEqual(payload, {token:'test-token',chat:{type:'private',id:'test-chat'},slot:1,
+              msg:{value:{method:'talPlayGif',params:{gifContent:{size:33,type:'image/gif',url:'https://example.invalid/test.gif'}}}}});
           });
           JS
+      - name: Probar el botón en Chrome con red simulada
+        working-directory: tools/playertaza-console/cloudflare
+        run: |
+          npm install --prefix . --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.55.1 three@0.160.0
+          node smoke.mjs

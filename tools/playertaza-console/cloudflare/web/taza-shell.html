@@ -7,7 +7,7 @@
   <meta name="description" content="Gemelo digital 3D de la taza PixelCup P1: la señal 32×16 del player de Admira sobre la taza, sus tres puntos de interacción (barra táctil, botón inferior y base de carga) y el estado real del equipo físico.">
   <link rel="canonical" href="https://www.ainimation.studio/taza/">
   <link rel="stylesheet" href="/assets/site-shell.css?v=03.12.2026.r4.1353"><script src="/assets/site-language.js?v=03.12.2026.r4.1353"></script>
-  <link rel="stylesheet" href="/taza/taza-twin.css?v=03.12.2026.r4.1353">
+  <link rel="stylesheet" href="/taza/taza-twin.css?v=manual-1">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -30,21 +30,27 @@
           <button type="button" id="next" aria-label="Pieza siguiente">▶</button>
         </div>
         <div class="taza-send">
+          <button type="button" id="refresh">Actualizar</button>
+          <label><input type="checkbox" id="follow" autocomplete="off"> Seguir proyecto en directo</label>
           <button type="button" id="send" title="Envía a la taza física lo que muestra ahora el gemelo">Enviar a la taza</button>
-          <label><input type="checkbox" id="mirror"> Reflejar en la taza física cada cambio</label>
-          <p id="send-state" role="status">El gemelo solo escribe en la taza cuando lo pides aquí.</p>
+          <button type="button" id="share-gif">Guardar GIF</button>
+          <form id="pair" hidden>
+            <label>Clave del editor <input id="pair-key" type="password" maxlength="512" autocomplete="off" required></label>
+            <button type="submit">Vincular navegador</button>
+          </form>
+          <p id="send-state" role="status">Solo se envía al pulsar. Comprueba el resultado en los LED.</p>
         </div>
       </section>
 
       <aside class="taza-side">
         <figure class="taza-output">
           <figcaption>Salida del player · lienzo 32×16</figcaption>
-          <canvas id="output" width="768" height="384" aria-label="Fotograma 32×16 que muestra la taza"></canvas>
+          <canvas id="output" width="768" height="384" aria-label="Fotograma 32×16 del player"></canvas>
           <p id="caption">—</p>
         </figure>
         <figure class="taza-output taza-full">
           <figcaption>Mensaje completo</figcaption>
-          <canvas id="fulltext" width="768" height="384" aria-label="Texto completo que la taza muestra desplazándolo"></canvas>
+          <canvas id="fulltext" width="768" height="384" aria-label="Texto completo del player"></canvas>
         </figure>
         <fieldset class="taza-points">
           <legend>3 puntos de interacción · simulación</legend>
@@ -54,7 +60,7 @@
             <span class="acts"><button type="button" data-point="power" title="Pulsación corta: apaga o enciende la pantalla">Pulsar</button><button type="button" data-point="power" data-arg="hold" title="Mantener 3 s: apaga o enciende la taza">Mantener 3 s</button></span></div>
           <div class="point"><span class="n">3</span><div><b>Base de carga</b><output id="dock-state">en la base</output></div>
             <span class="acts"><button type="button" data-point="dock">Levantar / posar</button></span></div>
-          <p id="sim" role="status">Pulsa un punto aquí o directamente sobre la taza. Con «Reflejar en la taza física» activado, la pantalla resultante se envía a la taza.</p>
+          <p id="sim" role="status">Pulsa un punto aquí o directamente sobre la taza. Usa «Enviar a la taza» para enviar el resultado.</p>
         </fieldset>
         <section class="taza-physical" aria-label="Estado de la taza física">
           <h2>Taza física <span id="phys-state" data-state="unknown">Consultando…</span></h2>
@@ -100,8 +106,8 @@
   </template>
 
   <script type="module" src="/assets/site-shell.mjs?v=692590f"></script>
-  <script type="module" src="/taza/taza-twin.mjs?v=7658-4"></script>
+  <script type="module" src="/taza/taza-twin.mjs?v=manual-1"></script>
   <script type="module" src="/taza/taza-shell.mjs?v=7658-4"></script>
-  <script type="module" src="/taza/queue-follow.js?v=03.12.2026.r4.1353"></script>
+  <script type="module" src="/taza/queue-follow.js?v=manual-1"></script>
 </body>
 </html>
