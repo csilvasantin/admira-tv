@@ -218,9 +218,12 @@ const ago = ms => ms < 90e3 ? 'hace ' + Math.max(1, Math.round(ms / 1e3)) + ' s'
 async function pollPhysical() {
   if (document.hidden) return;
   try {
-    const data = await fetch(api('api/log'), { cache: 'no-store', signal: AbortSignal.timeout(6000) }).then(r => r.json());
-    const messages = Array.isArray(data.messages) ? data.messages : [];
-    state.physical = { ...(state.physical || {}), log: messages };
+    const response = await fetch(api('api/log'), { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    if (!response.ok) throw new Error('Registro no disponible');
+    const data = await response.json();
+    if (!Array.isArray(data.messages)) throw new Error('Registro incompleto');
+    const messages = data.messages;
+    state.physical = { ...(state.physical || {}), log: messages, logError: false };
     renderChat(messages);
   } catch { state.physical = { ...(state.physical || {}), logError: true }; }
   renderPhysical();
@@ -231,16 +234,19 @@ function renderPhysical() {
   const write = s.mug_status?.ts || s.gif_at || 0;
   const bridge = (log || []).filter(m => m.author === 'PlayerTaza' && /fotograma|Texto/.test(m.text || '')).at(-1);
   const rpc = bridge && RPC.exec(bridge.text);
-  const failed = rpc && rpc[1] !== '0';
-  const offline = failed && /11303|不在线|offline/i.test(bridge.text);
-  let mode = 'unknown', line;
-  if (!log) line = 'Taza física: última escritura ' + (write ? when(write) : 'desconocida') + ' · respuesta del puente no disponible';
-  else if (failed) { mode = 'down'; line = 'Taza física: ' + (offline ? 'desconectada' : 'no responde') + ' · último intento fallido el ' + when(bridge.ts) + ' · RPC ' + rpc[1] + (offline ? ' (dispositivo fuera de línea)' : '') + ' · última escritura ' + when(write); }
-  else if (bridge) { mode = Date.now() - bridge.ts < 15 * 60e3 ? 'up' : 'idle'; line = 'Taza física: último envío aceptado el ' + when(bridge.ts) + ' (' + ago(Date.now() - bridge.ts) + ') · confirmación visual pendiente'; }
-  else line = 'Taza física: sin envíos registrados · última escritura ' + (write ? when(write) : 'desconocida');
-  physical.textContent = line;
+  const age = bridge ? Date.now() - bridge.ts : Infinity;
+  const recent = age >= 0 && age < 15 * 60e3;
+  let mode = 'unknown', label = 'Estado sin confirmar';
+  if (!p.logError && recent) {
+    if (rpc?.[1] === '11303') { mode = 'down'; label = 'Desconectada en el último intento'; }
+    else if (['0', '200'].includes(rpc?.[1]) || /confirmó el RPC/i.test(bridge.text)) { mode = 'up'; label = 'Respondió al último envío'; }
+  }
+  const detail = p.logError || !log ? 'registro del puente no disponible'
+    : bridge ? 'último registro del puente: ' + when(bridge.ts) + (rpc ? ' · RPC ' + rpc[1] : '')
+    : 'sin respuesta del puente registrada';
+  physical.textContent = 'Taza física: ' + label + ' · ' + detail;
   physical.dataset.state = mode;
-  $('phys-state').textContent = mode === 'down' ? (offline ? 'Desconectada' : 'No responde') : mode === 'up' ? 'Respondiendo' : mode === 'idle' ? 'Sin actividad reciente' : 'Sin datos';
+  $('phys-state').textContent = label;
   $('phys-state').dataset.state = mode;
   $('phys-write').textContent = write ? when(write) + ' · ' + ago(Date.now() - write) : '—';
   $('phys-bridge').textContent = bridge ? when(bridge.ts) + ' · ' + (rpc ? 'RPC ' + rpc[1] + (rpc[2] ? ' · ' + rpc[2] : '') : bridge.text) : (log ? 'Sin envíos en el registro' : 'No disponible');
