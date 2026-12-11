@@ -5312,6 +5312,36 @@ const XPLCanal = (function(){
     const sig=JSON.stringify([ids, next.category||'all', next.tag||'', next.medio||'all',startFraction]);
     if(sig===lastSig&&!repair) return;
     lastSig=sig;
+    // Temporary, one-shot Santa Rosa commissioning test. Drop the switch
+    // after recording its signature. Expiry never plays or reloads anything.
+    if(repair&&AUD_REMOTE.server07&&philips07Paired()&&_xtoreMusicBase&&ids?.[0]==='1786533143983-n2y09e'){
+      const now=performance.now(), probe=AUD_REMOTE.test07;
+      if(probe&&now<probe.end)return;
+      const key='xtore-07-20261211-1011';
+      if(!probe&&now>14000&&mediaEl?.readyState>=2&&!mediaEl.paused&&
+         AUD_REMOTE.server07>=Date.parse('2026-12-11T10:11:00Z')&&AUD_REMOTE.server07<Date.parse('2026-12-11T10:22:00Z')){
+        try{
+          if(!localStorage.getItem(key)){
+            localStorage.setItem(key,'1');
+            const badge=document.createElement('div');
+            badge.style.cssText='position:fixed;top:6%;left:5%;z-index:2147483647;padding:1vw 2vw;font:bold 3.2vw sans-serif;color:white;background:#b13305';
+            badge.textContent='07 · PRUEBA · BASE';
+            document.body.appendChild(badge);
+            AUD_REMOTE.test07={end:now+2000,badge};
+            setTimeout(()=>badge.remove(),2000);
+            return;
+          }
+        }catch(_){}
+      }
+      if(probe&&!probe.done&&now<probe.end+2500&&AUD_REMOTE.kind==='person'){
+        probe.done=true;
+        const badge=probe.badge;
+        badge.textContent='07 · REINTENTO';
+        badge.style.background='#164989';
+        document.body.appendChild(badge);
+        setTimeout(()=>badge.remove(),1600);
+      }
+    }
     seg.ids=ids;
     seg.startFraction=startFraction;
     seg.category=ids?'all':(next.category||'all');
@@ -5474,6 +5504,7 @@ async function pollPhilips07(){
     const d=r.ok?await r.json():null;
     if(!valid())return;
     if(!d||d.screen!=='xtore-virtual-zapatillas')throw new Error('Invalid Xtore response');
+    AUD_REMOTE.server07=Date.parse(d.server_ts);
     audienceRemoteApply(d);
     AUD_REMOTE.fails=0; AUD_REMOTE.ok++;
   }catch(_){
