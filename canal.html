@@ -432,7 +432,9 @@
   }
   #cartelaCalleTitulo{ color:#2bea86; }
   #cartelaCalleTotales{ font-size:1.6vw; font-weight:700; font-variant-numeric:tabular-nums; }
-  #cartelaCalleTotales span{ white-space:nowrap; }
+  #cartelaCalleTotales span{ white-space:nowrap; display:inline-block; }
+  #cartelaCalleTotales b{ font:inherit; white-space:pre; }
+  #cartelaCalleTotales b.sinSeparador{ visibility:hidden; }
   #cartelaCalleTotales:empty{ display:none; }
 </style>
 </head>
@@ -3396,7 +3398,7 @@ function prev(){ if(paused||directOn) return; if(syncOn){ play(syncIndex()); ret
 let _releaseRef=null, _pendingReload=0;
 function releaseIdentity(d){ if(!d||typeof d!=='object') return ''; return [d.version||d.sello||'', d.gitFull||d.git||d.gitShort||'', d.deployedAt||'', d.signature||''].map(x=>String(x).trim()).filter(Boolean).join('|'); }
 async function kioskVersionCheck(){
-  if(!__adtvClean) return;
+  if(!__adtvClean&&!philips07Paired()) return;
   try{
     const d=await fetch('/version.json?vw='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null);
     const id=releaseIdentity(d); if(!id) return;
@@ -3406,6 +3408,7 @@ async function kioskVersionCheck(){
 }
 function kioskReloadIfDue(){
   if(!_pendingReload) return false;
+  if((_forcedTagPlayback||_asapItemId)&&philips07Paired()) return false;
   const busy=!!_forcedTagPlayback||!!_asapItemId||_dl.size>0;
   if(busy&&Date.now()-_pendingReload<15*60000) return false;
   try{ location.reload(); }catch(_){ return false; }
@@ -5495,6 +5498,29 @@ function philips07Paired(){
     window.AdmiraPlayerPairing?.source?.screen==='xtore-virtual-zapatillas'&&
     window.AdmiraPlayerPairing.source.mode==='conditional';
 }
+function pinPhilips07Diagnostic(){
+  const wrap=$('wrap');
+  function pin(node){
+    if(node?.parentNode!==wrap||node.tagName!=='DIV'||
+       !/^07 · (?:LISTA|USADA) · /.test(node.textContent)) return;
+    const style=node.style;
+    if(style.right) style.removeProperty('right');
+    for(const [property,value] of [['bottom','10%'],['left','5%']]){
+      if(style.getPropertyValue(property)!==value||style.getPropertyPriority(property)!=='important'){
+        style.setProperty(property,value,'important');
+      }
+    }
+  }
+  const observer=new MutationObserver(records=>{
+    if(!philips07Paired()) return;
+    for(const {target,addedNodes} of records){
+      pin(target.nodeType===3?target.parentNode:target);
+      if(target===wrap) for(const node of addedNodes) pin(node);
+    }
+  });
+  observer.observe(wrap,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['style']});
+  for(const node of wrap.children) pin(node);
+}
 function audienceRemoteApply(d){
   const r=audienceRemoteLane(d, xtoreMusicEnabled()); AUD_REMOTE.last=r;
   try{ AUD_REMOTE.renderCartela?.(); }catch(_){}
@@ -5577,6 +5603,14 @@ function startCartelaCalle(){
   const names={person:'persona',car:'coche',motorcycle:'moto',bicycle:'bici'};
   const keys=['persona','coche','bici','moto'];
   let interval, clock, pending;
+  function alignSeparators(){
+    let row;
+    for(const count of totals.children){
+      const top=count.offsetTop;
+      count.firstElementChild?.classList.toggle('sinSeparador',top!==row);
+      row=top;
+    }
+  }
   function renderDate(){
     if(document.hidden||!philips07Paired()) return;
     const parts=Object.fromEntries(madrid.formatToParts(Date.now()).map(({type,value})=>[type,value]));
@@ -5605,12 +5639,17 @@ function startCartelaCalle(){
         if(totals.textContent!==counts.join(' · ')){
           const items=document.createDocumentFragment();
           counts.forEach((count,index)=>{
-            if(index) items.append(' · ');
             const span=document.createElement('span');
-            span.textContent=count;
+            if(index){
+              const separator=document.createElement('b');
+              separator.textContent=' · ';
+              span.append(separator);
+            }
+            span.append(count);
             items.append(span);
           });
           totals.replaceChildren(items);
+          alignSeparators();
         }
       }
     }catch(_){ /* Se conserva el último recuento válido. */ }
@@ -5627,17 +5666,26 @@ function startCartelaCalle(){
       return;
     }
     render();
+    alignSeparators();
     renderDate();
     refresh();
     interval=setInterval(refresh,15000);
     clock=setInterval(renderDate,5000);
   }
   AUD_REMOTE.renderCartela=render;
+  window.addEventListener('resize',alignSeparators);
   render();
   document.addEventListener('visibilitychange',onVisibility);
   onVisibility();
 }
 pairingReady.then(startCartelaCalle);
+pairingReady.then(()=>{
+  if(!philips07Paired()) return;
+  if(!__adtvClean){
+    setTimeout(kioskVersionCheck,15000); setInterval(kioskVersionCheck,60000);
+  }
+  pinPhilips07Diagnostic();
+});
 
 loadStores(); screenLbl(); applyAudio(); renderChan(); applyDisplayRotation(0);
 if(PREVIEW.on){

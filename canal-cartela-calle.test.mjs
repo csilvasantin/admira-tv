@@ -24,14 +24,22 @@ function player({ screen = 'p7-mupi', source = { screen: 'xtore-virtual-zapatill
   const document = {
     hidden: false,
     addEventListener(name, fn) { this[name] = fn; },
-    createElement: tagName => ({ tagName }),
+    createElement: tagName => ({
+      tagName, children: [], offsetTop: 0,
+      classList: { toggle(name, active) { this[name] = active; } },
+      get firstElementChild() { return this.children.find(node => node.tagName); },
+      get textContent() { return this.children.map(node => node.textContent ?? node).join(''); },
+      set textContent(value) { this.children = [value]; },
+      append(node) { this.children.push(node); },
+    }),
     createDocumentFragment: () => ({ children: [], append(node) { this.children.push(node); } }),
   };
   let id = 0;
   const context = {
     AbortController, document, AUD_REMOTE: remote, $: key => nodes[key],
     Date: { now: () => Date.parse(instant) },
-    XTORE_PARENT: parent, scr: { screen }, window: { AdmiraPlayerPairing: { source } },
+    XTORE_PARENT: parent, scr: { screen },
+    window: { AdmiraPlayerPairing: { source }, addEventListener(name, fn) { this[name] = fn; } },
     qs: new URLSearchParams(search),
     fetch: (url, options) => new Promise(resolve => requests.push({ url, options, resolve })),
     setTimeout: (fn, ms) => timers.set(++id, { fn, ms }) && id,
@@ -40,7 +48,7 @@ function player({ screen = 'p7-mupi', source = { screen: 'xtore-virtual-zapatill
     clearInterval: key => intervals.delete(key),
   };
   runInNewContext(pairedCode + cartelaCode + '\nstartCartelaCalle();', context);
-  return { box, totals, now, date, remote, requests, timers, intervals, document, setInstant: value => { instant = value; } };
+  return { box, totals, now, date, remote, requests, timers, intervals, document, window: context.window, setInstant: value => { instant = value; } };
 }
 
 test('cartela visible únicamente en el Philips07 emparejado, con opción para ocultarla', () => {
@@ -83,8 +91,15 @@ test('cartela formatea cantidades y etiqueta fresca; conserva el resultado váli
   await flush();
   const expected = '1 persona · 4 coches · 1 bici · 2 motos';
   assert.equal(p.totals.textContent, expected);
-  assert.deepEqual(p.totals.children.filter(node => node.tagName === 'span').map(node => node.textContent),
-    ['1 persona', '4 coches', '1 bici', '2 motos']);
+  assert.ok(p.totals.children.every(node => node.tagName === 'span'));
+  assert.deepEqual(p.totals.children.map(node => node.textContent),
+    ['1 persona', ' · 4 coches', ' · 1 bici', ' · 2 motos']);
+  const separator = p.totals.children[3].firstElementChild;
+  assert.equal(separator.textContent, ' · ');
+  assert.equal(separator.classList.sinSeparador, false);
+  p.totals.children[3].offsetTop = 24;
+  p.window.resize();
+  assert.equal(separator.classList.sinSeparador, true);
   const writes = p.totals.writes;
   tick();
   p.requests[3].resolve(success({ ...counts, persona: 1, coche: 4, bici: 1, moto: 2 }));
@@ -170,13 +185,136 @@ test('el reloj solo escribe si cambia el minuto y mantiene un único temporizado
   assert.equal(p.date.writes, 3);
 });
 
-test('estadísticas a la derecha y el rótulo temporal, si vuelve, a la izquierda', () => {
+test('estadísticas a la derecha y separadores dentro de los recuentos indivisibles', () => {
   assert.match(html, /#cartelaCalle\{[^}]*right:1\.5vw; bottom:1\.5vw;[^}]*1\.1vw/);
   assert.match(html, /#cartelaCalleTotales span\{\s*white-space:nowrap;/);
-  const poll = html.slice(html.indexOf('async function pollPhilips07(){'), html.indexOf('window.__adtvAudienceRemote'));
-  if (poll.includes('AUD_REMOTE.testLabel')) {
-    const style = poll.match(/b\.style\.cssText='([^']+)'/)?.[1];
-    assert.match(style, /bottom:10%;left:5%;/);
-    assert.doesNotMatch(style, /\bright:/);
+  assert.match(html, /#cartelaCalleTotales b\.sinSeparador\{\s*visibility:hidden;/);
+});
+
+const pairedStartup = html.slice(html.indexOf('pairingReady.then(startCartelaCalle);'),
+  html.indexOf('loadStores(); screenLbl();'));
+const versionCode = html.slice(html.indexOf('let _releaseRef='), html.indexOf('// opt.transient:'));
+
+function pairedPlayer({ source, clean = false } = {}) {
+  const wrap = { children: [] }, intervals = [], timers = [], requests = [];
+  let report, observerOptions, reloads = 0, instant = 1000, version = 'v.1';
+  const context = {
+    XTORE_PARENT: false, scr: { screen: 'p7-mupi' }, __adtvClean: clean,
+    window: { AdmiraPlayerPairing: { source: source === undefined ? { screen: 'xtore-virtual-zapatillas', mode: 'conditional' } : source } },
+    document: { createElement: () => ({}), head: { appendChild() {} } },
+    $: key => key === 'wrap' ? wrap : null,
+    MutationObserver: class {
+      constructor(callback) { report = callback; }
+      observe(target, options) { assert.equal(target, wrap); observerOptions = options; }
+    },
+    pairingReady: Promise.resolve(), startCartelaCalle() {},
+    setTimeout: (fn, ms) => timers.push({ fn, ms }),
+    setInterval: (fn, ms) => intervals.push({ fn, ms }),
+    flashCli() {}, Date: { now: () => instant }, _dl: new Set(),
+    _forcedTagPlayback: null, _asapItemId: null,
+    location: { reload() { reloads++; } },
+    fetch: async (url, options) => {
+      requests.push({ url, options });
+      return success({ version });
+    },
+  };
+  runInNewContext(pairedCode + versionCode + pairedStartup, context);
+  return {
+    wrap, context, intervals, timers, requests,
+    get observerOptions() { return observerOptions; },
+    notify: records => report(records),
+    get reloads() { return reloads; },
+    setVersion(value) { version = value; instant++; },
+    waitOutDeadline() { instant += 16 * 60000; },
+  };
+}
+
+function diagnostic(wrap, textContent) {
+  const declarations = new Map(), priorities = new Map();
+  const style = {
+    get right() { return this.getPropertyValue('right'); },
+    getPropertyValue: key => declarations.get(key) || '',
+    getPropertyPriority: key => priorities.get(key) || '',
+    setProperty(key, value, priority) { declarations.set(key, value); priorities.set(key, priority); },
+    removeProperty(key) { declarations.delete(key); priorities.delete(key); },
+    set cssText(value) {
+      declarations.clear();
+      priorities.clear();
+      for (const declaration of value.split(';')) this.setProperty(...declaration.split(':'));
+    },
+  };
+  const node = { parentNode: wrap, tagName: 'DIV', nodeType: 1, textContent, style };
+  style.cssText = 'position:fixed;bottom:10%;right:5%;background:#026b62';
+  wrap.children.push(node);
+  return node;
+}
+
+test('el rótulo de Philips07 queda a la izquierda al aparecer, recrearse o cambiar de estilo', async () => {
+  const p = pairedPlayer();
+  const used = '07 · USADA · 7 · BASE · –';
+  const existing = diagnostic(p.wrap, used);
+  await flush();
+  assert.equal(p.observerOptions.childList, true);
+  assert.equal(p.observerOptions.subtree, true);
+  assert.equal(p.observerOptions.characterData, true);
+  assert.equal(p.observerOptions.attributes, true);
+  assert.equal(p.observerOptions.attributeFilter.join(','), 'style');
+  function assertPinned(node, label) {
+    assert.equal(node.style.right, '');
+    assert.equal(node.style.getPropertyValue('left'), '5%');
+    assert.equal(node.style.getPropertyPriority('left'), 'important');
+    assert.equal(node.style.getPropertyValue('bottom'), '10%');
+    assert.equal(node.style.getPropertyValue('background'), '#026b62');
+    assert.equal(node.textContent, label);
+    assert.equal(node.parentNode, p.wrap);
+    assert.ok(p.wrap.children.includes(node));
   }
+  assertPinned(existing, used);
+  p.wrap.children.pop();
+  existing.parentNode = null;
+  const recreated = diagnostic(p.wrap, '');
+  const unrelated = diagnostic(p.wrap, '07 · REINTENTO');
+  p.notify([{ target: p.wrap, addedNodes: [recreated, unrelated] }]);
+  assert.equal(recreated.style.right, '5%');
+  const ready = '07 · LISTA · 0 · XPL · person';
+  recreated.textContent = ready;
+  p.notify([{ target: recreated, addedNodes: [] }]);
+  assertPinned(recreated, ready);
+  recreated.style.cssText = 'position:fixed;bottom:1%;right:5%;background:#026b62';
+  p.notify([{ target: recreated, addedNodes: [] }]);
+  assertPinned(recreated, ready);
+  assert.equal(unrelated.style.right, '5%');
+});
+
+test('Philips07 emparejada sin modo limpio vigila versiones y espera a la transición sin orden activa', async () => {
+  const p = pairedPlayer();
+  await flush();
+  assert.deepEqual(p.timers.map(timer => timer.ms), [15000]);
+  assert.deepEqual(p.intervals.map(timer => timer.ms), [60000]);
+  await p.timers[0].fn();
+  assert.equal(p.requests[0].url, '/version.json?vw=1000');
+  assert.equal(p.requests[0].options.cache, 'no-store');
+  assert.equal(p.context.kioskReloadIfDue(), false);
+  p.setVersion('v.2');
+  await p.intervals[0].fn();
+  assert.equal(p.reloads, 0);
+  p.waitOutDeadline();
+  for (const order of ['_forcedTagPlayback', '_asapItemId']) {
+    p.context[order] = {};
+    assert.equal(p.context.kioskReloadIfDue(), false);
+    p.context[order] = null;
+  }
+  assert.equal(p.context.kioskReloadIfDue(), true);
+  assert.equal(p.reloads, 1);
+});
+
+test('el modo limpio mantiene un solo sondeo y otras pantallas sin modo limpio no lo inician', async () => {
+  const clean = pairedPlayer({ clean: true }), unpaired = pairedPlayer({ source: null });
+  await flush();
+  assert.equal(clean.intervals.length, 1);
+  assert.equal(clean.timers.length, 1);
+  assert.equal(unpaired.observerOptions, undefined);
+  assert.equal(unpaired.intervals.length, 0);
+  await unpaired.context.kioskVersionCheck();
+  assert.equal(unpaired.requests.length, 0);
 });

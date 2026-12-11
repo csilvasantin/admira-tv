@@ -24,7 +24,7 @@ function functionSource(source, name) {
 test('en kiosko el canal vigila /version.json y se recarga en el siguiente cambio de pieza', () => {
   assert.match(canal, /function next\(\)\{ if\(paused\|\|directOn\) return; if\(kioskReloadIfDue\(\)\) return; if\(finishForcedTagPlayback\(\)\) return;/);
   const check = functionSource(canal, 'kioskVersionCheck');
-  assert.match(check, /if\(!__adtvClean\) return;/);
+  assert.match(check, /if\(!__adtvClean&&!philips07Paired\(\)\) return;/);
   assert.match(check, /fetch\('\/version\.json\?vw='\+Date\.now\(\),\{cache:'no-store'\}\)/);
   assert.match(check, /if\(_releaseRef===null\)\{ _releaseRef=id; return; \}/);
   assert.match(check, /if\(id!==_releaseRef&&!_pendingReload\)\{ _pendingReload=Date\.now\(\);/);
