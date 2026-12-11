@@ -11,6 +11,7 @@ import { normalizarEscena, normalizarLuz } from '../escena.mjs';
 import { rutaDemo, resumenDemo, pausaAutomatico } from '../demo-previo.mjs';
 import { normalizarReposo } from './streamdeck-reposo.mjs';
 import { lanzaderaEstado } from './lanzadera-estado.mjs';
+import { normalizarPrevio, guardarPrevio, resumenTodos, PANTALLAS_PREVIO } from './streamdeck-previo.mjs';
 
 const json = (v, status = 200) => new Response(JSON.stringify(v), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
@@ -29,6 +30,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/salud') return json({ ok: true, servicio: 'supercomputer' });
+    // Previos en vivo de las pantallas (t1319u): solo admira.live, con su secreto propio (PREVIO_KEY). Nada público.
+    if (url.pathname.startsWith('/streamdeck/previo')) {
+      if (!env.PREVIO_KEY || !igual(request.headers.get('x-previo-key'), env.PREVIO_KEY)) return json({ ok: false, error: 'unauthorized' }, 401);
+      const stub = env.SUPERCOMPUTER.get(env.SUPERCOMPUTER.idFromName('metahuman'));
+      return stub.fetch(request);
+    }
     const maquina = url.pathname === '/maquina' || (url.pathname === '/streamdeck' && request.method === 'POST');
     const bearer = igual((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), env.MAQUINA_KEY);
     const proxy = igual(request.headers.get('x-proxy-key'), env.PROXY_KEY);
@@ -46,6 +53,7 @@ export class Supercomputer extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.informe = null; this.visto = 0; this.miniaturas = new Map();
+    this.previos = new Map(); // t1319u: último fotograma de cada pantalla (solo memoria, sin historial)
     this.sd = null; // Stream Deck XL: { serial, at, pageId, keyCount, hash, bytes, visto }
   }
 
@@ -145,6 +153,27 @@ export class Supercomputer extends DurableObject {
           'x-en-linea': Date.now() - sd.visto < 15000 ? '1' : '0' };
         if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: h });
         return new Response(sd.bytes, { headers: h });
+      }
+      // Previos EN VIVO (t1319u). El equipo que firma lo pone admira.live (cabecera x-previo-pc tras validar su cookie).
+      if (url.pathname === '/streamdeck/previo' && metodo === 'POST') {
+        const pc = request.headers.get('x-previo-pc') || '';
+        if (!/^0[1-5]$/.test(pc)) return json({ ok: false, error: 'equipo' }, 403);
+        const r = normalizarPrevio(await request.json(), Date.now(), pc);
+        if (!r.ok) return json(r, r.error === 'too_large' ? 413 : r.error === 'equipo' ? 403 : 400);
+        const p = await guardarPrevio(this.previos, r.previo);
+        return json({ ok: true, pantalla: p.pantalla, hash: p.imagen?.hash || null });
+      }
+      if (url.pathname === '/streamdeck/previos' && metodo === 'GET') {
+        return json({ ok: true, ahora: Date.now(), pantallas: resumenTodos(this.previos, Date.now()) });
+      }
+      const previo = /^\/streamdeck\/previo\/([0-9]{2}V?)$/.exec(url.pathname);
+      if (previo && metodo === 'GET' && PANTALLAS_PREVIO.includes(previo[1])) {
+        const p = this.previos.get(previo[1]);
+        if (!p?.imagen) return new Response(null, { status: 404, headers: { 'cache-control': 'no-store' } });
+        const etag = '"' + p.imagen.hash + '"';
+        const h = { 'content-type': p.imagen.tipo, 'cache-control': 'no-store', etag, 'x-recibido': String(p.imagenRecibida) };
+        if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: h });
+        return new Response(p.imagen.bytes, { headers: h });
       }
       if (url.pathname === '/lanzadera/estado') {
         const r = await lanzaderaEstado(this.ctx.storage, metodo, metodo === 'PUT' ? await request.json() : null);
