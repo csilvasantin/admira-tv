@@ -1,0 +1,43 @@
+name: Publicar gemelo PixelCup
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/playertaza-console/cloudflare/web/taza-twin.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publicar-playertaza
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/playertaza-console/cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validar el gemelo
+        run: node --check web/taza-twin.mjs
+      - name: Guardar retorno, publicar y verificar el módulo servido
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deployments status | tee -a "$GITHUB_STEP_SUMMARY"
+          npx --yes wrangler@4 versions upload --message "Gemelo PixelCup ${GITHUB_SHA}"
+          # Select this build by its unique message instead of promoting the latest unrelated upload.
+          npx --yes wrangler@4 versions list --json > "$RUNNER_TEMP/versions.json"
+          version=$(jq -er --arg msg "Gemelo PixelCup ${GITHUB_SHA}" '[.[] | select(.annotations["workers/message"] == $msg)] | first | .id // empty' "$RUNNER_TEMP/versions.json")
+          npx --yes wrangler@4 versions deploy "${version}@100%" --yes
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS "https://ainimation.studio/taza/taza-twin.mjs?v=${GITHUB_SHA}" -o "$RUNNER_TEMP/live.mjs" && cmp -s web/taza-twin.mjs "$RUNNER_TEMP/live.mjs"; then exit 0; fi
+            sleep 3
+          done
+          exit 1
