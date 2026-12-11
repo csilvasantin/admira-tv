@@ -432,12 +432,14 @@
   }
   #cartelaCalleTitulo{ color:#2bea86; }
   #cartelaCalleTotales{ font-size:1.6vw; font-weight:700; font-variant-numeric:tabular-nums; }
+  #cartelaCalleTotales span{ white-space:nowrap; }
   #cartelaCalleTotales:empty{ display:none; }
 </style>
 </head>
 <body>
 <div id="wrap">
   <div id="cartelaCalle" hidden aria-hidden="true">
+    <div id="cartelaCalleFecha"></div>
     <div id="cartelaCalleTitulo">EN LA CALLE · HOY</div>
     <div id="cartelaCalleTotales"></div>
     <div id="cartelaCalleAhora">Ahora: nadie</div>
@@ -5563,10 +5565,21 @@ window.__adtvAudienceRemote=AUD_REMOTE;   // diagnóstico: estado del sondeo des
 function startCartelaCalle(){
   if(qs.get('cartela')==='0'||!philips07Paired()) return;
   const box=$('cartelaCalle'), totals=$('cartelaCalleTotales'), now=$('cartelaCalleAhora');
+  const date=$('cartelaCalleFecha');
+  const madrid=new Intl.DateTimeFormat('es-ES',{
+    timeZone:'Europe/Madrid', day:'2-digit', month:'2-digit', year:'numeric',
+    hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+  });
   const number=new Intl.NumberFormat('es-ES',{useGrouping:'always'});
   const names={person:'persona',car:'coche',motorcycle:'moto',bicycle:'bici'};
   const keys=['persona','coche','bici','moto'];
-  let interval, pending;
+  let interval, clock, pending;
+  function renderDate(){
+    if(document.hidden||!philips07Paired()) return;
+    const parts=Object.fromEntries(madrid.formatToParts(Date.now()).map(({type,value})=>[type,value]));
+    const current=parts.day+'/'+parts.month+'/'+parts.year+' · '+parts.hour+':'+parts.minute;
+    if(date.textContent!==current) date.textContent=current;
+  }
   function render(){
     const paired=philips07Paired();
     if(box.hidden!==!paired) box.hidden=!paired;
@@ -5584,9 +5597,18 @@ function startCartelaCalle(){
       if(!response.ok) return;
       const data=await response.json();
       if(!pending.signal.aborted&&data?.ok===true&&keys.every(key=>Number.isSafeInteger(data[key])&&data[key]>=0)){
-        const countText=keys.filter(key=>key!=='moto'||data.moto>0)
-          .map(key=>number.format(data[key])+' '+key+(data[key]===1?'':'s')).join(' · ');
-        if(totals.textContent!==countText) totals.textContent=countText;
+        const counts=keys.filter(key=>key!=='moto'||data.moto>0)
+          .map(key=>number.format(data[key])+' '+key+(data[key]===1?'':'s'));
+        if(totals.textContent!==counts.join(' · ')){
+          const items=document.createDocumentFragment();
+          counts.forEach((count,index)=>{
+            if(index) items.append(' · ');
+            const span=document.createElement('span');
+            span.textContent=count;
+            items.append(span);
+          });
+          totals.replaceChildren(items);
+        }
       }
     }catch(_){ /* Se conserva el último recuento válido. */ }
     finally{
@@ -5596,13 +5618,16 @@ function startCartelaCalle(){
   }
   function onVisibility(){
     clearInterval(interval);
+    clearInterval(clock);
     if(document.hidden){
       pending?.abort();
       return;
     }
     render();
+    renderDate();
     refresh();
     interval=setInterval(refresh,15000);
+    clock=setInterval(renderDate,5000);
   }
   AUD_REMOTE.renderCartela=render;
   render();

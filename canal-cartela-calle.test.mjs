@@ -10,15 +10,27 @@ const counts = { ok: true, persona: 12345, coche: 1, bici: 3, moto: 0 };
 const success = data => ({ ok: true, json: async () => data });
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function player({ screen = 'p7-mupi', source = { screen: 'xtore-virtual-zapatillas', mode: 'conditional' }, parent = false, search = '' } = {}) {
-  const box = { hidden: true }, totals = { textContent: '' }, now = { textContent: 'Ahora: nadie' };
-  const nodes = { cartelaCalle: box, cartelaCalleTotales: totals, cartelaCalleAhora: now };
+function player({ screen = 'p7-mupi', source = { screen: 'xtore-virtual-zapatillas', mode: 'conditional' }, parent = false, search = '', instant = '2026-12-11T10:40:00Z' } = {}) {
+  const box = { hidden: true }, now = { textContent: 'Ahora: nadie' };
+  const date = { value: '', writes: 0, get textContent() { return this.value; }, set textContent(value) { this.value = value; this.writes++; } };
+  const totals = {
+    children: [], writes: 0,
+    get textContent() { return this.children.map(node => node.textContent ?? node).join(''); },
+    replaceChildren(fragment) { this.children = fragment.children; this.writes++; },
+  };
+  const nodes = { cartelaCalle: box, cartelaCalleTotales: totals, cartelaCalleAhora: now, cartelaCalleFecha: date };
   const remote = {};
   const timers = new Map(), intervals = new Map(), requests = [];
-  const document = { hidden: false, addEventListener(name, fn) { this[name] = fn; } };
+  const document = {
+    hidden: false,
+    addEventListener(name, fn) { this[name] = fn; },
+    createElement: tagName => ({ tagName }),
+    createDocumentFragment: () => ({ children: [], append(node) { this.children.push(node); } }),
+  };
   let id = 0;
   const context = {
     AbortController, document, AUD_REMOTE: remote, $: key => nodes[key],
+    Date: { now: () => Date.parse(instant) },
     XTORE_PARENT: parent, scr: { screen }, window: { AdmiraPlayerPairing: { source } },
     qs: new URLSearchParams(search),
     fetch: (url, options) => new Promise(resolve => requests.push({ url, options, resolve })),
@@ -28,7 +40,7 @@ function player({ screen = 'p7-mupi', source = { screen: 'xtore-virtual-zapatill
     clearInterval: key => intervals.delete(key),
   };
   runInNewContext(pairedCode + cartelaCode + '\nstartCartelaCalle();', context);
-  return { box, totals, now, remote, requests, timers, intervals, document };
+  return { box, totals, now, date, remote, requests, timers, intervals, document, setInstant: value => { instant = value; } };
 }
 
 test('cartela visible únicamente en el Philips07 emparejado, con opción para ocultarla', () => {
@@ -48,6 +60,7 @@ test('cartela visible únicamente en el Philips07 emparejado, con opción para o
     assert.equal(p.box.hidden, true);
     assert.equal(p.requests.length, 0);
     assert.equal(p.intervals.size, 0);
+    assert.equal(p.date.writes, 0);
   }
 });
 
@@ -70,12 +83,13 @@ test('cartela formatea cantidades y etiqueta fresca; conserva el resultado váli
   await flush();
   const expected = '1 persona · 4 coches · 1 bici · 2 motos';
   assert.equal(p.totals.textContent, expected);
-  let writes = 0;
-  Object.defineProperty(p.totals, 'textContent', { get: () => expected, set: () => { writes++; } });
+  assert.deepEqual(p.totals.children.filter(node => node.tagName === 'span').map(node => node.textContent),
+    ['1 persona', '4 coches', '1 bici', '2 motos']);
+  const writes = p.totals.writes;
   tick();
   p.requests[3].resolve(success({ ...counts, persona: 1, coche: 4, bici: 1, moto: 2 }));
   await flush();
-  assert.equal(writes, 0);
+  assert.equal(p.totals.writes, writes);
   tick();
   p.requests[4].resolve({ ok: false });
   await flush();
@@ -118,5 +132,51 @@ test('cartela sondea cada 15 s, con un solo vuelo, límite de 4 s y pausa en seg
   p.document.hidden = false;
   p.document.visibilitychange();
   assert.equal(p.requests.length, 3);
-  assert.equal(p.intervals.size, 1);
+  assert.equal([...p.intervals.values()].filter(timer => timer.ms === 15000).length, 1);
+});
+
+test('la fecha encabeza la cartela y usa la hora de Madrid en medianoche y el cambio de hora', () => {
+  assert.match(html, /id="cartelaCalle"[^>]*>\s*<div id="cartelaCalleFecha"><\/div>\s*<div id="cartelaCalleTitulo">EN LA CALLE · HOY/);
+  for (const [instant, expected] of [
+    ['2026-12-11T10:40:00Z', '11/12/2026 · 11:40'],
+    ['2026-12-11T23:00:00Z', '12/12/2026 · 00:00'],
+    ['2026-10-25T00:59:59Z', '25/10/2026 · 02:59'],
+    ['2026-10-25T01:00:00Z', '25/10/2026 · 02:00'],
+  ]) assert.equal(player({ instant }).date.textContent, expected);
+});
+
+test('el reloj solo escribe si cambia el minuto y mantiene un único temporizador visible', () => {
+  const p = player();
+  const clocks = () => [...p.intervals.values()].filter(timer => timer.ms <= 5000);
+  assert.equal(clocks().length, 1);
+  const tick = clocks()[0].fn;
+  tick();
+  assert.equal(p.date.writes, 1);
+  p.setInstant('2026-12-11T10:41:00Z');
+  tick();
+  assert.equal(p.date.textContent, '11/12/2026 · 11:41');
+  assert.equal(p.date.writes, 2);
+  p.document.hidden = true;
+  p.document.visibilitychange();
+  assert.equal(clocks().length, 0);
+  p.setInstant('2026-12-11T10:42:00Z');
+  tick();
+  assert.equal(p.date.writes, 2);
+  p.document.hidden = false;
+  p.document.visibilitychange();
+  p.document.visibilitychange();
+  assert.equal(clocks().length, 1);
+  assert.equal(p.date.textContent, '11/12/2026 · 11:42');
+  assert.equal(p.date.writes, 3);
+});
+
+test('estadísticas a la derecha y el rótulo temporal, si vuelve, a la izquierda', () => {
+  assert.match(html, /#cartelaCalle\{[^}]*right:1\.5vw; bottom:1\.5vw;[^}]*1\.1vw/);
+  assert.match(html, /#cartelaCalleTotales span\{\s*white-space:nowrap;/);
+  const poll = html.slice(html.indexOf('async function pollPhilips07(){'), html.indexOf('window.__adtvAudienceRemote'));
+  if (poll.includes('AUD_REMOTE.testLabel')) {
+    const style = poll.match(/b\.style\.cssText='([^']+)'/)?.[1];
+    assert.match(style, /bottom:10%;left:5%;/);
+    assert.doesNotMatch(style, /\bright:/);
+  }
 });
