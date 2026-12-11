@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'tools/playertaza-console/cloudflare/web/taza-twin.mjs'
+      - '.github/workflows/publicar-gemelo-pixelcup.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +27,7 @@ jobs:
         run: node --check web/taza-twin.mjs
       - name: Guardar retorno, publicar y verificar el módulo servido
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PIXELCUP_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
