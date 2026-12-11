@@ -5312,6 +5312,36 @@ const XPLCanal = (function(){
     const sig=JSON.stringify([ids, next.category||'all', next.tag||'', next.medio||'all',startFraction]);
     if(sig===lastSig&&!repair) return;
     lastSig=sig;
+    // Temporary, one-shot Santa Rosa commissioning test. Drop the switch
+    // after recording its signature. Expiry never plays or reloads anything.
+    if(repair&&AUD_REMOTE.server07&&philips07Paired()&&_xtoreMusicBase&&ids?.[0]==='1786533143983-n2y09e'){
+      const now=performance.now(), probe=AUD_REMOTE.test07;
+      if(probe&&now<probe.end)return;
+      const key='xtore-07-20261211-1011';
+      if(!probe&&now>14000&&mediaEl&&
+         AUD_REMOTE.server07>=Date.parse('2026-12-11T10:11:00Z')&&AUD_REMOTE.server07<Date.parse('2026-12-11T10:28:00Z')){
+        try{
+          if(!localStorage.getItem(key)){
+            localStorage.setItem(key,'1');
+            const badge=document.createElement('div');
+            badge.style.cssText='position:fixed;top:30%;left:5%;z-index:2147483647;padding:1vw 2vw;font:bold 3.2vw sans-serif;color:white;background:#b13305';
+            badge.textContent='07 · PRUEBA · BASE';
+            document.getElementById('wrap').appendChild(badge);
+            AUD_REMOTE.test07={end:now+2000,badge};
+            setTimeout(()=>badge.remove(),2000);
+            return;
+          }
+        }catch(_){}
+      }
+      if(probe&&!probe.done&&now<probe.end+2500&&AUD_REMOTE.kind==='person'){
+        probe.done=true;
+        const badge=probe.badge;
+        badge.textContent='07 · REINTENTO';
+        badge.style.background='#164989';
+        document.getElementById('wrap').appendChild(badge);
+        setTimeout(()=>badge.remove(),1600);
+      }
+    }
     seg.ids=ids;
     seg.startFraction=startFraction;
     seg.category=ids?'all':(next.category||'all');
@@ -5474,6 +5504,20 @@ async function pollPhilips07(){
     const d=r.ok?await r.json():null;
     if(!valid())return;
     if(!d||d.screen!=='xtore-virtual-zapatillas')throw new Error('Invalid Xtore response');
+    AUD_REMOTE.server07=Date.parse(d.server_ts);
+    if(AUD_REMOTE.server07<Date.parse('2026-12-11T10:28:00Z')&&performance.now()<180000){
+      try{
+        const b=AUD_REMOTE.testLabel||(AUD_REMOTE.testLabel=document.createElement('div'));
+        if(!b.isConnected){
+          b.style.cssText='position:fixed;bottom:10%;right:5%;z-index:2147483647;padding:1vw 2vw;font:bold 3vw sans-serif;color:white;background:#026b62';
+          document.getElementById('wrap').appendChild(b);
+        }
+        const used=localStorage.getItem('xtore-07-20261211-1011');
+        b.textContent='07 · '+(used?'USADA':'LISTA')+' · '+(AUD_REMOTE.repairs||0)+' · '+(_xtoreMusicBase?'BASE':'XPL')+' · '+(d.fresh?d.label.kind:'-');
+        clearTimeout(AUD_REMOTE.labelTimer);
+        AUD_REMOTE.labelTimer=setTimeout(()=>b.remove(),2200);
+      }catch(_){}
+    }
     audienceRemoteApply(d);
     AUD_REMOTE.fails=0; AUD_REMOTE.ok++;
   }catch(_){
@@ -5538,17 +5582,12 @@ if(PREVIEW.on){
   if(pairedSource){
     const ownMode=LS('adtv_mode','local'),ownSync=LS('adtv_sincro','0');
     setAdmiraMode(pairedSource.mode); save('adtv_mode',ownMode); save('adtv_sincro',ownSync);
-    // Read-only result of the expired one-shot test. No fault injection.
-    if(philips07Paired()){
-      try{
-        const key='xtore-07-20261211-1011';
-        const fired=localStorage.getItem(key)==='1';
-        const b=document.createElement('div');
-        b.style.cssText='position:fixed;top:35%;right:5%;z-index:2147483647;padding:1vw 2vw;font:bold 3vw sans-serif;color:white;background:#026b62';
-        b.textContent='07 · '+(fired?'BLOQUEO REGISTRADO':'SIN REGISTRO');
-        document.getElementById('wrap').appendChild(b);
-        setTimeout(()=>b.remove(),11000);
-      }catch(_){}
+    if(['p7-mupi','terminator-philips'].includes(scr.screen)&&Date.now()<Date.parse('2026-12-11T10:22:00Z')){
+      const b=document.createElement('div');
+      b.style.cssText='position:fixed;top:35%;right:5%;z-index:2147483647;padding:1vw 2vw;font:bold 3vw sans-serif;color:white;background:#026b62';
+      b.textContent='07 · DIAGNÓSTICO · '+(philips07Paired()?'XT':'-');
+      document.getElementById('wrap').appendChild(b);
+      setTimeout(()=>b.remove(),11000);
     }
     $('screenLbl').textContent += ' · Player virtual: '+pairedSource.name;
   }
