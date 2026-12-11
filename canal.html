@@ -424,10 +424,24 @@
 #adtvDots .poll{background:#ffd400}
 #adtvDots .dl{background:#22e05a}
 #adtvDots i.on{opacity:.7}
+  #cartelaCalle{
+    position:fixed; right:1.5vw; bottom:1.5vw; z-index:90; pointer-events:none;
+    box-sizing:border-box; max-width:30vw; padding:.65vw .9vw;
+    border:1px solid #2bea86; border-radius:.5vw;
+    background:rgba(5,15,12,.88); color:#fff; font:600 1.1vw/1.3 system-ui,sans-serif;
+  }
+  #cartelaCalleTitulo{ color:#2bea86; }
+  #cartelaCalleTotales{ font-size:1.6vw; font-weight:700; font-variant-numeric:tabular-nums; }
+  #cartelaCalleTotales:empty{ display:none; }
 </style>
 </head>
 <body>
 <div id="wrap">
+  <div id="cartelaCalle" hidden aria-hidden="true">
+    <div id="cartelaCalleTitulo">EN LA CALLE · HOY</div>
+    <div id="cartelaCalleTotales"></div>
+    <div id="cartelaCalleAhora">Ahora: nadie</div>
+  </div>
   <aside id="rail">
     <div id="railItems"><div class="skel skel-rail"></div><div class="skel skel-rail"></div><div class="skel skel-rail"></div><div class="skel skel-rail"></div></div>
     <div id="impBar"></div>
@@ -5508,6 +5522,7 @@ function philips07Paired(){
 }
 function audienceRemoteApply(d){
   const r=audienceRemoteLane(d, xtoreMusicEnabled()); AUD_REMOTE.last=r;
+  try{ AUD_REMOTE.renderCartela?.(); }catch(_){}
   const now=Date.now(), changed=(r.lane!==AUD_REMOTE.lane)||(r.sex!==AUD_REMOTE.sex)||(r.kind!==AUD_REMOTE.kind);
   if(r.present){
     window.__xplCam={ faces:1, gender:r.sex==='u'?null:r.sex, age:r.age, kind:r.kind, ts:now };
@@ -5588,6 +5603,57 @@ function audienceRemoteStart(){
 }
 function audienceRemoteStop(){ AUD_REMOTE.on=false; if(AUD_REMOTE.timer){ clearTimeout(AUD_REMOTE.timer); AUD_REMOTE.timer=null; } }
 window.__adtvAudienceRemote=AUD_REMOTE;   // diagnóstico: estado del sondeo desde consola
+
+function startCartelaCalle(){
+  if(qs.get('cartela')==='0'||!philips07Paired()) return;
+  const box=$('cartelaCalle'), totals=$('cartelaCalleTotales'), now=$('cartelaCalleAhora');
+  const number=new Intl.NumberFormat('es-ES',{useGrouping:'always'});
+  const names={person:'persona',car:'coche',motorcycle:'moto',bicycle:'bici'};
+  const keys=['persona','coche','bici','moto'];
+  let interval, pending;
+  function render(){
+    const paired=philips07Paired();
+    if(box.hidden!==!paired) box.hidden=!paired;
+    if(!paired) return;
+    const label=AUD_REMOTE.last;
+    const current='Ahora: '+(label?.fresh&&names[label.kind]||'nadie');
+    if(now.textContent!==current) now.textContent=current;
+  }
+  async function refresh(){
+    if(document.hidden||pending||!philips07Paired()) return;
+    pending=new AbortController();
+    const timeout=setTimeout(()=>pending.abort(),4000);
+    try{
+      const response=await fetch('/videoanalytics/api/pasos-hoy',{credentials:'omit',signal:pending.signal});
+      if(!response.ok) return;
+      const data=await response.json();
+      if(!pending.signal.aborted&&data?.ok===true&&keys.every(key=>Number.isSafeInteger(data[key])&&data[key]>=0)){
+        const countText=keys.filter(key=>key!=='moto'||data.moto>0)
+          .map(key=>number.format(data[key])+' '+key+(data[key]===1?'':'s')).join(' · ');
+        if(totals.textContent!==countText) totals.textContent=countText;
+      }
+    }catch(_){ /* Se conserva el último recuento válido. */ }
+    finally{
+      clearTimeout(timeout);
+      pending=null;
+    }
+  }
+  function onVisibility(){
+    clearInterval(interval);
+    if(document.hidden){
+      pending?.abort();
+      return;
+    }
+    render();
+    refresh();
+    interval=setInterval(refresh,15000);
+  }
+  AUD_REMOTE.renderCartela=render;
+  render();
+  document.addEventListener('visibilitychange',onVisibility);
+  onVisibility();
+}
+pairingReady.then(startCartelaCalle);
 
 loadStores(); screenLbl(); applyAudio(); renderChan(); applyDisplayRotation(0);
 if(PREVIEW.on){
