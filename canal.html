@@ -2288,12 +2288,61 @@ function xtoreMusicRebuild(){
   // After an actual interruption the base restarts at its first song, never resumes an old audio node.
   if(cur<0||wasBase!==_xtoreMusicBase)play(0);
 }
+// Xtore Santa Rosa: the parent command precedes the relay. The bus clock
+// identifies the transition, even when the label is renewed every second.
+// Only time is read here. Local XPL remains the sole selector of the clip.
+function xtorePassDeadline(data,sent,received){
+  const server=Date.parse(data?.server_ts), since=Date.parse(data?.decision?.since);
+  const age=server-since;
+  if(!data?.fresh||data.label?.source!=='xtore-analizador'||data.label.kind!=='person'||
+    data.decision?.kind!=='person'||!Number.isFinite(age)||age<0||age>2000||received-sent>600)return null;
+  return (sent+received)/2+1050-age;
+}
+async function xtorePassStart(el,it,token){
+  const current=()=>token===_playTok&&mediaEl===el;
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  let deadline=null;
+  try{
+    // Allow time for the matching POST, without making local playback depend on it.
+    for(const delay of XTORE_PARENT?[140,120,160]:[0]){
+      await wait(delay);
+      if(!current())return;
+      const sent=performance.now();
+      const response=await window.fetch(AUDIENCE_API+'/audience/xtore-virtual-zapatillas',
+        {cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(450)});
+      if(!response.ok)break;
+      deadline=xtorePassDeadline(await response.json(),sent,performance.now());
+      if(deadline!==null)break;
+    }
+  }catch(_){}
+  if(!current())return;
+  if(deadline!==null)await wait(Math.max(0,deadline-performance.now()));
+  if(!current())return;
+  el._xtoreClockPending=false;
+  el._xtoreStartPending=false;
+  if(deadline!==null&&!paused&&!_standby)el.addEventListener('playing',()=>{
+    if(!current()||paused||_standby)return;
+    const target=(performance.now()-deadline)/1000;
+    if(target<3&&target-el.currentTime>0.16&&target<el.duration){
+      try{el.currentTime=target;}catch(_){}
+    }
+  },{once:true});
+  xtoreMusicPlayAudio(el,it,token);
+}
 function xtoreMusicPrepareStart(el,it,token){
   // Per activation, never on presence renewal. Copy the rule onto the media
   // node: a later segment must not change the seek of a still-loading video.
   const fraction=it._xtoreStartFraction;
   el._xtoreStartFraction=xtoreMusicEnabled()&&!_xtoreMusicBase&&!syncOn&&!directOn&&
     Number.isFinite(fraction)&&fraction>0&&fraction<1?fraction:0;
+  if(!el._xtoreStartFraction&&it.id==='1786533143983-n2y09e'&&xtoreMusicEnabled()&&
+     !_xtoreMusicBase&&!syncOn&&!directOn&&typeof window.fetch==='function'&&
+     (XTORE_PARENT||scr.screen==='p7-mupi')){
+    el.autoplay=false;
+    el._xtoreClockPending=el._xtoreStartPending=true;
+    xtorePassStart(el,it,token);
+    return;
+  }
   el._xtoreStartPending=el._xtoreStartFraction>0;
   el.autoplay=!el._xtoreStartPending;
   if(el._xtoreStartPending)setTimeout(()=>{
@@ -2301,7 +2350,7 @@ function xtoreMusicPrepareStart(el,it,token){
   },10000); // Missing metadata must not leave the player waiting forever.
 }
 function xtoreMusicApplyStart(el,it,token,expired=false){
-  if(token!==_playTok||mediaEl!==el||!el._xtoreStartPending)return false;
+  if(token!==_playTok||mediaEl!==el||el._xtoreClockPending||!el._xtoreStartPending)return false;
   const valid=Number.isFinite(el.duration)&&el.duration>0;
   if(!valid&&!expired)return false;
   el._xtoreStartPending=false;
@@ -3038,7 +3087,7 @@ async function play(i, forced){
   guardPlayStarted();               // guardia de emisión: empieza a contar el turno              // en standby no se reproduce nada (ni audio detrás del negro)
   const _tok=++_playTok;
   if(activeScheduledStockFrame) clearActiveScheduledStockFrame();
-  const pairedXtoreTransition=!!window.AdmiraSeamlessVideo&&xtoreMusicEnabled()&&!!window.AdmiraPlayerPairing?.rules;
+  const pairedXtoreTransition=!!window.AdmiraSeamlessVideo&&xtoreMusicEnabled()&&(!!window.AdmiraPlayerPairing?.rules||!!XTORE_PARENT);
   if(pairedXtoreTransition){
     // Freeze before releasing the old video so a slow remote clip never starts on a blank stage.
     if(coffeeTransitions.freeze())coffeeTransitions.attach();
@@ -3174,7 +3223,9 @@ async function play(i, forced){
     v.addEventListener('play',()=>{if(paused)v.pause();});
     mediaEl=v; applyAudio(); stage.appendChild(v); precisionObserveVideo(v,_tok);
     if(seamless){
-      coffeeTransitions.reveal(v,()=>_tok===_playTok&&!_standby&&!paused,()=>syncOn?Math.min(v.duration-.25,(syncElapsedMs()/1000)%v.duration):v.currentTime);
+      const revealVideo=()=>{if(_tok===_playTok)coffeeTransitions.reveal(v,()=>_tok===_playTok&&!_standby&&!paused,()=>syncOn?Math.min(v.duration-.25,(syncElapsedMs()/1000)%v.duration):v.currentTime);};
+      if(v._xtoreClockPending)v.addEventListener('playing',revealVideo,{once:true});
+      else revealVideo();
       // Adopted warm videos have already fired their metadata event.
       if(v.readyState>=1){v.onloadedmetadata();if(_tok!==_playTok||paused)return;}
       const following=playlist[(cur+1)%playlist.length];
