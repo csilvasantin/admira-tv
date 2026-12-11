@@ -6,10 +6,10 @@ const html=readFileSync(new URL('../../canal.html',import.meta.url),'utf8');
 const code=html.slice(html.indexOf('function xtorePassDeadline('),html.indexOf('async function xtoreMusicPlayAudio('));
 const sample=age=>({fresh:true,server_ts:new Date(10000+age).toISOString(),
   decision:{since:new Date(10000).toISOString(),kind:'person'},label:{source:'xtore-analizador',kind:'person'}});
-function run(parent,arrival,fail=false){
+function run(parent,arrival,fail=false,screen='p7-mupi'){
   const starts=[],el={currentTime:0,duration:200,addEventListener(k,f){this[k]=f;}};
   let t=arrival;
-  const c={XTORE_PARENT:parent,scr:{screen:'p7-mupi'},window:{fetch:async()=>{
+  const c={XTORE_PARENT:parent,scr:{screen},window:{fetch:async()=>{
     if(fail)throw Error('offline');
     t+=80;return {ok:true,json:async()=>sample(t-40)};
   }},AUDIENCE_API:'',AbortSignal,performance:{now:()=>t},setTimeout(fn,ms){t+=ms;queueMicrotask(fn);},
@@ -37,4 +37,12 @@ test('reject stale, unrelated or invalid timestamps',()=>{
   const {c}=run(true,0);
   for(const d of [null,sample(3000),{...sample(80),fresh:false},{...sample(80),label:{kind:'car'}}])
     assert.equal(c.xtorePassDeadline(d,0,50),null);
+});
+
+test('both Philips07 identities participate, other displays are unchanged',async()=>{
+  const alias=run(false,350,false,'terminator-philips'),other=run(false,350,false,'other');
+  await settle();
+  assert.deepEqual(alias.starts,[1050]);
+  assert.equal(other.el.autoplay,true);
+  assert.deepEqual(other.starts,[]);
 });

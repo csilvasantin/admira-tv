@@ -2337,7 +2337,7 @@ function xtoreMusicPrepareStart(el,it,token){
     Number.isFinite(fraction)&&fraction>0&&fraction<1?fraction:0;
   if(!el._xtoreStartFraction&&it.id==='1786533143983-n2y09e'&&xtoreMusicEnabled()&&
      !_xtoreMusicBase&&!syncOn&&!directOn&&typeof window.fetch==='function'&&
-     (XTORE_PARENT||scr.screen==='p7-mupi')){
+     (XTORE_PARENT||['p7-mupi','terminator-philips'].includes(scr.screen))){
     el.autoplay=false;
     el._xtoreClockPending=el._xtoreStartPending=true;
     xtorePassStart(el,it,token);
