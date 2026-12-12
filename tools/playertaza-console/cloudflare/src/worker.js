@@ -1758,8 +1758,22 @@ var worker_default = {
       return new Response("usa /snap.jpg en el host p\xFAblico", { status: 404 });
     }
     return env.ASSETS.fetch(req);
+  },
+  // Cron cada minuto: mismo store-sync que la API pública, solo con asociación en modo pantalla.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(cronStoreSync(env).catch((e) => console.log("cron store-sync", String(e && e.message || e).slice(0, 160))));
   }
 };
+async function cronStoreSync(env) {
+  if (!env.KV) return { skipped: "sin KV" };
+  const binding = JSON.parse(await env.KV.get(STORE_BINDING_KEY) || "null");
+  if (!binding?.enabled || binding.mode !== "screen" || !binding.screen) return { skipped: "sin asociación en modo pantalla" };
+  const url = new URL("https://playertaza.csilvasantin.workers.dev/api/store-sync");
+  const res = await storeRoute(new Request(url, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), env, url);
+  const out = await res.json().catch(() => ({}));
+  console.log("cron store-sync", out.state || res.status);
+  return out;
+}
 export {
   IPhoneQueue,
   worker_default as default
