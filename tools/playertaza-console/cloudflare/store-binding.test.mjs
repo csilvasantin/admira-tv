@@ -103,3 +103,16 @@ test('pickup renders each phase beneath the same customer instead of always LIST
  }
  assert.notDeepEqual(gifs[0],gifs[1]);assert.notDeepEqual(gifs[1],gifs[2]);
 });
+
+test('cron: solo sincroniza con asociación en modo pantalla',async()=>{
+ kv.clear();const run=async()=>{const ps=[];await worker.scheduled({},env,{waitUntil:p=>ps.push(p)});await Promise.all(ps);};
+ await run();assert.equal(kv.get('mugStatus'),undefined);
+ await api('/api/store-binding',{storeId:'canalkiosk-jardinets',screen:''});await run();assert.equal(kv.get('mugStatus'),undefined);
+ await api('/api/store-binding',{storeId:'alsea-sbux-021',screen:'starbucks-screen'});
+ item={id:'cron1',title:'Cancion del cron',ts:Date.now()};await run();
+ assert.match(JSON.parse(kv.get('mugStatus')).source,/Cancion del cron/);assert.equal(JSON.parse(kv.get('mugStatus')).via,'store-follow');
+ const first=kv.get('mugStatus');await run();assert.equal(kv.get('mugStatus'),first);
+ item={id:'cron2',title:'Otra pieza',ts:Date.now()};await new Promise(r=>setTimeout(r,3100));await run();
+ assert.match(JSON.parse(kv.get('mugStatus')).source,/Otra pieza/);
+ item=null;
+});
