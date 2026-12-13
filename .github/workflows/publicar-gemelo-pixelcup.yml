@@ -43,7 +43,7 @@ jobs:
           version=$(jq -er --arg msg "Gemelo PixelCup ${GITHUB_SHA}" '[.[] | select(.annotations["workers/message"] == $msg)] | first | .id // empty' "$RUNNER_TEMP/versions.json")
           npx --yes wrangler@4 versions deploy "${version}@100%" --yes
           # Los cron triggers no se aplican con versions deploy: se publican aparte.
-          npx --yes wrangler@4 triggers deploy
+          npx --yes wrangler@4 triggers deploy || echo "::warning::triggers deploy fallo (token sin permiso de zona); el cron ya publicado sigue activo"
           for attempt in 1 2 3 4 5; do
             if curl -fsS "https://ainimation.studio/taza/taza-twin.mjs?v=${GITHUB_SHA}" -o "$RUNNER_TEMP/live.mjs" && cmp -s web/taza-twin.mjs "$RUNNER_TEMP/live.mjs"; then exit 0; fi
             sleep 3

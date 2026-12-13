@@ -1309,6 +1309,7 @@ async function storeJson(url) {
  if(!r.ok)throw new Error('Catálogo no disponible');return r.json();
 }
 async function getStore(id){
+ if(id==='iphone-duo')return {id,name:'iPhone Duo',screens:[{id:'iphone-duo',name:'iPhone Duo'}],demo:false};
  if(id==='starbucks-queue')return {id,name:'Starbucks · Gestión de colas',screens:[],demo:false,project:'starbucks-queue'};
  if(id==='yarigai')return {id,name:'Yarigai',screens:[],demo:false,project:'yarigai'};
  if(id==='canalkiosk-jardinets')return {id,name:'CanalKiosk · Jardinets',screens:[{id:'ipad-admin-mupi',name:'Pantalla Jardinets · iPad Admin'},{id:'samsung-galaxy-fold-8-mupi',name:'Fold 8'}],demo:true};
