@@ -18,6 +18,14 @@
     "auth": "lectura abierta (sin clave) · escrituras con clave de flota AdmiraNeXT (Authorization: Bearer) · circuitos externos con su clave cx_…",
     "tools": [
       {
+        "name": "help",
+        "desc": "Ayuda en markdown por temas: overview · iot (crear un conector IoT para cualquier objeto) · tools · http · admirito · objetos · all. Lectura pública."
+      },
+      {
+        "name": "now_playing",
+        "desc": "Qué suena ahora en 1–10 pantallas, normalizado para objetos: título limpio, kind audio|video|image|web, duración, transcurrido, restante, muted/volume, online, etag + changed + next_poll_s. Lectura pública. Alias GET /now/<screen>."
+      },
+      {
         "name": "player_virtual_register",
         "desc": "Alta persistente e idempotente por screen virtual, name, circuit y mode opcional. Clave de flota. Conflictos no sobrescriben. No abre navegador ni escribe playlists."
       },
@@ -1128,5 +1136,39 @@
     },
     "diagnostics": "diagnostics=1: local read-only WKWebView state, off by default",
     "clock": "Capture master offset before per-screen theme download"
+  },
+  "iot_connector": {
+    "doc": "https://admira.tv/mcp/iot-connector.md",
+    "help": "https://admira.tv/help/#conector-iot",
+    "hub": "https://admira.tv/mcp/#conector-iot",
+    "since": "13-12-2026 (admira-tv-mcp v2.6.0)",
+    "tools": [
+      "help",
+      "now_playing"
+    ],
+    "resource": "admiratv://help/iot",
+    "http": [
+      {
+        "method": "GET",
+        "path": "/now/<screen>[?since=<etag>][&playlist=1]",
+        "auth": "no"
+      },
+      {
+        "method": "GET",
+        "path": "/now?screens=a,b",
+        "auth": "no"
+      },
+      {
+        "method": "GET",
+        "path": "/help[/<tema>]",
+        "auth": "no"
+      }
+    ],
+    "reference_example": "Admirito en https://www.admira.live/win95/ (Interactuar + Escucha)",
+    "rules": [
+      "solo lectura, sin claves en el objeto",
+      "online:false → «sin datos», nunca falso positivo",
+      "playing es el último latido del player, no prueba que se oiga"
+    ]
   }
 }
