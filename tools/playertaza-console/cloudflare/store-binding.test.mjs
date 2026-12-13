@@ -116,3 +116,10 @@ test('cron: solo sincroniza con asociación en modo pantalla',async()=>{
  assert.match(JSON.parse(kv.get('mugStatus')).source,/Otra pieza/);
  item=null;
 });
+
+test('iPhone Duo binding follows its own screen with a readable name',async()=>{
+ kv.clear();item={id:'default:1795552365521-i0vqii',title:'BEST SONGS OF 1993',ts:Date.now()};
+ const b=(await api('/api/store-binding',{storeId:'iphone-duo',screen:'iphone-duo'})).data.binding;
+ assert.equal(b.name,'iPhone Duo');assert.equal(b.mode,'screen');assert.equal(b.screen,'iphone-duo');
+ const sync=(await api('/api/store-sync',{})).data;assert.equal(sync.state,'live');assert.equal(sync.title,'BEST SONGS OF 1993');
+});
