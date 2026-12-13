@@ -62,6 +62,13 @@ window.ADMIRA_NAV={title:'MCP · el canal conectado'};
 
   <div class="status"><span class="dot" id="dot"></span><span id="status">comprobando servidor…</span></div>
 
+  <h2 id="conector-iot">Conector IoT · cualquier objeto que escucha lo que suena</h2>
+  <div class="card"><p>Cualquier objeto (taza, tinta electrónica, asistente, lámpara, web) puede seguir lo que emite un player de admira.tv, <b>solo leyendo y sin claves</b>. Tool <code>now_playing</code> (título limpio, audio|vídeo, duración, transcurrido, restante, silencio, <code>etag</code> y <code>next_poll_s</code>) y tool <code>help {topic:"iot"}</code>. Guía completa con plantillas JS, curl y MicroPython: <a href="/mcp/iot-connector.md">iot-connector.md</a>. Ejemplo de referencia: Admirito en el Win95 de admira.live.</p>
+  <pre>GET https://mcp-tv.admira.store/now/&lt;screen&gt;[?since=&lt;etag&gt;][&amp;playlist=1]   → changed:false si nada cambió
+GET https://mcp-tv.admira.store/now?screens=a,b,c                       → hasta 10 pantallas
+GET https://mcp-tv.admira.store/help/iot                                 → la guía en markdown</pre>
+  <p style="margin:0;color:var(--mut);font-size:14px">EN: Keyless read-only IoT connector: any object can follow what a screen is playing (now_playing, GET /now/&lt;screen&gt;, help).</p></div>
+
   <h2 id="cambios-2026-10-09">Cambios del 8 y 9 de octubre de 2026</h2>
   <div class="card"><p>Registro para el Consejo y los agentes, cada PR con su descripción y su documentación: <a href="/mcp/cambios-2026-10-09.md">cambios-2026-10-09.md</a> · <a href="/help/#novedades-2026-10-09">Help</a>. admira.tv #54–#67 (playlists, «Qué emite», modelo único E1–E7, verja sin bucle, parrilla en el iPad) y, como referencia, omnipublicity-api #34, pixeria #86–#88, pixer-worker #8, xpaceos #100 y el player nativo de iPad. Documentación, no herramientas MCP nuevas.</p>
   <p style="margin:0;color:var(--mut);font-size:14px">EN: 8–9 Oct 2026 changelog for the council and agents, with every PR described and linked.</p></div>

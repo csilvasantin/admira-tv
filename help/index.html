@@ -44,6 +44,7 @@
   <nav class="toc">
     <a href="#novedades-2026-10-09">Novedades 8–9 oct</a>
     <a href="#que-emite">Qué emite cada pantalla</a>
+    <a href="#conector-iot">Conector IoT: conecta cualquier objeto</a>
     <a href="#programacion">Programación · modelo único</a>
     <a href="#parrilla-ipad">Parrilla en el iPad</a>
     <a href="#ipad-nativo">Player nativo de iPad</a>
@@ -83,6 +84,18 @@
     <p lang="en"><b>EN:</b> 8–9 Oct 2026 changes: playlist fixes, the “what each screen plays” page, the unified programming model (shadow mode and double write on, engine off), no more login reload loop, the grid on iPad and a native iPad player. Full changelog with links: <a href="/mcp/cambios-2026-10-09.md">cambios-2026-10-09.md</a>.</p>
   </section>
 
+  <section id="conector-iot"><h2>Conector IoT · conecta cualquier objeto a lo que suena</h2>
+    <p>Una taza con pantalla, una tinta electrónica, un asistente con cara o una lámpara pueden <b>seguir lo que suena</b> en un player de admira.tv. No hace falta clave: el objeto solo lee.</p>
+    <ol>
+      <li><b>Elige la pantalla</b> que quieres seguir (por ejemplo <code>iphone-duo</code>).</li>
+      <li><b>Pregunta qué suena</b>: abre <code>https://mcp-tv.admira.store/now/iphone-duo</code>. Verás el título limpio, si es audio o vídeo, cuánto lleva y cuánto le queda, y si está en silencio.</li>
+      <li><b>Vuelve a preguntar sin gastar</b>: añade <code>?since=</code> con el <code>etag</code> que te dio; si no ha cambiado nada te dirá <code>changed: false</code>. Espera los segundos que indica <code>next_poll_s</code>.</li>
+      <li><b>Haz que el objeto reaccione</b>: pinta el título, dilo en voz alta, baila, cambia el color. Si el player está en silencio, que el objeto no cante.</li>
+      <li><b>Sin inventar</b>: si la pantalla no da señal (<code>online: false</code>), el objeto pone «sin datos» en gris.</li>
+    </ol>
+    <p><b>Ejemplo de referencia · Admirito.</b> En el Win95 de admira.live, Admirito tiene <b>Interactuar</b> pulsado por defecto (en el sitio de «Otro consejo»). Con <b>Escucha</b> se conecta a Winamp, al Admira Media Player y, por el MCP, a la pantalla elegida (Ejecutar → <code>admirito escucha iphone-duo</code>): cuando empieza una canción dice su título y baila. Si nadie toca nada, da un consejo cada 5 minutos; si hay una app abierta, la comenta. Con Interactuar apagado vuelve a «Otro consejo».</p>
+    <p>Para agentes: tools <code>now_playing</code> y <code>help</code> del MCP. Guía técnica con plantillas JS, curl y MicroPython: <a href="/mcp/iot-connector.md">iot-connector.md</a> · hub <a href="/mcp/#conector-iot">MCP</a>.</p>
+  </section>
   <section id="que-emite"><h2>Qué emite cada pantalla</h2>
     <p>Abre <a href="/emision/">admira.tv/emision</a> (también desde la Parrilla, «¿Qué emite ahora? ↗», o desde Flota). Elige <b>proyecto</b> y <b>pantalla</b>, y mira <b>Ahora</b> u <b>otra hora de hoy</b> (los chips de franja saltan a cada franja de la parrilla). La dirección se puede compartir: <code>/emision/?screen=&lt;pantalla&gt;</code>.</p>
     <ul>

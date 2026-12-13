@@ -17,6 +17,13 @@ No existen tools player_install/player_resume/player_screenshot: instalación po
 
 Ayuda para humanos: https://admira.tv/help/  (la guía de personas del canal y del CMS)
 
+## Conector IoT (13-dic-2026, v2.6.0) · cualquier objeto que escucha lo que suena
+- help {topic: overview|iot|tools|http|admirito|objetos|all} → ayuda en markdown. Empieza por help {topic:"iot"}.
+- now_playing {screen|screens[≤10], since?, include_playlist?} → título limpio, kind audio|video|image|web, duration_s,
+  elapsed_s, remaining_s, muted, volume, online (<170 s), etag, changed, next_poll_s. Solo lectura, sin clave.
+- HTTP: GET https://mcp-tv.admira.store/now/<screen>[?since=<etag>][&playlist=1] · /now?screens=a,b · /help[/<tema>]
+- Guía: https://admira.tv/mcp/iot-connector.md · Help: https://admira.tv/help/#conector-iot · Ejemplo: Admirito (admira.live/win95).
+
 ## Novedades 8–9-oct-2026 (programación, qué emite, iPad, verja)
 
 Registro con cada PR y su documentación: https://admira.tv/mcp/cambios-2026-10-09.md · Help: https://admira.tv/help/#novedades-2026-10-09

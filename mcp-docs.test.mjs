@@ -26,6 +26,7 @@ const NUEVOS = [
   { md: "ipad-pruebas.md", clave: "ipad_pruebas", hub: "ipad-pruebas", help: null },
   { md: "acceso-paginas.md", clave: "acceso_paginas", hub: "acceso-paginas", help: "paginas-acceso" },
   { md: "cambios-2026-10-09.md", clave: "cambios_2026_10_09", hub: "cambios-2026-10-09", help: "novedades-2026-10-09" },
+  { md: "iot-connector.md", clave: "iot_connector", hub: "conector-iot", help: "conector-iot" },
 ];
 
 /** Una URL de admira.tv (absoluta o «/ruta») → fichero del repo, o null si no es un fichero estático comprobable. */

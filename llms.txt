@@ -6,6 +6,7 @@
 
 - Servidor MCP de admira.tv (la capa Emitir): https://admira.tv/mcp/
 - llms.txt detallado del MCP (herramientas, contratos del player, novedades): https://admira.tv/mcp/llms.txt
+- Conector IoT (cualquier objeto que sigue lo que suena, solo lectura): https://admira.tv/mcp/iot-connector.md · GET https://mcp-tv.admira.store/now/<screen>
 - El canal (qué hay en antena, playlists, emisión): https://admira.tv/canal
 - Players (nativos macOS, Android, iOS y web; alta por USB/ADB): https://admira.tv/players
 - Audiencia verificada por cámara (Xtore): https://admira.tv/videoanalytics/xtore/
