@@ -17,6 +17,14 @@ import {installCleanStreetUI} from './clean-street-ui.mjs?v=track-id-2';
 import {installScooterTracks} from './scooter-tracks.mjs';
 import {VaProducer} from './va-producer.mjs?v=va-producer-1';
 
+import {createAnalysisHeartbeat} from './analysis-heartbeat.mjs';
+import {inAnalysisHours} from './analysis-hours.mjs';
+
+const heartbeat=createAnalysisHeartbeat();
+const assisted=new URLSearchParams(window.location?.search).get('auto')==='1';
+const assistanceDelay=10*60_000;
+let manualStop=false, lastInferenceAt=Date.now();
+
 const $=id=>document.getElementById(id);
 const scene=$('scene'), stage=$('stage'), frame=document.createElement('canvas');
 const frameContext=frame.getContext('2d',{willReadFrequently:true});
@@ -47,7 +55,7 @@ let model=null, modelPromise=null, calibration=null, points=[], roiReady=false, 
 let roi=[.706,.026,.282,.293];
 let quad=[[.773,.491],[.89,.51],[.874,.675],[.75,.647]];
 let signageQuad=[[.59,.37],[.78,.37],[.78,.9],[.59,.9]],signageReady=false;
-let sourceSize='', lastVideoTime=-1, lastFrameAt=0;
+let sourceSize='', lastVideoTime=-1, lastFrameAt=0, lastFrameWallTime=0;
 let sourceDimensions=null,calibrationDimensions=null;
 const presetStore=new CalibrationPresetStore(()=>window.localStorage);
 let presetState=presetStore.read();
@@ -205,6 +213,11 @@ function controls(){
   $('analysis-health').textContent=analyzing?'Analizando Puerta Cam':suspendedReason?'Esperando vídeo · reanudación automática':analysisRequested?(modelPhase||'Preparando detector…'):!connected?'Cámara sin conectar':!roiReady?'Marca la zona de cámara':modelError?'Detector no disponible · reintenta Iniciar análisis':'Análisis en pausa';
   $('connection').textContent=analyzing?'Analizando':connected?'Pestaña conectada':'Cámara sin conectar';
   $('connection').classList.toggle('live',analyzing);
+  if(assisted){
+    const notice=$('analysis-assistance');
+    if(!stream)notice.textContent='Pulsa «Arrancar cámara y análisis» para empezar';
+    notice.hidden=!!stream||!!captureRequest||manualStop;
+  }
 }
 function tabletIdle(text='Esperando un paso'){
   const c=tablet.getContext('2d');
@@ -223,7 +236,8 @@ function clearCapture(message='Sin capturas'){
   $('event-meta').textContent='Capturas efímeras · 6 s';
   if(!cleanStreet.enabled)tabletIdle(analyzing?'Esperando un paso':'Análisis en pausa');
 }
-function pause(message){
+function pause(message,heartbeatState='pausado'){
+  if(heartbeatState)heartbeat.stop(heartbeatState);
   cancelCapture();
   startOnSourceSize=false;
   clearTimeout(cameraPreviewTimer);cameraPreviewTimer=0;previewVideoTime=-1;
@@ -260,13 +274,14 @@ function suspendAnalysis(reason,message){
   // the user's picker; availability is checked again before inference starts.
   if((captureRequest||startOnSourceSize)&&!analysisRequested){controls();return;}
   const wanted=analysisRequested;
-  pause(wanted?message:undefined);
+  pause(wanted?message:undefined,wanted?'esperando':null);
   if(!wanted)return;
   analysisRequested=true;suspendedReason=reason;recoveryVideoTime=scene.currentTime;
   controls();scheduleRecovery();
 }
 function disconnect(message='Desconectado. Capturas y vídeo borrados de la vista.'){
-  pause();
+  manualStop=true;
+  pause(undefined,'desconectado');
   tracker.reset();directions.clearGeometry();
   if(stream)for(const track of stream.getTracks())track.stop();
   stream=null;scene.srcObject=null;scene.removeAttribute('src');scene.load();
@@ -346,12 +361,12 @@ async function connectSource(startWhenReady=false,startAfterMetadataTimeout=fals
     passages.reset();resetAudience();renderCounts();
     $('empty-scene').hidden=true;
     updateSourceSize();
-    if(startWhenReady&&roiReady){await startAnalysis();return;}
+    if((startWhenReady||assisted&&!manualStop)&&roiReady){await startAnalysis();return;}
     if(startWhenReady&&!roiReady&&sourceDimensions){
       startCalibration('roi');
       status('Cámara conectada sin un encuadre compatible completo. Marca las esquinas superior izquierda e inferior derecha de Puerta Cam; después pulsa Iniciar análisis. El iPad y la pantalla son opcionales.');
     }else if(!sourceDimensions){
-      startOnSourceSize=startAfterMetadataTimeout;
+      startOnSourceSize=startAfterMetadataTimeout||assisted&&!manualStop;
       status('Pestaña conectada; esperando vídeo para recuperar el encuadre.');
     }else status(roiReady?'Preset cargado. Comprueba que la zona de cámara coincide con la vista; pulsa Iniciar análisis cuando quieras.':'Pestaña conectada. Marca la zona de cámara y pulsa Iniciar análisis. El iPad y la pantalla son opcionales. No se analiza todavía.');
   }catch(error){
@@ -522,7 +537,7 @@ async function startAnalysis(recovering=false){
     await prepareModel();
     if(token!==generation||!stream)return;
     if(!sourceVisible()||sourceMuted){suspendAnalysis('source','Esperando vídeo disponible; el análisis se reanudará automáticamente.');return;}
-    analyzing=true;lastVideoTime=-1;lastFrameAt=performance.now();
+    analyzing=true;lastVideoTime=-1;lastFrameAt=performance.now();lastFrameWallTime=Date.now();
     history.sync();vaProducer.start();
     status('Analizando solo Puerta Cam. Rectángulos por trayectoria; margen de pérdida de 1,5 s. Vehículos automáticos: 2 s adicionales de contenido tras ese margen. H oculta personas solo en el previo; el iPad y el detector usan el original. Capturas de 6 s, sin repetir conteo.');
     if(!cleanStreet.enabled)tabletIdle();loop(token);previewCamera(token);
@@ -530,8 +545,9 @@ async function startAnalysis(recovering=false){
   finally{busy=false;controls();}
 }
 $('analyze').addEventListener('click',async()=>{
-  if(analysisRequested){pause('Análisis en pausa manual. No se reanudará solo; pulsa Iniciar análisis cuando quieras.');return;}
+  if(analysisRequested){manualStop=true;pause('Análisis en pausa manual. No se reanudará solo; pulsa Iniciar análisis cuando quieras.');return;}
   if(captureRequest||busy)return;
+  manualStop=false;
   if(!stream){await connectSource(true);return;}
   await startAnalysis();
 });
@@ -539,11 +555,11 @@ async function loop(token){
   if(!analyzing||token!==generation||!stream)return;
   const iterationStart=performance.now();
   try{
-      const now=performance.now();
+    const now=performance.now(),observedAt=Date.now();
     if(scene.readyState<2||scene.currentTime===lastVideoTime){
-      if(now-lastFrameAt>3000){suspendAnalysis('frames','No llegan fotogramas nuevos. Esperando Puerta Cam; el análisis se reanudará automáticamente al recuperarse.');return;}
+      if(now-lastFrameAt>3000||observedAt-lastFrameWallTime>3000){suspendAnalysis('frames','No llegan fotogramas nuevos. Esperando Puerta Cam; el análisis se reanudará automáticamente al recuperarse.');return;}
     }else{
-      lastVideoTime=scene.currentTime;lastFrameAt=now;
+      lastVideoTime=scene.currentTime;lastFrameAt=now;lastFrameWallTime=observedAt;
       const [x,y,w,h]=roi, sw=scene.videoWidth,sh=scene.videoHeight;
       const width=Math.max(1,Math.round(Math.min(960,w*sw))),height=Math.max(1,Math.round(width*h*sh/(w*sw)));
       if(frame.width!==width||frame.height!==height){frame.width=width;frame.height=height;}
@@ -553,6 +569,11 @@ async function loop(token){
       let predictions;inferences++;
       try{predictions=await detectObjects(model,window.tf,frame,Math.min(.25,threshold,bikeThreshold));}finally{inferences--;}
       if(!analyzing||token!==generation)return;
+      if(Date.now()-observedAt<3000){
+        lastInferenceAt=Date.now();
+        heartbeat.frame();
+        if(assisted)$('analysis-assistance').hidden=true;
+      }
       const events=performance.now()-now<PRESENCE_GRACE?tracker.update(predictions,now,width,height,{person:threshold,car:threshold,motorcycle:threshold,bicycle:bikeThreshold}):[];
       if(events.length){passages.add(events);queueHistory(events,'detector',!capturedPrivately);}
       const directionChanged=directions.update(tracker.visible(now),events,now,directionAxis);
@@ -718,11 +739,37 @@ window.addEventListener('beforeunload',event=>{if(history.pending.length||histor
 // Signing in happens in a separate tab so this outbox and the capture survive.
 const resumeHistory=()=>{if(history.pending.length||history.error)history.sync();};
 window.addEventListener('focus',resumeHistory);
-window.addEventListener('online',resumeHistory);
+window.addEventListener('online',()=>{resumeHistory();heartbeat.reconnect();scheduleRecovery();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeHistory();});
 window.addEventListener('pagehide',()=>{clearTimeout(historyTimer);twins.clear();disconnect();});
 history.sync();
 tabletIdle();renderCounts();controls();
+if(assisted){
+  const hasLiveSource=()=>stream?.getVideoTracks().some(track=>track.readyState==='live');
+  const assist=()=>{
+    if(manualStop||captureRequest)return;
+    if(!stream){
+      $('analysis-assistance').hidden=false;
+      $('analyze').focus({preventScroll:true});
+    }else if(hasLiveSource()&&roiReady&&!calibration&&!busy&&!inferences){
+      if(analysisRequested)scheduleRecovery();
+      else void startAnalysis();
+    }
+  };
+  void prepareModel().catch(()=>{});
+  assist();
+  setInterval(()=>{
+    if(!inAnalysisHours(Date.now())){lastInferenceAt=Date.now();return;}
+    if(Date.now()-lastInferenceAt<assistanceDelay)return;
+    lastInferenceAt=Date.now();
+    assist();
+    if(stream&&!manualStop){
+      const notice=$('analysis-assistance');
+      notice.textContent=roiReady?'Análisis detenido. Esperando fotogramas de Puerta Cam.':'Confirma el encuadre de Puerta Cam para iniciar el análisis.';
+      notice.hidden=false;
+    }
+  },30_000);
+}
 
 const demoSetup=installDemoSetup({document,window,prepareDetector:prepareModel,resumePlayer:()=>signage.resume(),share:()=>connectSource(true,true),startAnalysis:()=>startAnalysis(),snapshot:()=>({
   connected:!!stream,capturing:!!captureRequest,sourceMuted,videoReady:scene.readyState>=2,videoTime:scene.currentTime,

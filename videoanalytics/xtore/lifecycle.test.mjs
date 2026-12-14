@@ -7,13 +7,14 @@ import {PRESET_KEY} from './preset.mjs';
 let serial=0;
 const cleanups=[];
 afterEach(async()=>{for(const cleanup of cleanups.splice(0))await cleanup();});
-async function fixture({surface='browser',denied=false,captureError=null,slowLoad=false,slowCapture=false,slowPlay=false,segment,storage,sourceWidth=1280,sourceHeight=720,twin=false,tfReady=async()=>{}}={}){
+async function fixture({surface='browser',denied=false,captureError=null,slowLoad=false,slowCapture=false,slowPlay=false,segment,storage,sourceWidth=1280,sourceHeight=720,twin=false,auto=false,tfReady=async()=>{}}={}){
   const nodes=new Map();
   class Element {
     get ownerDocument(){return doc;}
     constructor(id=''){this.listeners={};this.style={};this.classList={add(){},remove(){},toggle(){}};this.hidden=false;this.disabled=false;this.value='';this.textContent='';this.children=[];this.clientWidth=960;this.clientHeight=540;this.videoWidth=1280;this.videoHeight=720;this.readyState=2;this.currentTime=1;this.width=640;this.height=480;this.id=id;}
     set id(id){this._id=id;if(id)nodes.set(id,this);}get id(){return this._id;}
     addEventListener(type,fn){(this.listeners[type]??=[]).push(fn);}
+    focus(){this.focused=true;}
     removeEventListener(type,fn){this.listeners[type]=(this.listeners[type]||[]).filter(listener=>listener!==fn);}
     async emit(type,event={}){for(const fn of this.listeners[type]||[])await fn(event);}
     append(...children){this.children.push(...children);for(const child of children)child.parentNode=this;}replaceChildren(...children){this.children=children;}
@@ -24,6 +25,7 @@ async function fixture({surface='browser',denied=false,captureError=null,slowLoa
   const get=id=>nodes.get(id)||new Element(id);
   const doc=new Element();doc.hidden=false;doc.getElementById=get;doc.createElement=tag=>{const e=Object.assign(new Element(),{tagName:tag});if(tag==='iframe'){e.sent=[];e.contentWindow={postMessage:(data,origin)=>e.sent.push({data,origin})};}return e;};doc.head=new Element();
   const win=new Element();win.tf={ready:tfReady,getBackend:()=> 'fixture',io:{http:()=>({load:async()=>({})})}};
+  if(auto)win.location={origin:'https://admira.tv',search:'?auto=1'};
   const twinSent=[],twinPeer={closed:false,postMessage:data=>twinSent.push(data)};
   if(twin){
     win.location={origin:'https://admira.tv',search:'?twinOrigin=https%3A%2F%2Fwww.xpaceos.com&twinSession=00000000-0000-0000-0000-000000000001'};
@@ -39,7 +41,7 @@ async function fixture({surface='browser',denied=false,captureError=null,slowLoa
   win.cocoSsd={load:()=>slowLoad?new Promise(resolve=>{finishLoad=()=>resolve(detector);}):Promise.resolve(detector)};
   const captures=[];
   function captureSource(){
-    const track=new Element();track.stopped=false;track.stop=()=>{track.stopped=true;};track.getSettings=()=>({displaySurface:surface});
+    const track=new Element();track.readyState='live';track.stopped=false;track.stop=()=>{track.stopped=true;track.readyState='ended';};track.getSettings=()=>({displaySurface:surface});
     return {track,stream:{getTracks:()=>[track],getVideoTracks:()=>[track]}};
   }
   const firstCapture=captureSource(),{track}=firstCapture;
@@ -63,6 +65,40 @@ function savedFraming({source=[1280,720],tablet=true}={}){
   return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
+
+test('assisted start focuses the capture button and sends heartbeats only after inference',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout','setInterval'],now:Date.parse('2026-12-14T10:00:00Z')});
+  const sent=[];
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    if(url==='/videoanalytics/api/analisis-latido')sent.push({options,...JSON.parse(options.body)});
+    return new Response(null,{status:503});
+  });
+  const f=await fixture({auto:true,storage:savedFraming()});
+  await flush();
+  assert.equal(f.get('analyze').focused,true);
+  assert.equal(f.get('analysis-assistance').hidden,false);
+  assert.equal(f.captures.length,0);
+  assert.equal(sent.length,0);
+  await f.get('analyze').emit('click');
+  assert.equal(f.captures.length,1);
+  assert.equal(f.get('analysis-assistance').hidden,true);
+  assert.equal(sent.length,0);
+  f.finishDetection();await flush();
+  assert.deepEqual(sent.map(row=>row.state),['analizando']);
+  await f.win.emit('online');
+  f.get('scene').currentTime++;
+  t.mock.timers.tick(125);await flush();
+  assert.equal(sent.length,1);
+  f.finishDetection();await flush();
+  assert.deepEqual(sent.map(row=>row.state),['analizando','analizando']);
+  await f.get('analyze').emit('click');
+  t.mock.timers.tick(11*60_000);await flush();
+  assert.equal(f.detections.length,2);
+  await f.win.emit('pagehide');
+  assert.deepEqual(sent.map(row=>row.state),['analizando','analizando','pausado','desconectado']);
+  assert.ok(sent.every(row=>row.options.keepalive&&row.options.credentials==='same-origin'));
+  assert.ok(sent.every(row=>row.startedAt===sent[0].startedAt));
+});
 
 test('quick start requests the picker in the click and starts with compatible saved framing without another click',async()=>{
   const f=await fixture({storage:savedFraming()});
