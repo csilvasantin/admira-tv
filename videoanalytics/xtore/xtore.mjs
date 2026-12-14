@@ -20,11 +20,17 @@ import {VaProducer} from './va-producer.mjs?v=va-producer-1';
 import {createAnalysisHeartbeat} from './analysis-heartbeat.mjs';
 import {createBackgroundClock} from './background-clock.mjs';
 import {inAnalysisHours} from './analysis-hours.mjs';
+import {HUB_DEFAULT_ROI,HUB_PRESET_KEY,attachHubStream,hubAvailable,loadHls,wantsHubSource} from './hub-source.mjs';
 
 const heartbeat=createAnalysisHeartbeat();
 const params=new URLSearchParams(window.location?.search);
 const assisted=params.get('auto')==='1';
 const kiosk=assisted&&params.get('captura')==='1';
+// Fuente hub (Carlos / Agus, 14-12-2026): Puerta Cam llega por el proxy HLS de admira.tv, sin compartir pestaña.
+// Por defecto se intenta el hub; ?fuente=pestana conserva solo la captura de pestaña.
+const hubWanted=wantsHubSource(params);
+let directoOn=false, savedTabStream=null, hubProbe=null, hubProbeResult=null, hubActive=false, hubControl=null, hubRetryTimer=0, hubRetryDelay=15_000, hubConnecting=false;
+const hubStream={hub:true,getTracks:()=>[],getVideoTracks:()=>[{readyState:hubControl?'live':'ended',muted:false}]};
 const assistanceDelay=10*60_000;
 let manualStop=false, lastInferenceAt=Date.now();
 let kioskStopped=false,kioskTimer,kioskDelay=15_000,kioskNotice='';
@@ -61,7 +67,9 @@ let quad=[[.773,.491],[.89,.51],[.874,.675],[.75,.647]];
 let signageQuad=[[.59,.37],[.78,.37],[.78,.9],[.59,.9]],signageReady=false;
 let sourceSize='', lastVideoTime=-1, lastFrameAt=0, lastFrameWallTime=0;
 let sourceDimensions=null,calibrationDimensions=null;
-const presetStore=new CalibrationPresetStore(()=>window.localStorage);
+let presetStore=new CalibrationPresetStore(()=>window.localStorage);
+const tabPresetStore=presetStore;
+const hubPresetStore=new CalibrationPresetStore(()=>window.localStorage,()=>Date.now(),HUB_PRESET_KEY);
 let presetState=presetStore.read();
 function presetStatus(message){
   const p=presetState.preset;
@@ -234,6 +242,8 @@ function controls(){
   xpace.audience(sessionAudience());
   presetControls();
   const connected=!!stream;
+  const directo=$('directo-toggle');
+  if(directo){directo.setAttribute('aria-pressed',String(directoOn));directo.disabled=!hubWanted||hubConnecting;}
   $('connect').disabled=connected||busy||!!captureRequest;
   $('stop').disabled=!connected&&!captureRequest;
   $('hide-people').disabled=predator.enabled||!connected||!roiReady||!!calibration;
@@ -322,12 +332,137 @@ function stopKiosk(){
   clearTimeout(kioskTimer);
   kioskNotice='';
 }
+
+
+function restoreSavedTab(){
+  const saved=savedTabStream;savedTabStream=null;
+  if(!saved||!saved.getVideoTracks().some(t=>t.readyState==='live'))return false;
+  stream=saved;scene.srcObject=saved;scene.play().catch(()=>{});
+  sourceSize='';sourceDimensions=null;calibrationDimensions=null;roiReady=false;tabletReady=false;signageReady=false;
+  presetStore=tabPresetStore;presetState=presetStore.read();presetStatus();
+  updateSourceSize();controls();return true;
+}
+async function setDirecto(on){
+  if(on===directoOn&&(!on||stream===hubStream))return;
+  if(on){
+    directoOn=true;manualStop=false;controls();
+    const result=await connectHub(true);
+    if(result==='fallback'&&!directoOn)controls();
+    return;
+  }
+  directoOn=false;
+  clearTimeout(hubRetryTimer);hubRetryTimer=0;
+  if(stream===hubStream||hubControl){
+    pause(undefined,'pausado');
+    stopHub();
+    stream=null;scene.removeAttribute('src');scene.load();
+    if(!restoreSavedTab()){
+      frame.width=1;frame.height=1;sourceSize='';sourceDimensions=null;calibrationDimensions=null;lastVideoTime=-1;
+      roiReady=false;tabletReady=false;signageReady=false;calibration=null;points=[];
+      stage.classList.remove('calibrating');stage.style.aspectRatio='16 / 9';
+      $('tablet').hidden=true;$('signage').hidden=true;$('roi').hidden=true;$('markers').replaceChildren();
+      $('empty-scene').hidden=false;$('source-info').textContent='PLAYER VIRTUAL · SIN VÍDEO EN DIRECTO';
+      status('Directo desactivado. Vuelve la vista anterior.');
+    }else status('Directo desactivado. Vuelve la pestaña compartida.');
+  }
+  controls();
+}
+$('directo-toggle')?.addEventListener('click',()=>{void setDirecto(!directoOn);});
+// ── Fuente hub: Puerta Cam por el proxy HLS de admira.tv ──────────────────────
+function stopHub(){
+  clearTimeout(hubRetryTimer);hubRetryTimer=0;
+  const control=hubControl;hubControl=null;
+  control?.destroy();
+  if(hubActive){hubActive=false;presetStore=tabPresetStore;presetState=presetStore.read();presetStatus();}
+}
+function scheduleHubRetry(){
+  if(!hubWanted||manualStop||stream||!directoOn)return;
+  clearTimeout(hubRetryTimer);
+  hubRetryTimer=setTimeout(()=>{hubRetryTimer=0;if(!stream&&!manualStop&&directoOn)void connectHub(true);},hubRetryDelay);
+  hubRetryDelay=Math.min(hubRetryDelay*2,120_000);
+}
+function waitForHubVideo(timeout=20000){
+  if(scene.videoWidth&&scene.videoHeight&&scene.readyState>=2)return Promise.resolve(true);
+  return new Promise(resolve=>{
+    let timer;
+    const done=value=>{clearTimeout(timer);scene.removeEventListener('loadeddata',check);scene.removeEventListener('playing',check);scene.removeEventListener('resize',check);resolve(value);};
+    const check=()=>{if(scene.videoWidth&&scene.videoHeight&&scene.readyState>=2)done(true);};
+    timer=setTimeout(()=>done(false),timeout);
+    scene.addEventListener('loadeddata',check);scene.addEventListener('playing',check);scene.addEventListener('resize',check);
+  });
+}
+let hubFatalReloads=0;
+function onHubFatal(data){
+  if(!hubControl)return;
+  hubFatalReloads++;
+  if(stream===hubStream){
+    suspendAnalysis('source','La señal directa de Puerta Cam se ha interrumpido. Reconectando con el hub…');
+    const control=hubControl;
+    setTimeout(()=>{if(hubControl===control)control.reload();},Math.min(30_000,2000*hubFatalReloads));
+  }else if(hubFatalReloads<=3){
+    const control=hubControl;
+    setTimeout(()=>{if(hubControl===control)control.reload();},2000*hubFatalReloads);
+  }
+}
+scene.addEventListener('playing',()=>{if(hubActive){hubFatalReloads=0;hubRetryDelay=15_000;if(analysisRequested&&suspendedReason)scheduleRecovery();}});
+// Devuelve 'connected', 'retry' (el hub debería funcionar: no se abre el selector de pestaña) o 'fallback' (usar pestaña).
+async function connectHub(startWhenReady=false){
+  if(!hubWanted)return 'fallback';
+  if(stream===hubStream)return 'connected';
+  if(stream&&!directoOn)return 'fallback';
+  if(hubConnecting||captureRequest||busy){scheduleHubRetry();return 'retry';}
+  if(stream){
+    // Guardar la pestaña compartida sin detenerla para volver a ella al quitar «Directo».
+    pause(undefined,null);savedTabStream=stream;stream=null;scene.srcObject=null;sourceSize='';sourceDimensions=null;calibrationDimensions=null;
+  }
+  hubConnecting=true;controls();
+  try{
+    const availability=await hubAvailable();
+    if(!availability.ok){
+      // 0 = sin respuesta (sin red o entorno sin fetch): se conserva el camino de la pestaña.
+      if([0,401,403,404,503].includes(availability.status)){restoreSavedTab();directoOn=false;status('El directo de Puerta Cam no está disponible para esta sesión ('+(availability.status||'sin conexión')+'). Se mantiene la vista anterior.');return 'fallback';}
+      status('Puerta Cam directa (hub) no responde ahora. Se reintentará sola.');
+      scheduleHubRetry();return 'retry';
+    }
+    let Hls;
+    try{Hls=await loadHls();}catch{status('No se pudo cargar el reproductor HLS. Se reintentará.');scheduleHubRetry();return 'retry';}
+    hubActive=true;presetStore=hubPresetStore;presetState=presetStore.read();presetStatus();
+    hubFatalReloads=0;
+    hubControl=await attachHubStream(scene,{Hls,onFatal:onHubFatal});
+    status('Conectando Puerta Cam directamente desde el hub de Digital Twin…');
+    const ready=await waitForHubVideo();
+    if(!ready||!hubControl){
+      const control=hubControl;hubControl=null;control?.destroy();
+      hubActive=false;presetStore=tabPresetStore;presetState=presetStore.read();presetStatus();
+      if(savedTabStream){restoreSavedTab();directoOn=false;status('No llegan imágenes de Puerta Cam por el hub. Se vuelve a la pestaña compartida.');return 'fallback';}
+      status('No llegan imágenes de Puerta Cam por el hub. Se reintentará sola; «Compartir sin analizar» usa la pestaña.');
+      scheduleHubRetry();return 'retry';
+    }
+    clearTimeout(hubRetryTimer);hubRetryTimer=0;hubRetryDelay=15_000;
+    stream=hubStream;sourceMuted=false;generation++;roiReady=false;tabletReady=false;signageReady=false;
+    tracker.reset();directions.clearGeometry();
+    passages.reset();resetAudience();renderCounts();
+    $('empty-scene').hidden=true;
+    updateSourceSize();
+    if(!roiReady&&sourceDimensions){
+      roi=[...HUB_DEFAULT_ROI];roiReady=true;directionAxis=DEFAULT_DIRECTION_AXIS.map(p=>[...p]);
+      calibrationDimensions=[...sourceDimensions];
+      $('calibration-status').textContent='Cámara: imagen completa de Puerta Cam (hub). Puedes ajustar la zona con «Marcar cámara».';
+    }
+    if((startWhenReady||assisted)&&!manualStop&&roiReady){await startAnalysis();return 'connected';}
+    status(roiReady?'Puerta Cam conectada directamente (hub). Pulsa Iniciar análisis.':'Puerta Cam conectada directamente (hub). Marca la zona de cámara.');
+    return 'connected';
+  }finally{hubConnecting=false;controls();}
+}
 function disconnect(message='Desconectado. Capturas y vídeo borrados de la vista.'){
   manualStop=true;
   stopKiosk();
   pause(undefined,'desconectado');
   tracker.reset();directions.clearGeometry();
   if(stream)for(const track of stream.getTracks())track.stop();
+  if(savedTabStream){for(const track of savedTabStream.getTracks())track.stop();savedTabStream=null;}
+  directoOn=false;
+  stopHub();
   stream=null;scene.srcObject=null;scene.removeAttribute('src');scene.load();
   frame.width=1;frame.height=1;sourceSize='';sourceDimensions=null;calibrationDimensions=null;lastVideoTime=-1;sourceMuted=false;sourcePlayPending=null;sourcePlayRetryAt=0;
   roiReady=false;tabletReady=false;signageReady=false;calibration=null;points=[];
@@ -469,7 +604,7 @@ function updateSourceSize(){
   sourceDimensions=dimensions;
   if((first&&!calibration)||(changed&&!wasCalibrating&&!roiReady&&!tabletReady&&!signageReady))restorePreset();
   sourceSize=next;stage.style.aspectRatio=`${scene.videoWidth} / ${scene.videoHeight}`;
-  $('source-info').textContent=`PESTAÑA COMPARTIDA · ${next}`;layout();controls();
+  $('source-info').textContent=`${hubActive?'PUERTA CAM · HUB DIGITAL TWIN':'PESTAÑA COMPARTIDA'} · ${next}`;layout();controls();
   if(startOnSourceSize){
     startOnSourceSize=false;
     if(roiReady)void startAnalysis();
@@ -609,6 +744,8 @@ $('analyze').addEventListener('click',async()=>{
   if(analysisRequested){manualStop=true;stopKiosk();pause('Análisis en pausa manual. No se reanudará solo; pulsa Iniciar análisis cuando quieras.');return;}
   if(captureRequest||busy)return;
   manualStop=false;
+  // El selector de pestaña exige el gesto del clic: solo se espera al hub si ya se sabe disponible.
+  if(!stream&&hubWanted&&(assisted||hubProbeResult?.ok)){if(await connectHub(true)!=='fallback')return;}
   if(!stream){await connectSource(true);return;}
   await startAnalysis();
 });
@@ -805,6 +942,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeHist
 window.addEventListener('pagehide',()=>{clearTimeout(historyTimer);twins.clear();disconnect();});
 history.sync();
 tabletIdle();renderCounts();controls();
+// Sondeo previo: el clic manual solo espera al hub si ya se sabe disponible (el selector de pestaña necesita el gesto).
+if(hubWanted){hubProbe=hubAvailable().then(v=>(hubProbeResult=v));if(assisted||params.get('fuente')==='hub')void hubProbe.then(()=>{if(!directoOn&&!stream)return setDirecto(true);});}
 function scheduleKioskRetry(){
   if(kioskStopped||stream)return;
   clearTimeout(kioskTimer);
@@ -817,6 +956,7 @@ function scheduleKioskRetry(){
 async function captureForKiosk(){
   if(kioskStopped||stream||manualStop)return;
   if(captureRequest||busy){scheduleKioskRetry();return;}
+  if(hubWanted&&await connectHub(true)!=='fallback')return;
   await connectSource(true,false,true);
   if(kioskStopped)return;
   if(stream)return;
@@ -826,6 +966,7 @@ async function captureForKiosk(){
 }
 if(assisted){
   const hasLiveSource=()=>stream?.getVideoTracks().some(track=>track.readyState==='live');
+  
   const assist=()=>{
     if(manualStop||captureRequest)return;
     if(!stream){

@@ -19,10 +19,10 @@ export function compatiblePreset(p,source){
   return validPreset(p)&&size(source)&&Math.abs((p.source[0]/p.source[1])/(source[0]/source[1])-1)<=.005;
 }
 export class CalibrationPresetStore{
-  constructor(getStorage=()=>window.localStorage,now=()=>Date.now()){this.getStorage=getStorage;this.now=now;}
+  constructor(getStorage=()=>window.localStorage,now=()=>Date.now(),key=PRESET_KEY){this.getStorage=getStorage;this.now=now;this.key=key;}
   read(source){
     try{
-      const raw=this.getStorage().getItem(PRESET_KEY);
+      const raw=this.getStorage().getItem(this.key);
       if(raw===null)return {state:'empty',preset:null,presets:[]};
       if(typeof raw!=='string'||raw.length>LIMIT)return {state:'invalid',preset:null,presets:[]};
       let value;try{value=JSON.parse(raw);}catch{return {state:'invalid',preset:null,presets:[]};}
@@ -43,10 +43,10 @@ export class CalibrationPresetStore{
     const presets=[preset,...previous.filter(p=>geometry(p)!==geometry(preset))].slice(0,PRESET_HISTORY_LIMIT);
     try{
       const raw=JSON.stringify({version:2,presets});
-      this.getStorage().setItem(PRESET_KEY,raw);
+      this.getStorage().setItem(this.key,raw);
       const saved=JSON.parse(raw).presets;
       return {state:'saved',preset:saved[0],presets:saved};
     }catch{return {state:'unavailable',preset:null,presets:[]};}
   }
-  clear(){try{this.getStorage().removeItem(PRESET_KEY);return true;}catch{return false;}}
+  clear(){try{this.getStorage().removeItem(this.key);return true;}catch{return false;}}
 }
