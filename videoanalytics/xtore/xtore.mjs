@@ -21,9 +21,12 @@ import {createAnalysisHeartbeat} from './analysis-heartbeat.mjs';
 import {inAnalysisHours} from './analysis-hours.mjs';
 
 const heartbeat=createAnalysisHeartbeat();
-const assisted=new URLSearchParams(window.location?.search).get('auto')==='1';
+const params=new URLSearchParams(window.location?.search);
+const assisted=params.get('auto')==='1';
+const kiosk=assisted&&params.get('captura')==='1';
 const assistanceDelay=10*60_000;
 let manualStop=false, lastInferenceAt=Date.now();
+let kioskStopped=false,kioskTimer,kioskDelay=15_000,kioskNotice='';
 
 const $=id=>document.getElementById(id);
 const scene=$('scene'), stage=$('stage'), frame=document.createElement('canvas');
@@ -217,6 +220,9 @@ function controls(){
     const notice=$('analysis-assistance');
     if(!stream)notice.textContent='Pulsa «Arrancar cámara y análisis» para empezar';
     notice.hidden=!!stream||!!captureRequest||manualStop;
+    const mainNotice=$('analysis-assistance-main');
+    mainNotice.hidden=connected;
+    mainNotice.textContent=captureRequest?'Conectando cámara…':kioskNotice||notice.textContent;
   }
 }
 function tabletIdle(text='Esperando un paso'){
@@ -279,8 +285,14 @@ function suspendAnalysis(reason,message){
   analysisRequested=true;suspendedReason=reason;recoveryVideoTime=scene.currentTime;
   controls();scheduleRecovery();
 }
+function stopKiosk(){
+  kioskStopped=true;
+  clearTimeout(kioskTimer);
+  kioskNotice='';
+}
 function disconnect(message='Desconectado. Capturas y vídeo borrados de la vista.'){
   manualStop=true;
+  stopKiosk();
   pause(undefined,'desconectado');
   tracker.reset();directions.clearGeometry();
   if(stream)for(const track of stream.getTracks())track.stop();
@@ -329,14 +341,27 @@ async function waitForCaptureDimensions(request){
   try{return await Promise.race([dimensions,request.cancelled]);}
   finally{clearTimeout(timer);scene.removeEventListener('loadedmetadata',ready);scene.removeEventListener('resize',ready);}
 }
-async function connectSource(startWhenReady=false,startAfterMetadataTimeout=false){
+async function waitForCaptureFrame(request){
+  let frameId,timer;
+  const firstFrame=new Promise(resolve=>{
+    frameId=scene.requestVideoFrameCallback(()=>resolve(!!scene.videoWidth&&!!scene.videoHeight));
+  });
+  const deadline=new Promise(resolve=>{timer=setTimeout(()=>resolve(false),5000);});
+  try{
+    return await Promise.race([
+      Promise.all([scene.play(),firstFrame]).then(([,ready])=>ready),
+      deadline,
+      request.cancelled,
+    ]);
+  }finally{clearTimeout(timer);scene.cancelVideoFrameCallback(frameId);}
+}
+async function connectSource(startWhenReady=false,startAfterMetadataTimeout=false,automatic=false){
   if(stream||captureRequest||busy)return;
   if(!navigator.mediaDevices?.getDisplayMedia){status('Este navegador no permite compartir pestañas aquí. Abre esta vista en Chrome de escritorio, por HTTPS o localhost.');return;}
   const request={selected:null};request.cancelled=new Promise(resolve=>{request.cancel=()=>resolve(false);});
   captureRequest=request;controls();
   try{
-    // Called directly from the click, before any awaited work. The browser/user
-    // chooses the source on every new connection; no capture permission is saved.
+    // Keep the manual path synchronous up to the picker to preserve activation.
     const selected=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:{ideal:10,max:15}},audio:false,monitorTypeSurfaces:'exclude',selfBrowserSurface:'exclude',surfaceSwitching:'exclude',systemAudio:'exclude'});
     request.selected=selected;
     if(captureRequest!==request){stopSelected(selected);return;}
@@ -352,9 +377,13 @@ async function connectSource(startWhenReady=false,startAfterMetadataTimeout=fals
     track.addEventListener('mute',()=>{if(stream!==selected)return;sourceMuted=true;suspendAnalysis('source','Puerta Cam está interrumpida temporalmente. El análisis se reanudará cuando lleguen fotogramas nuevos.');});
     track.addEventListener('unmute',()=>{if(stream!==selected)return;sourceMuted=false;scheduleRecovery();});
     scene.srcObject=selected;
-    const playing=await Promise.race([Promise.resolve(scene.play()).then(()=>true),request.cancelled]);
+    const playing=automatic?await waitForCaptureFrame(request):await Promise.race([Promise.resolve(scene.play()).then(()=>true),request.cancelled]);
+    if(automatic&&!playing&&captureRequest===request){
+      cancelCapture();
+      status('No llegan fotogramas de la pestaña compartida. Comprueba que Puerta Cam está abierta.');
+    }
     if(!playing||captureRequest!==request)return;
-    if(startWhenReady)await waitForCaptureDimensions(request);
+    if(startWhenReady&&!automatic)await waitForCaptureDimensions(request);
     if(captureRequest!==request)return;
     captureRequest=null;stream=selected;sourceMuted=track.muted===true;generation++;roiReady=false;tabletReady=false;signageReady=false;
     tracker.reset();directions.clearGeometry();
@@ -545,7 +574,7 @@ async function startAnalysis(recovering=false){
   finally{busy=false;controls();}
 }
 $('analyze').addEventListener('click',async()=>{
-  if(analysisRequested){manualStop=true;pause('Análisis en pausa manual. No se reanudará solo; pulsa Iniciar análisis cuando quieras.');return;}
+  if(analysisRequested){manualStop=true;stopKiosk();pause('Análisis en pausa manual. No se reanudará solo; pulsa Iniciar análisis cuando quieras.');return;}
   if(captureRequest||busy)return;
   manualStop=false;
   if(!stream){await connectSource(true);return;}
@@ -744,6 +773,25 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeHist
 window.addEventListener('pagehide',()=>{clearTimeout(historyTimer);twins.clear();disconnect();});
 history.sync();
 tabletIdle();renderCounts();controls();
+function scheduleKioskRetry(){
+  if(kioskStopped||stream)return;
+  clearTimeout(kioskTimer);
+  kioskTimer=setTimeout(()=>{
+    if(!inAnalysisHours(Date.now())||captureRequest||busy){scheduleKioskRetry();return;}
+    kioskDelay=Math.min(kioskDelay*2,120_000);
+    void captureForKiosk();
+  },kioskDelay);
+}
+async function captureForKiosk(){
+  if(kioskStopped||stream||manualStop)return;
+  if(captureRequest||busy){scheduleKioskRetry();return;}
+  await connectSource(true,false,true);
+  if(kioskStopped)return;
+  if(stream)return;
+  kioskNotice=$('status').textContent+' El próximo intento será en horario de análisis.';
+  controls();
+  scheduleKioskRetry();
+}
 if(assisted){
   const hasLiveSource=()=>stream?.getVideoTracks().some(track=>track.readyState==='live');
   const assist=()=>{
@@ -756,7 +804,7 @@ if(assisted){
       else void startAnalysis();
     }
   };
-  void prepareModel().catch(()=>{});
+  void prepareModel().catch(()=>{}).then(()=>{if(kiosk)return captureForKiosk();});
   assist();
   setInterval(()=>{
     if(!inAnalysisHours(Date.now())){lastInferenceAt=Date.now();return;}

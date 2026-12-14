@@ -651,3 +651,19 @@ no quedó identificada. La carga aislada del modelo real sí terminó en WebGL.
 Los límites y mensajes corrigen la espera indefinida de inicialización y permiten
 diagnosticar los fallos, pero no garantizan recuperación de un proceso del navegador
 que haya terminado: en ese caso se necesita recargar y volver a compartir.
+
+## Captura automática en un equipo dedicado
+
+Abre Puerta Cam en Digital Twin y después `/videoanalytics/xtore/?auto=1&captura=1`
+en otra pestaña de la misma ventana de Chrome. Usa un perfil dedicado y arranca
+Chrome con `--auto-select-tab-capture-source-by-title="<título exacto de la pestaña fuente>"`.
+Chrome decide si autoriza la captura o muestra el selector. Si el navegador
+exige un gesto, pulsa **Arrancar cámara y análisis**.
+
+El analizador solicita la captura al terminar la preparación inicial del detector
+y espera hasta 5 segundos por un fotograma después de seleccionar la pestaña.
+Si falla, vuelve a intentarlo a los 15, 30, 60 y como máximo cada 120 segundos,
+entre las 09:00 y las 21:00 (hora de Madrid). Pausar o desconectar manualmente
+desactiva los intentos automáticos hasta recargar. La primera vez, marca Puerta
+Cam y pulsa **Iniciar análisis**. En los siguientes arranques se reutiliza el
+encuadre compatible guardado en el perfil.

@@ -4,10 +4,11 @@ import test,{afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {trackColor} from './tracking-overlay.mjs';
 import {PRESET_KEY} from './preset.mjs';
+import {readFileSync} from 'node:fs';
 let serial=0;
 const cleanups=[];
 afterEach(async()=>{for(const cleanup of cleanups.splice(0))await cleanup();});
-async function fixture({surface='browser',denied=false,captureError=null,slowLoad=false,slowCapture=false,slowPlay=false,segment,storage,sourceWidth=1280,sourceHeight=720,twin=false,auto=false,tfReady=async()=>{}}={}){
+async function fixture({surface='browser',denied=false,captureError=null,slowLoad=false,slowCapture=false,slowPlay=false,withoutFrames=false,segment,storage,sourceWidth=1280,sourceHeight=720,twin=false,auto=false,query,tfReady=async()=>{}}={}){
   const nodes=new Map();
   class Element {
     get ownerDocument(){return doc;}
@@ -25,7 +26,7 @@ async function fixture({surface='browser',denied=false,captureError=null,slowLoa
   const get=id=>nodes.get(id)||new Element(id);
   const doc=new Element();doc.hidden=false;doc.getElementById=get;doc.createElement=tag=>{const e=Object.assign(new Element(),{tagName:tag});if(tag==='iframe'){e.sent=[];e.contentWindow={postMessage:(data,origin)=>e.sent.push({data,origin})};}return e;};doc.head=new Element();
   const win=new Element();win.tf={ready:tfReady,getBackend:()=> 'fixture',io:{http:()=>({load:async()=>({})})}};
-  if(auto)win.location={origin:'https://admira.tv',search:'?auto=1'};
+  if(auto||query)win.location={origin:'https://admira.tv',search:query||'?auto=1'};
   const twinSent=[],twinPeer={closed:false,postMessage:data=>twinSent.push(data)};
   if(twin){
     win.location={origin:'https://admira.tv',search:'?twinOrigin=https%3A%2F%2Fwww.xpaceos.com&twinSession=00000000-0000-0000-0000-000000000001'};
@@ -33,6 +34,8 @@ async function fixture({surface='browser',denied=false,captureError=null,slowLoa
   }
   win.localStorage=storage;
   get('scene').videoWidth=sourceWidth;get('scene').videoHeight=sourceHeight;
+  get('scene').requestVideoFrameCallback=fn=>{if(!withoutFrames)queueMicrotask(fn);return 1;};
+  get('scene').cancelVideoFrameCallback=()=>{};
   if(segment)win.deeplab={load:async()=>({segment,dispose(){}})};
   let finishLoad,finishDetection,finishPlay;
   if(slowPlay)get('scene').play=()=>new Promise(resolve=>{finishPlay=resolve;});
@@ -77,11 +80,16 @@ test('assisted start focuses the capture button and sends heartbeats only after 
   await flush();
   assert.equal(f.get('analyze').focused,true);
   assert.equal(f.get('analysis-assistance').hidden,false);
+  assert.equal(f.get('analysis-assistance-main').hidden,false);
+  assert.match(f.get('analysis-assistance-main').textContent,/Pulsa «Arrancar cámara y análisis»/);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+  assert.match(html,/<main\b[^>]*>[\s\S]*?<p id="analysis-assistance-main"[^>]*>[\s\S]*?<div id="stage"[\s\S]*?<\/main>/);
   assert.equal(f.captures.length,0);
   assert.equal(sent.length,0);
   await f.get('analyze').emit('click');
   assert.equal(f.captures.length,1);
   assert.equal(f.get('analysis-assistance').hidden,true);
+  assert.equal(f.get('analysis-assistance-main').hidden,true);
   assert.equal(sent.length,0);
   f.finishDetection();await flush();
   assert.deepEqual(sent.map(row=>row.state),['analizando']);
@@ -98,6 +106,80 @@ test('assisted start focuses the capture button and sends heartbeats only after 
   assert.deepEqual(sent.map(row=>row.state),['analizando','analizando','pausado','desconectado']);
   assert.ok(sent.every(row=>row.options.keepalive&&row.options.credentials==='same-origin'));
   assert.ok(sent.every(row=>row.startedAt===sent[0].startedAt));
+});
+
+const kioskQuery='?auto=1&captura=1';
+function kioskClock(t,now='2026-12-14T10:00:00Z'){
+  t.mock.timers.enable({apis:['Date','setTimeout','setInterval'],now:Date.parse(now)});
+  return async ms=>{t.mock.timers.tick(ms);await flush();};
+}
+
+test('kiosk requests capture once after the detector is prepared, then respects manual pause',async t=>{
+  const advance=kioskClock(t);
+  const f=await fixture({query:kioskQuery,slowLoad:true,storage:savedFraming()});
+  await flush();
+  assert.equal(f.captures.length,0);
+  f.finishLoad();await flush();
+  assert.equal(f.captures.length,1);
+  assert.equal(f.detections.length,1);
+  await f.get('analyze').emit('click');
+  await f.track.emit('ended');
+  await advance(120_000);
+  assert.equal(f.captures.length,1);
+});
+
+test('kiosk requires both exact parameter values and requests calibration with no framing',async t=>{
+  kioskClock(t);
+  for(const query of ['?captura=1','?auto=1&captura=0','?auto=1']){
+    const f=await fixture({query});await flush();
+    assert.equal(f.captures.length,0,query);
+  }
+  const f=await fixture({query:kioskQuery});await flush();
+  assert.equal(f.captures.length,1);
+  assert.equal(f.detections.length,0);
+  assert.match(f.get('status').textContent,/Marca las esquinas/);
+});
+
+test('kiosk backs off after denial to at most one attempt per two minutes',async t=>{
+  const advance=kioskClock(t);
+  const f=await fixture({query:kioskQuery,denied:true});await flush();
+  let attempts=1;
+  for(const delay of [15_000,30_000,60_000,120_000,120_000]){
+    await advance(delay-1);
+    assert.equal(f.captures.length,attempts);
+    await advance(1);
+    assert.equal(f.captures.length,++attempts);
+  }
+  assert.match(f.get('analysis-assistance-main').textContent,/No se ha concedido permiso/);
+});
+
+test('kiosk retires wrong surfaces or absent frames and retries only in Madrid analysis hours',async t=>{
+  const advance=kioskClock(t,'2026-12-14T19:59:54Z');
+  const wrong=await fixture({query:kioskQuery,surface:'window'});await flush();
+  assert.equal(wrong.track.stopped,true);
+  assert.match(wrong.get('analysis-assistance-main').textContent,/Selecciona una pestaña/);
+  await wrong.win.emit('pagehide');
+  const f=await fixture({query:kioskQuery,withoutFrames:true,slowPlay:true});await flush();
+  await advance(5000);
+  assert.equal(f.track.stopped,true);
+  assert.equal(f.get('scene').srcObject,null);
+  assert.match(f.get('analysis-assistance-main').textContent,/No llegan fotogramas/);
+  await advance(15_000);
+  assert.equal(f.captures.length,1);
+  t.mock.timers.setTime(Date.parse('2026-12-15T08:00:00Z'));
+  await advance(15_000);
+  assert.equal(f.captures.length,2);
+});
+
+test('kiosk respects manual disconnect while the picker is pending',async t=>{
+  const advance=kioskClock(t);
+  const f=await fixture({query:kioskQuery,slowCapture:true});await flush();
+  assert.equal(f.captures.length,1);
+  await f.get('stop').emit('click');
+  f.finishCapture();await flush();
+  await advance(120_000);
+  assert.equal(f.track.stopped,true);
+  assert.equal(f.captures.length,1);
 });
 
 test('quick start requests the picker in the click and starts with compatible saved framing without another click',async()=>{
