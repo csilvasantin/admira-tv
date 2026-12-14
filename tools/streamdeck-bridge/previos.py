@@ -42,6 +42,9 @@ STOCK = 'https://stock.admira.store/stock/index.json'
 TIPOS = {'video', 'animation', 'image', 'digital-twin', 'audio', 'music', 'locucion', 'interactive', 'capsula'}
 POSTER = 'https://stock.admira.store/stock/%s/poster.jpg'
 CLOCK = 'https://brain.digitalavatar.ai/sync/clock'
+PLAYLIST_PLAYER = 'https://admira.tv/api/control/playlist?screen='
+CACHE_PLAYER = 'https://api.admira.store/screen/cache?screen='
+CATALOGO_TERMINATOR = 'https://admira.tv/api/terminator-catalog'
 ADELANTO_MS = 1500   # 24-nov 16:45: antes 24 s; el canal (r11+) arranca en su punto una orden que llega tarde, así que basta con 1,5 s
 CMD = ['https://api.admira.store/locations/cmd', 'https://brain.digitalavatar.ai/locations/cmd']
 COLS, ROWS, PX = 8, 4, 144   # la LCD del XL es de 96 px por tecla; Elgato guarda los iconos a 144
@@ -91,6 +94,15 @@ def url_stock(url, sid, nombre):
 
 def piezas(a):
     """Conserva el orden del canal y añade las piezas de Stock con la etiqueta exacta."""
+    if a.get('catalogo_compartido'):
+        catalogo = traer(CATALOGO_TERMINATOR, espera=5)
+        lista = []
+        for ficha in catalogo['items']:
+            sid = ficha['id']
+            lista.append({'id': sid, 'num': ficha['num'], 'titulo': ficha['title'], 'tipo': ficha['type'],
+                          'poster': url_stock(ficha.get('thumbnail'), sid, 'poster.jpg'),
+                          'html': url_stock(ficha.get('url'), sid, 'asset.bin') if ficha.get('mime') == 'text/html' else ''})
+        return lista, catalogo['name']
     borrador = traer(a['playlist']).get('draft') or {}
     indice = traer(STOCK + '?t=%d' % int(time.time() * 1000))   # sin caché de CDN (max-age 60 s)
     stock = indice if isinstance(indice, list) else (indice.get('items') or [])
@@ -251,6 +263,38 @@ def tecla_todos(marcado):
     d.text((PX // 2, PX - 22), 'ACTIVO' if marcado else 'pulsar', fill=tinta, font=fuente(15), anchor='mm')
     return im
 
+LIBERAR = 'Liberar todos'
+HACKEO = 'Hackeo'
+TERMINATOR = 'Terminator'
+HACKEO_PANTALLAS = frozenset(f'admiranext{i:02d}-a' for i in range(1, 6))
+HACKEO_URL = 'https://www.ainimation.studio/hackeo/'
+
+def tecla_liberar(confirmar=False):
+    im = Image.new('RGB', (PX, PX), (30, 15, 19)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((4, 4, PX - 5, PX - 5), 12, outline='#ff9b99', width=3)
+    for y, texto, tam in ((PX//2-20, 'Liberar', 25), (PX//2+8, 'todos', 25),
+                          (PX-19, 'CONFIRMAR' if confirmar else '2 pulsaciones', 12)):
+        d.text((PX//2, y), texto, fill='#ffb3ae', font=fuente(tam), anchor='mm')
+    return im
+
+
+def tecla_hackeo():
+    im = Image.new('RGB', (PX, PX), (8, 23, 16)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((4, 4, PX - 5, PX - 5), 12, outline='#68e29d', width=3)
+    d.text((PX//2, PX//2-24), '>_', fill='#7cffaa', font=fuente(26), anchor='mm')
+    d.text((PX//2, PX//2+7), 'Hackeo', fill='#7cffaa', font=fuente(24), anchor='mm')
+    d.text((PX//2, PX-21), '01–05 marcados', fill='#8db99e', font=fuente(12), anchor='mm')
+    return im
+
+
+def tecla_terminator():
+    im = Image.new('RGB', (PX, PX), '#17152a'); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((5, 5, PX - 6, PX - 6), 12, outline='#b8a9ff', width=3)
+    d.text((PX//2, 56), 'Terminator', fill='#ffffff', font=fuente(22), anchor='mm')
+    d.text((PX//2, 88), 'PLANETA 7', fill='#b8a9ff', font=fuente(16), anchor='mm')
+    return im
+
+
 def tecla_flecha(direccion, pagina, total):
     activa = (pagina > 0) if direccion < 0 else (pagina + 1 < total)
     im = Image.new('RGB', (PX, PX), (10, 12, 20)); d = ImageDraw.Draw(im)
@@ -261,10 +305,19 @@ def tecla_flecha(direccion, pagina, total):
 
 def carrusel(a):
     """Fila de abajo como carrusel (Carlos, 24-nov): 01–05, las verticales, los portátiles y «Enviar a todos» al final."""
-    return [(e, (a.get('grupos') or {}).get(e, '')) for e, _ in a['destinos']] + [(TODOS, '')]
+    equipos = [(e, (a.get('grupos') or {}).get(e, '')) for e, _ in a['destinos']]
+    ocupados = len(equipos) % POR_FILA
+    if ocupados > POR_FILA - 4:
+        equipos.extend([('', '')] * (POR_FILA - ocupados))
+    return equipos + [(TODOS, ''), (LIBERAR, ''), (HACKEO, ''), (TERMINATOR, '')]
 
 def paginas_carrusel(a):
     return max(1, -(-len(carrusel(a)) // POR_FILA))
+
+def destinos_masivos(a):
+    grupos = a.get('grupos') or {}
+    return [e for e, _ in a['destinos'] if grupos.get(e) != 'Air']
+
 
 def fila_carrusel(a, pagina, sel=None):
     sel = sel or seleccion(a)
@@ -272,7 +325,12 @@ def fila_carrusel(a, pagina, sel=None):
     fila = Image.new('RGB', (COLS * PX, PX), (5, 7, 12))
     fila.paste(tecla_flecha(-1, pagina, total), (0, 0))
     for n, (e, grupo) in enumerate(carrusel(a)[pagina * POR_FILA:(pagina + 1) * POR_FILA], 1):
-        fila.paste(tecla_todos(all(sel.values())) if e == TODOS else tecla_destino(e, sel.get(e), grupo), (n * PX, 0))
+        if not e:
+            continue
+        tile = tecla_todos(all(sel.get(destino) for destino in destinos_masivos(a))) if e == TODOS else (
+            tecla_liberar() if e == LIBERAR else tecla_hackeo() if e == HACKEO else
+            tecla_terminator() if e == TERMINATOR else tecla_destino(e, sel.get(e), grupo))
+        fila.paste(tile, (n * PX, 0))
     fila.paste(tecla_flecha(1, pagina, total), ((COLS - 1) * PX, 0))
     return fila
 
@@ -282,19 +340,23 @@ def seleccion(a):
     try: guardada = json.load(open(SELECCION, encoding='utf-8'))
     except Exception: guardada = {}
     inicio = a.get('de_inicio')   # etiquetas marcadas recien instalado; sin la lista, todas
-    return {e: bool(guardada.get(e, inicio is None or e in inicio)) for e, _ in a['destinos']}
+    masivos = set(destinos_masivos(a))
+    return {e: bool(guardada.get(e, e in masivos and (inicio is None or e in inicio))) for e, _ in a['destinos']}
 
 PREVIA = os.path.join(AQUI, 'seleccion-previa.json')
 def marcar(a, etiqueta, valor):
     sel = seleccion(a)
-    if etiqueta == TODOS:   # «Enviar a todos»: marca todos; al soltarlo vuelve la selección de antes
+    if etiqueta == TODOS:   # Los Air se seleccionan individualmente.
+        masivos = destinos_masivos(a)
         if valor:
-            if not all(sel.values()): open(PREVIA, 'w', encoding='utf-8').write(json.dumps(sel))
-            sel = {e: True for e in sel}
+            if not all(sel[e] for e in masivos):
+                with open(PREVIA, 'w', encoding='utf-8') as archivo:
+                    json.dump({e: sel[e] for e in masivos}, archivo)
+            sel.update(dict.fromkeys(masivos, True))
         else:
             try: previa = json.load(open(PREVIA, encoding='utf-8'))
             except Exception: previa = {}
-            sel = {e: bool(previa.get(e, False)) for e in sel}
+            sel.update({e: bool(previa.get(e, False)) for e in masivos})
     elif etiqueta in sel: sel[etiqueta] = valor
     tmp = SELECCION + '.tmp'
     open(tmp, 'w', encoding='utf-8').write(json.dumps(sel)); os.replace(tmp, SELECCION)
@@ -334,9 +396,9 @@ def atlas(a):
     return salida, nombre
 
 
-def orden(pantalla, cmd):
+def orden(pantalla, cmd, hosts=CMD):
     cuerpo = json.dumps({'id': pantalla, 'screen': pantalla, 'cmd': cmd}).encode(); fallo = None
-    for host in CMD:
+    for host in hosts:
         try:
             r = urllib.request.Request(host, data=cuerpo, method='POST', headers=dict(UA, **{'Content-Type': 'application/json'}))
             with urllib.request.urlopen(r, timeout=5) as x: return json.loads(x.read().decode())
@@ -376,12 +438,13 @@ def despertar(pantalla, arr):
     if local: time.sleep(8)   # margen para que cargue el canal y empiece a sondear la cola
     return True
 
-def salida_programada(num, pantallas, a):
+def salida_programada(num, pantallas, a, *, preparados=False, revision=None):
     """Prepara los destinos y encola una única hora de inicio para todos."""
-    for pantalla in pantallas:
-        arr = (a.get('arranque') or {}).get(pantalla)
-        if arr and despertar(pantalla, arr):
-            time.sleep(8)
+    if not preparados:
+        for pantalla in pantallas:
+            arr = (a.get('arranque') or {}).get(pantalla)
+            if arr and despertar(pantalla, arr):
+                time.sleep(8)
     try:
         reloj = traer(CLOCK, espera=5)
         ahora = reloj['serverSentAt']
@@ -389,8 +452,10 @@ def salida_programada(num, pantallas, a):
             raise ValueError('Reloj compartido no disponible')
     except (OSError, ValueError, KeyError, TypeError) as e:
         return [{'ok': False, 'screen': p, 'error': str(e)} for p in pantallas]
-    at = ahora + int(a.get('adelanto_ms') or ADELANTO_MS)
+    at = ahora + int(a.get('adelanto_ms') or (10000 if preparados else ADELANTO_MS))
     comando = 'playat-%d-%d' % (num, at)
+    if revision:
+        comando += '-' + revision
     with ThreadPoolExecutor(max_workers=len(pantallas)) as workers:
         resultados = list(workers.map(lambda pantalla: orden(pantalla, comando), pantallas))
     return [dict(r or {}, screen=p, start_at=at) for r, p in zip(resultados, pantallas)]
@@ -403,12 +468,122 @@ def avisar(resultados, total):
     try: print('ENVIADO %d/%d' % (ok, total), flush=True)
     except Exception: pass
 
+def comprobar_previos(pantallas, num=None):
+    """Compara la lista que pinta el XL con la lista efectiva y la caché de cada player."""
+    if not pantallas:
+        return []
+    try:
+        with open(VIVAS, encoding='utf-8') as archivo:
+            paginas_vivas = json.load(archivo)['paginas']
+        piezas_vivas = [p for pagina in paginas_vivas for p in pagina if not p.get('generico')]
+        esperados = [p['id'] for p in piezas_vivas]
+        if not esperados or len(set(esperados)) != len(esperados):
+            raise ValueError('Catálogo del XL vacío o con IDs duplicados')
+        if num is not None and sum(p['num'] == num for p in piezas_vivas) != 1:
+            raise ValueError('La pieza pulsada no se identifica de forma única en la lista del XL')
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        return [{'ok': False, 'screen': p, 'error': str(error)} for p in pantallas]
+
+    def leer(url, pantalla):
+        try:
+            r = traer(url + urllib.parse.quote(pantalla, safe=''), espera=3.5)
+            return r if isinstance(r, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def stock_id(valor):
+        return str(valor or '').removeprefix('default:')
+
+    with ThreadPoolExecutor(max_workers=2 * len(pantallas)) as workers:
+        peticiones = [(p, workers.submit(leer, PLAYLIST_PLAYER, p), workers.submit(leer, CACHE_PLAYER, p)) for p in pantallas]
+        resultados = []
+        for pantalla, lista, disco in peticiones:
+            ids = [stock_id(it.get('id')) for it in lista.result().get('items') or []]
+            cache = disco.result().get('cache') or {}
+            at = cache.get('at')
+            reciente = isinstance(at, (int, float)) and -5000 <= time.time() * 1000 - at < 120000
+            descargadas = {stock_id(i) for i in cache.get('ready') or []} if reciente else set()
+            faltan = [i for i in esperados if i not in descargadas]
+            errores = []
+            if ids != esperados:
+                errores.append('lista distinta' if ids else 'sin lista del player')
+            if not reciente:
+                errores.append('sin inventario de disco reciente')
+            elif faltan:
+                errores.append('%d piezas pendientes de descargar' % len(faltan))
+            resultados.append({'ok': not errores, 'screen': pantalla, 'lista': len(ids),
+                               'esperadas': len(esperados), 'faltan': faltan, 'error': ', '.join(errores)})
+    return resultados
+
+
+def comprobar_catalogo_compartido(pantallas, num=None):
+    if not pantallas:
+        return None, []
+    try:
+        catalogo = traer(CATALOGO_TERMINATOR, espera=4)
+        revision = catalogo['revision']
+        esperadas = [(pieza['id'], pieza['num']) for pieza in catalogo['items']]
+        with open(VIVAS, encoding='utf-8') as archivo:
+            paginas_vivas = json.load(archivo)['paginas']
+        visibles = [(p['id'], p['num']) for pagina in paginas_vivas for p in pagina if not p.get('generico')]
+        if not re.fullmatch(r'[a-f0-9]{64}', revision) or not esperadas or visibles != esperadas:
+            raise ValueError('El XL todavía no muestra la revisión del catálogo común')
+        if num is not None and sum(n == num for _, n in esperadas) != 1:
+            raise ValueError('La pieza pulsada no se identifica de forma única en el catálogo')
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        return None, [{'ok': False, 'screen': p, 'error': str(error)} for p in pantallas]
+
+    def verificar(pantalla):
+        listas = 0
+        error = 'sin informe reciente de la descarga de Terminator'
+        try:
+            informe = traer(CACHE_PLAYER + urllib.parse.quote(pantalla, safe=''), espera=3.5)
+            cache = informe.get('cache') or {}
+            at = cache.get('at')
+            # El worker conserva 7 minutos entre escrituras cuando el inventario no cambia.
+            if isinstance(at, (int, float)) and -5000 <= time.time() * 1000 - at < 480000:
+                marcadores = [m for m in cache.get('ready') or [] if isinstance(m, str) and m.startswith('terminator-')]
+                if marcadores:
+                    estado = re.fullmatch(r'terminator-([a-f0-9]{64})-(\d{1,5})', marcadores[0])
+                    if estado and estado[1] == revision:
+                        listas = int(estado[2])
+                        error = '' if listas == len(esperadas) else 'descargando el catálogo'
+                    else:
+                        error = 'otra revisión del catálogo'
+        except (OSError, ValueError, TypeError):
+            pass
+        return {'screen': pantalla, 'ok': not error, 'descargadas': listas, 'esperadas': len(esperadas), 'error': error}
+
+    with ThreadPoolExecutor(max_workers=len(pantallas)) as workers:
+        return revision, list(workers.map(verificar, pantallas))
+
+
 def saltar(num, a):
     """Lo que hace un previo al pulsarlo: play<N> a los destinos marcados, cada uno por su lado (uno parado no frena al resto)."""
     sel = seleccion(a)
     destinos = [(e, p) for e, p in a['destinos'] if sel.get(e)]
     total = len(destinos)
     if not total: avisar([], 0); return []
+    if a.get('exigir_playlist_lista'):
+        pantallas = [p for _, p in destinos]
+        revision, estado = (comprobar_catalogo_compartido(pantallas, int(num)) if a.get('catalogo_compartido')
+                            else (None, comprobar_previos(pantallas, int(num))))
+        # 14-dic-2026 (Carlos t1321u): la comprobación de descarga ya NO bloquea el envío. Si UNA pantalla marcada
+        # no tenía informe reciente de la descarga de Terminator (verticales, iPhones, TCL, 01-a…), se contestaba
+        # «ENVIADO 0/N» y no se mandaba nada a ninguna. Solo se rechaza si el catálogo del XL no cuadra (la pieza
+        # pulsada podría no ser la que se ve); lo que falte por descargar lo resuelve cada player al recibir la orden.
+        catalogo_no_cuadra = (not revision) if a.get('catalogo_compartido') else any(
+            str(r.get('error') or '').startswith(('Catálogo del XL', 'La pieza pulsada')) for r in estado)
+        if catalogo_no_cuadra:
+            avisar([], total)
+            return estado
+        pendientes = [r['screen'] for r in estado if not r.get('ok')]
+        resultados = salida_programada(int(num), pantallas, a, preparados=True, revision=revision)
+        if pendientes:
+            for r in resultados:
+                if isinstance(r, dict) and r.get('screen') in pendientes: r['descarga_sin_confirmar'] = True
+        avisar(resultados, total)
+        return resultados
     sincronizados = [p for e, p in destinos if e in a.get('sincro', []) and p not in a.get('bucle', [])]
     hecho = salida_programada(int(num), sincronizados, a) if len(sincronizados) > 1 else []
     if hecho:
@@ -458,6 +633,83 @@ def generico(a):
         resultados = list(workers.map(lambda p: orden(p, 'generico'), pantallas))
     avisar(resultados, len(pantallas))
     return [dict(r or {}, screen=p) for r, p in zip(resultados, pantallas)]
+
+def hackeo_reproducible():
+    """Admite solo una URL de emisión accesible sin la sesión del operador."""
+    cmd = 'direct ' + HACKEO_URL
+    if len(cmd) > 80:
+        return 'la cola recortaría la URL'
+    try:
+        req = urllib.request.Request(HACKEO_URL, headers=UA)
+        with urllib.request.urlopen(req, timeout=5) as res:
+            url = urllib.parse.urlsplit(res.geturl())
+            if (url.scheme, url.netloc, url.path) != ('https', 'www.ainimation.studio', '/hackeo/'):
+                return 'la URL no termina en la ruta de reproducción'
+            if b'content="hackeo-playback"' not in res.read(16384):
+                return 'la URL no devuelve la cinemática de reproducción'
+    except urllib.error.HTTPError as e:
+        return 'la URL de emisión devuelve HTTP %s sin sesión' % e.code
+    except (OSError, ValueError) as e:
+        return 'no se pudo verificar la URL de emisión: ' + str(e)
+    return None
+
+
+def hackeo(a):
+    """Xperiencia de Hackeo en las pantallas principales 01–05 marcadas."""
+    sel = seleccion(a)
+    pantallas = list(dict.fromkeys(p for e, p in a['destinos'] if sel.get(e) and p in HACKEO_PANTALLAS))
+    if not pantallas:
+        avisar([], 0)
+        return []
+    error = hackeo_reproducible()
+    if error:
+        avisar([], len(pantallas))
+        return [{'ok': False, 'screen': pantalla, 'error': error} for pantalla in pantallas]
+    with ThreadPoolExecutor(max_workers=len(pantallas)) as workers:
+        resultados = list(workers.map(lambda pantalla: orden(pantalla, 'direct ' + HACKEO_URL), pantallas))
+    avisar(resultados, len(pantallas))
+    return [dict(r or {}, screen=p) for r, p in zip(resultados, pantallas)]
+
+
+LIBERAR_VIGILANTES = tuple(f'admiranext{i:02d}-vigilante' for i in range(1, 6)) + (
+    'macbookpro16-vigilante', 'macbookpronegro14-vigilante',
+)
+
+
+def liberar_todos(vigilantes=LIBERAR_VIGILANTES, progreso=lambda *_: None, verificar=()):
+    """Pide liberar los escritorios y confirma los cierres que acusa cada vigilante."""
+    def cerrar(vigilante):
+        comando = 'quit-verify-vertical' if vigilante in verificar else 'quit'
+        envio = orden(vigilante, comando, CMD[:1]) or {}
+        if not envio.get('ok'):
+            resultado = dict(envio, ok=False, estado='error de envío')
+            progreso(vigilante, resultado)
+            return resultado
+        action = envio.get('action')
+        progreso(vigilante, dict(envio, estado='enviado'))
+        limite = time.monotonic() + 16
+        while action and time.monotonic() < limite:
+            consulta = urllib.parse.urlencode({'id': vigilante, 'action': action})
+            try:
+                acuse = traer(CMD[0] + '/ack?' + consulta, espera=2).get('ack') or {}
+                status = acuse.get('status') if acuse.get('cmd', comando) == comando else None
+                if status:
+                    estado = 'verified-admira-com' if comando == 'quit-verify-vertical' and status == 'executed' else status
+                    resultado = dict(envio, ok=status == 'executed', estado=estado)
+                    progreso(vigilante, resultado)
+                    return resultado
+            except (OSError, ValueError):
+                pass
+            time.sleep(0.4)
+        resultado = dict(envio, ok=False, estado='sin confirmación')
+        progreso(vigilante, resultado)
+        return resultado
+
+    with ThreadPoolExecutor(max_workers=len(vigilantes)) as workers:
+        resultados = list(workers.map(cerrar, vigilantes))
+    avisar(resultados, len(vigilantes))
+    return {'vigilantes': dict(zip(vigilantes, resultados))}
+
 
 # ── Instalacion en el perfil Elgato (solo Windows, con la app Stream Deck instalada) ──────────────
 PERFILES = os.path.join(os.environ.get('APPDATA', ''), 'Elgato', 'StreamDeck', 'ProfilesV3')
@@ -561,14 +813,19 @@ def vivas_activas(a):
     return bool(a.get('teclas_vivas')) and os.path.exists(os.path.join(PLUGIN_DIR, 'manifest.json'))
 
 def accion_viva(pagina, slot, imagen):
+    estado = {'ShowTitle': False}
+    if imagen:
+        estado['Image'] = imagen
     return {'ActionID': str(uuid.uuid4()), 'LinkedTitle': False, 'Name': 'Pieza del Stock',
             'Plugin': {'Name': 'Admira Previos', 'UUID': PLUGIN, 'Version': '1.0.0.0'}, 'Resources': None,
             'Settings': {'pagina': pagina, 'slot': slot}, 'State': 0,
-            'States': [{'Image': imagen, 'ShowTitle': False}], 'UUID': PLUGIN + '.pieza'}
+            'States': [estado], 'UUID': PLUGIN + '.pieza'}
 
-def accion_plugin(tipo, nombre, ajustes, imagen):
-    acc = accion_viva(0, 0, imagen)
-    acc.update({'Name': nombre, 'Settings': ajustes, 'UUID': PLUGIN + '.' + tipo})
+def accion_carrusel(tipo, nombre, ajustes):
+    acc = accion_viva(0, 0, None)
+    # Elgato da prioridad a States.Image sobre setImage. El carrusel siempre lo pinta el plugin.
+    acc.update({'Name': nombre, 'Settings': ajustes, 'States': [{'ShowTitle': False}],
+                'UUID': PLUGIN + '.' + tipo})
     return acc
 
 def imagenes_carrusel(a):
@@ -579,11 +836,27 @@ def imagenes_carrusel(a):
         return 'vivas/' + nombre
     total = paginas_carrusel(a)
     destinos = []
-    for k, (e, grupo) in enumerate(carrusel(a)):
+    for e, grupo in carrusel(a):
+        if not e:
+            destinos.append(None)
+            continue
+        if e == LIBERAR:
+            off = guarda('liberar-todos.png', tecla_liberar())
+            destinos.append({'e': e, 'comando': 'liberar-todos', 'off': off, 'on': off,
+                             'confirmar': guarda('liberar-confirmar.png', tecla_liberar(True))})
+            continue
+        if e == HACKEO:
+            off = guarda('hackeo.png', tecla_hackeo())
+            destinos.append({'e': e, 'comando': 'hackeo', 'off': off, 'on': off})
+            continue
+        if e == TERMINATOR:
+            off = guarda('terminator.png', tecla_terminator())
+            destinos.append({'e': e, 'comando': 'terminator', 'off': off, 'on': off})
+            continue
         h = hashlib.sha1(('%s|%s' % (e, grupo)).encode()).hexdigest()[:8]
         if e == TODOS: on, off = tecla_todos(True), tecla_todos(False)
         else: on, off = tecla_destino(e, True, grupo), tecla_destino(e, False, grupo)
-        destinos.append({'e': e, 'todos': e == TODOS, 'on': guarda('d-%s-1.png' % h, on), 'off': guarda('d-%s-0.png' % h, off)})
+        destinos.append({'e': e, 'todos': e == TODOS, 'masivo': grupo != 'Air', 'on': guarda('d-%s-1.png' % h, on), 'off': guarda('d-%s-0.png' % h, off)})
     flechas = [{'izq': guarda('f-izq-%d-%d.png' % (p, total), tecla_flecha(-1, p, total)),
                 'der': guarda('f-der-%d-%d.png' % (p, total), tecla_flecha(1, p, total))} for p in range(total)]
     return {'por_fila': POR_FILA, 'destinos': destinos, 'flechas': flechas}
@@ -619,7 +892,69 @@ def escribir_vivas(lista, a=None):
         if os.path.basename(viejo) not in usados and time.time() - os.path.getmtime(viejo) > 600:
             try: os.unlink(viejo)
             except OSError: pass
+    try: actualizar_iconos_perfil(lista, a)
+    except Exception: pass
     return len(trozos)
+
+
+
+def paginas_de_la_carpeta():
+    """Menú y páginas (en orden) de la carpeta PortAventuraNeXT ya instalada."""
+    perfil, menu = pagina_menu()
+    man = jload(os.path.join(menu, 'manifest.json'))
+    acts = (man.get('Controllers') or [{}])[0].get('Actions') or {}
+    pos = next((k for k, v in acts.items() if es_mia(v)), None)
+    if not pos: return menu, []
+    hija = ((acts.get(pos) or {}).get('Settings') or {}).get('ProfileUUID')
+    if not hija: return menu, []
+    raiz = os.path.join(os.path.dirname(menu), str(hija).upper())
+    orden, vistos, actual = [], set(), raiz
+    while actual and actual not in vistos and os.path.isdir(actual):
+        vistos.add(actual); orden.append(actual); siguiente = None
+        try: manp = jload(os.path.join(actual, 'manifest.json'))
+        except (OSError, ValueError): break
+        for control in manp.get('Controllers', []):
+            for valor in (control.get('Actions') or {}).values():
+                if any(e.get('Image') == 'Images/admira-mas.png' for e in (valor.get('States') or [])):
+                    ident = (valor.get('Settings') or {}).get('ProfileUUID', '')
+                    if re.fullmatch(r'[0-9a-fA-F-]{36}', ident):
+                        siguiente = os.path.join(os.path.dirname(actual), ident.upper())
+        actual = siguiente
+    return menu, orden
+
+
+def actualizar_iconos_perfil(lista, a=None):
+    """Copia los PNG vivos a las Images del perfil (teclas de pieza y portada de la carpeta) para que el
+    previo de la app de Elgato y de la tecla del menú sigan al último #streamdeck, sin reiniciar la app."""
+    if os.name != 'nt' or not lista: return 0
+    try: menu, paginas_dir = paginas_de_la_carpeta()
+    except Exception: return 0
+    if not paginas_dir or not os.path.exists(VIVAS): return 0
+    try: vivas = json.load(open(VIVAS, encoding='utf-8'))
+    except (OSError, ValueError): return 0
+    copiadas = 0
+    def copia(origen, destino):
+        nonlocal copiadas
+        if not origen or not os.path.exists(origen): return
+        os.makedirs(os.path.dirname(destino), exist_ok=True)
+        tmp = destino + '.tmp'
+        shutil.copyfile(origen, tmp); os.replace(tmp, destino); copiadas += 1
+    # Portada de la carpeta en el menú = primer previo (lo último etiquetado #streamdeck).
+    primera = ((vivas.get('paginas') or [[]])[0] or [{}])[0]
+    if primera.get('img'):
+        copia(os.path.join(AQUI, primera['img']) if not os.path.isabs(primera['img']) else primera['img'],
+              os.path.join(menu, PORTADA.replace('/', os.sep)))
+    for i, pagina in enumerate(vivas.get('paginas') or []):
+        if i >= len(paginas_dir): break
+        idir = os.path.join(paginas_dir[i], 'Images')
+        for n, pieza in enumerate(pagina, 1):
+            img = pieza.get('img') or ''
+            origen = os.path.join(AQUI, img) if img and not os.path.isabs(img) else img
+            if pieza.get('generico'):
+                copia(origen, os.path.join(idir, 'generico.png'))
+            else:
+                copia(origen, os.path.join(idir, 'p%02d.png' % n))
+    return copiadas
 
 
 def escribir_paginas(a, padre, ids, hojas):
@@ -638,7 +973,9 @@ def escribir_paginas(a, padre, ids, hojas):
             nombre = 'p%02d.png' % n
             img.crop((c * PX, f * PX, (c + 1) * PX, (f + 1) * PX)).save(os.path.join(idir, nombre))
             if vivas:   # tecla del plugin: la imagen y la pieza las pone él en vivo desde teclas-vivas.json
-                acciones[pos] = accion_viva(i, n, 'Images/' + nombre)
+                # La página Terminator reutiliza las teclas vivas de la primera página.
+                # Una imagen guardada en el perfil prevalece sobre la imagen del plugin.
+                acciones[pos] = accion_viva(i, n, None if i == 0 else 'Images/' + nombre)
             else:
                 acciones[pos] = abrir('--saltar %d' % lista[n - 1]['num'])
                 acciones[pos]['States'][0]['Image'] = 'Images/' + nombre
@@ -647,15 +984,12 @@ def escribir_paginas(a, padre, ids, hojas):
             img.crop((c * PX, f * PX, (c + 1) * PX, (f + 1) * PX)).save(os.path.join(idir, 'generico.png'))
             acciones[pos] = abrir('--generico'); acciones[pos]['States'][0]['Image'] = 'Images/generico.png'
         if i == 0 and vivas:   # carrusel de players: flechas y 6 huecos que el plugin pinta y pagina sin reiniciar la app
-            fila = fila_carrusel(a, 0, sel)
             for c in range(COLS):
-                nombre = 'c%d.png' % c
-                fila.crop((c * PX, 0, (c + 1) * PX, PX)).save(os.path.join(idir, nombre))
                 pos = '%d,%d' % (c, ROWS - 1)
                 if c == 0 or c == COLS - 1:
-                    acciones[pos] = accion_plugin('flecha', 'Players ‹ ›', {'dir': -1 if c == 0 else 1}, 'Images/' + nombre)
+                    acciones[pos] = accion_carrusel('flecha', 'Players ‹ ›', {'dir': -1 if c == 0 else 1})
                 else:
-                    acciones[pos] = accion_plugin('destino', 'Player', {'slot': c}, 'Images/' + nombre)
+                    acciones[pos] = accion_carrusel('destino', 'Player', {'slot': c})
         elif i == 0:
             for n, (e, _) in enumerate(a['destinos'][:COLS]):
                 acciones['%d,%d' % (n, ROWS - 1)] = selector(e, sel[e], idir)
@@ -799,11 +1133,14 @@ def vigilar(a):
         antes = etags.get(url); etags[url] = nueva
         return nueva != antes
     registro = os.path.join(AQUI, 'previos-sincro.log')
+    ciclos = 0
     while True:
         a = a or ajustes()
         try:
             a = ajustes()
-            if any([cambiado(STOCK), cambiado(a['playlist'])]):
+            ciclos += 1
+            # Cada minuto (12 × 5 s) se sincroniza aunque el ETag no cambie: un póster nuevo a veces no altera el ETag del índice.
+            if any([cambiado(STOCK), cambiado(a['playlist'])]) or ciclos % 12 == 0:
                 t0 = time.time(); r = sincronizar(a); r['segundos'] = round(time.time() - t0, 1)
                 if r.get('cambio') or not r.get('ok'):
                     with open(registro, 'a', encoding='utf-8') as log:
@@ -833,6 +1170,25 @@ def main():
         return
     if '--generico' in arg:
         print(json.dumps(generico(a), ensure_ascii=False)); return
+    if '--hackeo' in arg:
+        print(json.dumps(hackeo(a), ensure_ascii=False)); return
+    if '--liberar-estado' in arg:
+        destinos = arg[arg.index('--liberar-estado') + 1:]
+        if not destinos or len(set(destinos)) != len(destinos) or any(d not in LIBERAR_VIGILANTES for d in destinos):
+            raise SystemExit('Destinos de liberación incorrectos')
+        bloqueo = threading.Lock()
+        def progreso(vigilante, resultado):
+            with bloqueo:
+                print(json.dumps({'destino': vigilante, 'estado': resultado['estado']}), flush=True)
+        liberar_todos(destinos, progreso, a.get('verificar_verticales') or [])
+        return
+    if '--liberar-todos' in arg:
+        print(json.dumps(liberar_todos(), ensure_ascii=False)); return
+    if '--comprobar-previos' in arg:
+        sel = seleccion(a)
+        pantallas = [p for e, p in a['destinos'] if sel.get(e)]
+        informe = comprobar_catalogo_compartido(pantallas)[1] if a.get('catalogo_compartido') else comprobar_previos(pantallas)
+        print(json.dumps(informe, ensure_ascii=False)); return
     if '--saltar' in arg:
         print(json.dumps(saltar(arg[arg.index('--saltar') + 1], a), ensure_ascii=False)); return
     if '--destino' in arg:
