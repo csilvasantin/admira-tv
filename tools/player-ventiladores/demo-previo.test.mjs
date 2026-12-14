@@ -112,3 +112,28 @@ test('un previo viejo del navegador nunca pisa una playlist que no es la demo', 
   const sin = await llamar(s, { accion: 'desactivar', previo: LISTA });
   assert.equal(sin.cuerpo.resultado, 'no_activa', 'sin la escena de la demo tampoco');
 });
+
+test('demo activa SIN instantánea (01, activada antes del previo en servidor): cambiar a otra escena de demo guarda lo que se veía y desactivar lo devuelve', async () => {
+  const ENTRENO = { modo: 'independiente', ids: { 1: ['jobs'], 2: ['ficha2'] }, epoch: 0 };
+  const s = almacen({ deseado: { escena: DEMO, revision: 10 }, demo: { activa: true, desde: 1, previo: null, demo: DEMO } });
+  const a = await llamar(s, { accion: 'activar', escena: ENTRENO });
+  assert.equal(a.cuerpo.resultado, 'ya_activa');
+  assert.equal(a.cuerpo.demo.conPrevio, true);
+  assert.ok(mismaEscena(s.m.get('demo').previo, DEMO));
+  // repetir la misma escena de entreno no pisa la instantánea
+  await llamar(s, { accion: 'activar', escena: ENTRENO });
+  assert.ok(mismaEscena(s.m.get('demo').previo, DEMO));
+  const d = await llamar(s, { accion: 'desactivar' });
+  assert.equal(d.cuerpo.resultado, 'restaurada');
+  assert.ok(mismaEscena(d.cuerpo.deseado.escena, DEMO));
+});
+
+test('demo activa CON instantánea: cambiar a otra escena de demo conserva la instantánea original', async () => {
+  const ENTRENO = { modo: 'independiente', ids: { 1: ['jobs'], 2: ['ficha2'] }, epoch: 0 };
+  const s = almacen({ deseado: { escena: DEMO, revision: 10 }, demo: { activa: true, desde: 1, previo: LISTA, demo: DEMO } });
+  await llamar(s, { accion: 'activar', escena: ENTRENO });
+  assert.deepEqual(s.m.get('demo').previo, LISTA);
+  const d = await llamar(s, { accion: 'desactivar' });
+  assert.equal(d.cuerpo.deseado.escena.modo, 'secuencia');
+  assert.deepEqual(d.cuerpo.deseado.escena.piezas, ['a', 'b', 'c']);
+});
