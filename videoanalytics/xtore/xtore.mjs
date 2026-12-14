@@ -9,7 +9,7 @@ import {loadDetectorModel} from './model-loader.mjs?v=detector-download-2';
 import {installSignageUI} from './signage-ui.mjs?v=relay07-2';
 import {generateTwin} from './pixeria.mjs?v=twin-edit-1';
 import {toBase64} from './twins.mjs';
-import {installHistoryUI} from './history.mjs?v=proof-twin-2';
+import {installHistoryUI} from './history.mjs?v=evidencias-1';
 import {CalibrationPresetStore,compatiblePreset} from './preset.mjs?v=audience-session-1';
 import {TrackingOverlay} from './tracking-overlay.mjs?v=track-id-2';
 import {installPredatorView} from './predator-view.mjs';
@@ -18,6 +18,7 @@ import {installScooterTracks} from './scooter-tracks.mjs';
 import {VaProducer} from './va-producer.mjs?v=va-producer-1';
 
 import {createAnalysisHeartbeat} from './analysis-heartbeat.mjs';
+import {createBackgroundClock} from './background-clock.mjs';
 import {inAnalysisHours} from './analysis-hours.mjs';
 
 const heartbeat=createAnalysisHeartbeat();
@@ -125,11 +126,15 @@ $('restore-preset').addEventListener('click',()=>{
 });
 presetStatus();
 const twins=installTwinUI({document,onOriginalRemoved:()=>clearCapture('Original temporal retirado')});
-const xpace=installXpaceLink({document,window,onHistoryRequest:()=>history.sync(),onChange:()=>{
-  if(document.hidden&&!xpace.backgroundActive)suspendAnalysis('hidden','Gemelo desconectado: análisis en espera mientras esta pestaña está oculta.');
-  else {controls();scheduleRecovery();}
-}});
-const sourceVisible=()=>!document.hidden||xpace.backgroundActive;
+const xpace=installXpaceLink({document,window,onHistoryRequest:()=>history.sync(),onChange:()=>{controls();scheduleRecovery();}});
+// Pestaña oculta (Carlos, 14-12-2026): el análisis sigue mientras la pista compartida entregue fotogramas.
+// Antes, cambiar de pestaña pausaba el conteo y el latido.
+const sourceVisible=()=>true;
+// La cartelería virtual sí mantiene su comportamiento anterior al ocultar la pestaña.
+const pageVisible=()=>!document.hidden||xpace.backgroundActive;
+// Latido desde el pulso del Worker (Carlos, 14-12-2026): si el análisis está activo y hubo una inferencia
+// correcta hace menos de 60 s, se renueva el latido aunque la pestaña esté oculta y el bucle vaya más lento.
+const clock=createBackgroundClock({onPulse:()=>{if(analyzing&&lastInferenceAt&&Date.now()-lastInferenceAt<60000)heartbeat.frame();}});
 const signage=installSignageUI({document,window,onMirror:state=>xpace.media(state),onStop:()=>xpace.stop()});
 async function anonymizePerson(item){
   const bytes=Uint8Array.from(atob(item.jpeg),char=>char.charCodeAt(0));
@@ -178,12 +183,39 @@ function vehicleJpeg(source,bbox){
   const url=canvas.toDataURL('image/jpeg',.72),jpeg=url.slice(url.indexOf(',')+1);
   return jpeg.length<=60000?jpeg:'';
 }
+// Fotograma de evidencia: el área analizada en el momento del paso, con recuadro del vehículo y
+// fecha, hora (Madrid, con segundos) y clase grabadas en la imagen. Solo vehículos.
+const evidenceStamp=new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const EVIDENCE_LABEL={car:'COCHE',motorcycle:'MOTO',bicycle:'BICI'};
+function evidenceJpeg(source,bbox,kind,at){
+  if(!source||!source.width||!source.height||!EVIDENCE_LABEL[kind])return '';
+  const scale=Math.min(1,640/source.width),canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(source.width*scale));canvas.height=Math.max(1,Math.round(source.height*scale));
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(source,0,0,canvas.width,canvas.height);
+  if(Array.isArray(bbox)&&bbox.length===4&&bbox.every(Number.isFinite)){
+    ctx.strokeStyle=kind==='car'?'#4da3ff':kind==='motorcycle'?'#ffb454':'#c792ea';ctx.lineWidth=3;
+    ctx.strokeRect(bbox[0]*scale-3,bbox[1]*scale-3,bbox[2]*scale+6,bbox[3]*scale+6);
+  }
+  const text=evidenceStamp.format(new Date(at)).replace(',','')+' · '+EVIDENCE_LABEL[kind]+' · Puerta Cam';
+  const size=Math.max(13,Math.round(canvas.width/26));
+  ctx.font='700 '+size+'px system-ui, sans-serif';
+  const band=size+12;
+  ctx.fillStyle='rgba(0,0,0,.68)';ctx.fillRect(0,canvas.height-band,canvas.width,band);
+  ctx.fillStyle='#ffffff';ctx.textBaseline='middle';ctx.fillText(text,10,canvas.height-band/2);
+  for(const q of [.72,.6,.5]){const url=canvas.toDataURL('image/jpeg',q),jpeg=url.slice(url.indexOf(',')+1);if(jpeg.length<=200000)return jpeg;}
+  return '';
+}
 function queueHistory(events,source='detector',images=true){
   const queued=history.add(events,source)||[];
   for(const item of images&&!predator.enabled?queued:[]){
     const jpeg=vehicleJpeg(frame,item.event?.bbox);
     if(!jpeg)continue;
-    if(['car','motorcycle','bicycle'].includes(item.event.class))history.queueProof(item.id,jpeg);
+    if(['car','motorcycle','bicycle'].includes(item.event.class)){
+      history.queueProof(item.id,jpeg);
+      const evidence=evidenceJpeg(frame,item.event?.bbox,item.event.class,Date.now());
+      if(evidence)history.queueEvidence(item.id,evidence);
+    }
     else if(item.event.class==='person')history.queuePerson(item.id,jpeg);
   }
   if(!historyTimer)historyTimer=setTimeout(()=>{historyTimer=0;history.sync();},1500);
@@ -208,8 +240,8 @@ function controls(){
   $('add-scooter').disabled=!connected;
   for(const id of ['set-roi','set-tablet','set-signage','edit-coordinates','set-direction'])$(id).disabled=!connected;
   // Playback owns its browser instance, independently of the captured video.
-  signage.setAnalysis(analyzing&&!calibration&&sourceVisible(),!analysisRequested&&!calibration);
-  signage.setEligible(sourceVisible());
+  signage.setAnalysis(analyzing&&!calibration&&pageVisible(),!analysisRequested&&!calibration);
+  signage.setEligible(pageVisible());
   layout();
   $('analyze').disabled=!!captureRequest||(busy&&!analysisRequested)||(connected&&(!roiReady||!!calibration));
   $('analyze').textContent=captureRequest?'Conectando cámara…':analysisRequested?'Pausar análisis':connected?'Iniciar análisis':'Arrancar cámara y análisis';
@@ -251,15 +283,15 @@ function pause(message,heartbeatState='pausado'){
   xpace.trafficOff();
   scooterTracks.clear();
   // Pausing detection returns to the normal loop; it is not a screen power-off.
-  analysisRequested=false;suspendedReason=null;clearTimeout(recoveryTimer);recoveryTimer=0;
+  analysisRequested=false;suspendedReason=null;clock.clear(recoveryTimer);recoveryTimer=0;
   twins.cancelOriginal();
-  analyzing=false;generation++;clearTimeout(loopTimer);vaProducer.stop();trackingOverlay.clear();cleanStreet.reset();predator.reset();tracker.resetPresence();clearCapture();controls();
+  analyzing=false;generation++;clock.clear(loopTimer);loopTimer=0;vaProducer.stop();trackingOverlay.clear();cleanStreet.reset();predator.reset();tracker.resetPresence();clearCapture();controls();
   frameContext.clearRect(0,0,frame.width,frame.height);
   if(message)status(message);
 }
 function scheduleRecovery(){
   if(recoveryTimer||!analysisRequested||!suspendedReason)return;
-  recoveryTimer=setTimeout(()=>{
+  recoveryTimer=clock.set(()=>{
     recoveryTimer=0;
     if(!analysisRequested||!suspendedReason||!stream)return;
     if(sourceVisible()&&!sourceMuted&&scene.paused===true&&!sourcePlayPending&&performance.now()>=sourcePlayRetryAt){
@@ -559,7 +591,7 @@ async function startAnalysis(recovering=false){
   if(recovering&&(!analysisRequested||!suspendedReason))return;
   analysisRequested=true;
   if(!sourceVisible()||sourceMuted){suspendAnalysis('source','Esperando que la vista y Puerta Cam estén disponibles. Se reanudará automáticamente.');return;}
-  suspendedReason=null;clearTimeout(recoveryTimer);recoveryTimer=0;
+  suspendedReason=null;clock.clear(recoveryTimer);recoveryTimer=0;
   const token=++generation;busy=true;controls();
   previewCamera(token);
   try{
@@ -627,7 +659,7 @@ async function loop(token){
     if(token!==generation||!analyzing)return;
     pause('El detector ha fallado. La captura se ha borrado; revisa la fuente y vuelve a iniciar.');return;
   }
-  if(analyzing&&token===generation)loopTimer=setTimeout(()=>loop(token),Math.max(0,125-(performance.now()-iterationStart)));
+  if(analyzing&&token===generation)loopTimer=clock.set(()=>loop(token),Math.max(0,125-(performance.now()-iterationStart)));
 }
 // Retry fresh analyzed pairs independently of inference: its first send may
 // have been throttled by a raw preview. Retain the original capture timestamp;
@@ -762,8 +794,8 @@ $('prepare-cutouts').addEventListener('click',async()=>{
   }catch{$('cutout-status').textContent='No se pudo preparar la separación. Puedes reintentarlo; el conteo no cambia.';}
   finally{cutoutLoading=false;$('prepare-cutouts').disabled=false;}
 });
-// Do not leave identifiable frames sitting in a hidden tab or the back-forward cache.
-document.addEventListener('visibilitychange',()=>{if(!sourceVisible())suspendAnalysis('hidden','Vista oculta: no se procesan imágenes. Al volver se reanudará el análisis si seguía activo.');else{twins.checkExpiry();controls();scheduleRecovery();}});
+// La pestaña oculta ya no pausa el análisis; al volver solo se refrescan gemelos y controles.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)twins.checkExpiry();controls();scheduleRecovery();});
 window.addEventListener('beforeunload',event=>{if(history.pending.length||history.lost){event.preventDefault();event.returnValue='';}});
 // Signing in happens in a separate tab so this outbox and the capture survive.
 const resumeHistory=()=>{if(history.pending.length||history.error)history.sync();};

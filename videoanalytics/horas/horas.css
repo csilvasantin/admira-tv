@@ -25,3 +25,12 @@ tbody tr.actual td{background:#12301f}tbody tr.actual td:first-child{color:var(-
 td.dot::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:8px}
 .notes{margin-top:26px;color:var(--muted);font-size:14px;max-width:900px}[hidden]{display:none!important}
 @media(max-width:720px){.heading{flex-direction:column}.topbar{flex-wrap:wrap;padding:16px 20px}main{padding:24px 16px 48px}.panel{padding:16px}.chart{height:200px;gap:3px}.totals strong{font-size:32px}.filters .muted{margin-left:0;width:100%}}
+button.volcar{background:#4da3ff;border-color:#4da3ff;color:#04162b}
+.volcado-estado{margin:4px 0 10px;font-size:14px;color:#c3d2d8}
+td.evid{padding:4px 8px}button.evid-btn{min-height:32px;padding:4px 12px;background:transparent;border:1px solid var(--line);color:var(--text);font-weight:650;text-decoration:underline;text-decoration-color:var(--green);text-underline-offset:3px}
+button.evid-btn:hover{border-color:var(--green)}
+.small{font-size:13px}.muted{color:var(--muted)}
+.notice{border:1px solid #a67734;border-radius:12px;padding:14px 18px;margin:12px 0}.notice p{margin:0 0 10px}.notice .button{display:inline-block;padding:9px 14px;border-radius:8px;background:var(--green);color:#062418;font-weight:700;text-decoration:none}
+.evidencias-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:12px}
+.evidencia{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#081018}.evidencia img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#000;cursor:zoom-in}.evidencia figcaption{padding:8px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+#evidencia-zoom{border:1px solid var(--line);background:var(--bg);color:var(--text);padding:14px;max-width:96vw}#evidencia-zoom img{display:block;max-width:90vw;max-height:80vh;margin-top:10px}

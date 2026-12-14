@@ -7,6 +7,8 @@ const madridDay=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',ye
 const madridTime=iso=>new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(iso));
 const longDay=day=>new Intl.DateTimeFormat('es-ES',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(day+'T12:00:00Z'));
 const shift=(day,n)=>new Date(Date.parse(day+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
+const VEHICULOS=['car','motorcycle','bicycle'];
+let ultimo=null;
 let fecha=new URLSearchParams(location.search).get('fecha')||madridDay(Date.now());
 let timer=null;
 
@@ -34,8 +36,13 @@ function render(d){
   $('caption').textContent='Pasos guardados por hora de Madrid · '+longDay(d.fecha)+(d.esHoy?' · hasta las '+madridTime(d.hasta):'');
   $('head').replaceChildren(el('th',{scope:'col',text:'Hora'}),...clases.map(k=>el('th',{scope:'col',text:label(k)})),el('th',{scope:'col',text:'Total'}));
   $('rows').replaceChildren(...d.horas.map(h=>el('tr',{class:(h.actual?'actual ':'')+(h.total?'':'zero')},[
-    el('td',{text:h.etiqueta+(h.actual?' · ahora':'')}),...clases.map(k=>el('td',{text:String(h.clases[k]??0)})),el('td',{text:String(h.total)})])));
+    el('td',{text:h.etiqueta+(h.actual?' · ahora':'')}),...clases.map(k=>{
+      const n=h.clases[k]??0;
+      if(!VEHICULOS.includes(k)||!n)return el('td',{text:String(n)});
+      const td=el('td',{class:'evid'});const b=el('button',{type:'button',class:'evid-btn',text:String(n),title:'Ver evidencias de '+label(k).toLowerCase()+' a las '+h.etiqueta});
+      b.addEventListener('click',()=>showEvidence(h.hora,k));td.append(b);return td;}),el('td',{text:String(h.total)})])));
   $('foot').replaceChildren(el('td',{text:'Total'}),...clases.map(k=>el('td',{text:String(d.totales[k]??0)})),el('td',{text:String(d.totales.total)}));
+  ultimo=d;
   const hoy=madridDay(Date.now());
   $('day').value=d.fecha;$('day').max=hoy;$('next').disabled=d.fecha>=hoy;
 }
@@ -53,6 +60,7 @@ async function load(){
 function go(day){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return;
   fecha=day>madridDay(Date.now())?madridDay(Date.now()):day;
+  evidencias=null;evidenciasFecha=null;
   const u=new URL(location.href);if(fecha===madridDay(Date.now()))u.searchParams.delete('fecha');else u.searchParams.set('fecha',fecha);history.replaceState(null,'',u);
   load();
 }
@@ -63,3 +71,73 @@ $('today').addEventListener('click',()=>go(madridDay(Date.now())));
 function schedule(){clearInterval(timer);timer=setInterval(()=>{if(!document.hidden){if(fecha!==$('day').value&&$('day').value)fecha=$('day').value;load();}},60000);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
 load();schedule();
+
+// ── Evidencias de vehículos (solo administrador) ──
+const stampFull=at=>new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(at)).replace(',','');
+let evidencias=null, evidenciasFecha=null;
+const objectUrls=[];
+async function loadEvidenceList(){
+  if(evidenciasFecha===fecha&&evidencias)return evidencias;
+  const r=await fetch('/videoanalytics/api/evidencias?fecha='+encodeURIComponent(fecha),{credentials:'same-origin',cache:'no-store'});
+  if(r.status===401||r.status===403){$('evidencias-login').hidden=false;throw new Error('login');}
+  const d=await r.json();
+  if(!r.ok||d.ok!==true)throw new Error('error');
+  $('evidencias-login').hidden=true;
+  evidencias=d;evidenciasFecha=fecha;
+  const total=Object.values(d.vehiculos||{}).reduce((a,b)=>a+b,0);
+  $('evidencias-resumen').textContent=d.items.length+' evidencias de '+total+' pasos de vehículos del día';
+  return d;
+}
+async function showEvidence(hora,kind){
+  const grid=$('evidencias-grid');
+  $('evidencias-estado').textContent='Cargando evidencias…';
+  grid.replaceChildren();
+  for(const u of objectUrls.splice(0))URL.revokeObjectURL(u);
+  try{
+    const d=await loadEvidenceList();
+    const items=d.items.filter(i=>i.kind===kind&&(hora===null||i.hora===hora));
+    $('evidencias-estado').textContent=items.length?(label(kind)+' · '+(hora===null?'todo el día':String(hora).padStart(2,'0')+':00')+' · '+items.length+(items.length===1?' evidencia':' evidencias')):'No hay evidencias guardadas para '+(label(kind).toLowerCase())+(hora===null?' en este día':' a las '+String(hora).padStart(2,'0')+':00')+'. Las evidencias se guardan desde la publicación de esta función.';
+    for(const item of items){
+      const fig=el('figure',{class:'evidencia'});
+      const img=el('img',{alt:label(kind)+' · '+stampFull(item.at),loading:'lazy'});
+      fig.append(img,el('figcaption',{text:stampFull(item.at)+' · '+label(kind)}));
+      img.addEventListener('click',()=>{$('evidencia-img').src=img.src;$('evidencia-zoom').showModal();});
+      grid.append(fig);
+      fetch('/videoanalytics/api/evidencias?id='+encodeURIComponent(item.id),{credentials:'same-origin',cache:'no-store'}).then(async r=>{if(r.ok){const u=URL.createObjectURL(await r.blob());objectUrls.push(u);img.src=u;}}).catch(()=>{});
+    }
+  }catch(e){
+    $('evidencias-estado').textContent=e.message==='login'?'Evidencias protegidas: inicia sesión como administrador.':'No se pudieron leer las evidencias.';
+  }
+  $('evidencias').scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('evidencia-cerrar').addEventListener('click',()=>$('evidencia-zoom').close());
+
+// ── Volcar a Xperiencia (PortAventuraNeXT) ──
+const destino='portaventuranext';
+function volcadoTexto(v){
+  if(!v)return 'Todavía no hay ningún volcado a PortAventuraNeXT.';
+  return 'Último volcado a PortAventuraNeXT: '+stampFull(v.ts)+' · día '+v.fecha.split('-').reverse().join('/')+' · '+v.persona+' personas → FerrariLand · '+(v.coche+v.moto+v.bici)+' vehículos → P. Admira ('+v.coche+' coches, '+v.moto+' motos, '+v.bici+' bicis)';
+}
+async function loadVolcado(){
+  try{
+    const r=await fetch('/videoanalytics/api/volcado?destino='+destino,{cache:'no-store'});
+    const d=await r.json();
+    if(!r.ok||d.ok!==true)throw new Error('error');
+    if(!$('volcado-estado').dataset.aviso)$('volcado-estado').textContent=volcadoTexto(d.volcado);
+  }catch{$('volcado-estado').textContent='No se pudo leer el último volcado.';}
+}
+$('volcar').addEventListener('click',async()=>{
+  const b=$('volcar');b.disabled=true;
+  const est=$('volcado-estado');delete est.dataset.aviso;
+  try{
+    const body={fecha,destino};
+    if(ultimo&&ultimo.fecha===fecha)Object.assign(body,{persona:ultimo.totales.person||0,coche:ultimo.totales.car||0,moto:ultimo.totales.motorcycle||0,bici:ultimo.totales.bicycle||0});
+    const r=await fetch('/videoanalytics/api/volcado',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(r.status===401||r.status===403){est.textContent='Para volcar necesitas iniciar sesión como administrador de Admira.tv.';est.dataset.aviso='1';}
+    else if(!r.ok||d.ok!==true){est.textContent='No se pudo registrar el volcado.';est.dataset.aviso='1';}
+    else{est.textContent='✓ Volcado registrado. '+volcadoTexto(d.volcado);est.dataset.aviso='1';setTimeout(()=>{delete est.dataset.aviso;loadVolcado();},15000);}
+  }catch{est.textContent='No se pudo registrar el volcado.';est.dataset.aviso='1';}
+  finally{b.disabled=false;}
+});
+loadVolcado();setInterval(()=>{if(!document.hidden)loadVolcado();},60000);

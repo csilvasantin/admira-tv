@@ -6,8 +6,8 @@
 <title>Pasos por horas · Puerta Cam · Admira.tv</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://admira.tv/videoanalytics/horas/">
-<link rel="stylesheet" href="./horas.css">
-<script type="module" src="./horas.mjs"></script>
+<link rel="stylesheet" href="./horas.css?v=2">
+<script type="module" src="./horas.mjs?v=2"></script>
 </head>
 <body>
 <header class="topbar"><a class="brand" href="/">Admira<span>.</span>tv</a><nav aria-label="Navegación"><a href="/videoanalytics/xtore/">Analizador Xtore</a><a href="/videoanalitics/estadisticas/">Estadísticas</a></nav></header>
@@ -17,11 +17,13 @@
   <span id="estado" class="badge" role="status">Consultando…</span>
 </header>
 <p id="aviso" class="aviso" role="alert" hidden></p>
+<p id="volcado-estado" class="volcado-estado" role="status" aria-live="polite">Último volcado a PortAventuraNeXT: consultando…</p>
 <form id="filters" class="filters" aria-label="Elegir día">
   <button id="prev" type="button" aria-label="Día anterior">‹</button>
   <label>Día<input id="day" type="date" required></label>
   <button id="next" type="button" aria-label="Día siguiente">›</button>
   <button id="today" type="button">Hoy</button>
+  <button id="volcar" type="button" class="volcar" title="Envía los recuentos del día elegido a PortAventuraNeXT: vehículos a P. Admira y personas a FerrariLand">Volcar a Xperiencia</button>
   <span class="muted">Hora de Madrid · se actualiza cada 60 s</span>
 </form>
 <section id="totals" class="totals" aria-label="Totales del día"></section>
@@ -29,10 +31,18 @@
   <div class="panel-head"><h2 id="chart-title">Por hora</h2><ul id="legend" class="legend" aria-label="Clases"></ul></div>
   <div id="chart" class="chart" role="img" aria-label="Gráfico de pasos por hora"></div>
 </section>
+<section class="panel" id="evidencias" aria-labelledby="evidencias-title">
+  <div class="panel-head"><h2 id="evidencias-title">Evidencias de vehículos</h2><span id="evidencias-resumen" class="muted small"></span></div>
+  <p class="muted small">Cada coche, moto o bici guarda un fotograma con la fecha, la hora y la clase grabadas. Pulsa un recuento de coches, motos o bicis en la tabla para ver las de esa hora. Las personas no se fotografían. Se conservan 30 días y solo se ven con sesión de administrador de Admira.tv.</p>
+  <div id="evidencias-login" class="notice" hidden><p>Necesitas iniciar sesión como administrador de Admira.tv para ver las evidencias.</p><a class="button" href="/videoanalytics/xtore/" target="_blank" rel="noopener">Iniciar sesión ↗</a></div>
+  <p id="evidencias-estado" class="muted small" role="status">Elige un recuento de la tabla.</p>
+  <div id="evidencias-grid" class="evidencias-grid"></div>
+</section>
 <section class="panel" aria-labelledby="table-title">
   <h2 id="table-title">Detalle por hora</h2>
   <div class="table-scroll"><table><caption id="caption">Pasos guardados por hora de Madrid</caption><thead><tr id="head"></tr></thead><tbody id="rows"></tbody><tfoot><tr id="foot"></tr></tfoot></table></div>
 </section>
 <p class="notes">Son pasos detectados, no personas únicas. Solo se registra mientras el analizador recibe y procesa la cámara; una hora sin registros no demuestra que no pasara nadie. La hora actual puede estar incompleta.</p>
 </main>
+<dialog id="evidencia-zoom"><button type="button" id="evidencia-cerrar">Cerrar</button><img id="evidencia-img" alt="Evidencia ampliada"></dialog>
 </body></html>
