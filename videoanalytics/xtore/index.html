@@ -9,11 +9,11 @@
   <meta name="admiranext-agent" content="OraculoMacMini">
   <title>Xtore · Analítica de vídeo · Admira.tv</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./xtore.css?v=directo-1">
+  <link rel="stylesheet" href="./xtore.css?v=invisible-1">
   <link rel="stylesheet" href="/admira-frame.css?v=03.12.2026.r4.1353">
   <script src="/admira-nav.js?v=03.12.2026.r4.1353" data-active="apps" data-title="Xtore · Preparar demo" defer></script>
   <script src="/admira-frame.js?v=03.12.2026.r4.1353" defer></script>
-  <script type="module" src="./xtore.mjs?v=hub-hls-1"></script>
+  <script type="module" src="./xtore.mjs?v=volcado-invisible-1"></script>
   <script type="module" src="./philips-preview.mjs?v=5"></script>
   <script type="module" src="./horas-boton.mjs?v=2"></script>
 </head>
@@ -33,6 +33,7 @@
         <button id="mupi-philips" type="button" aria-pressed="false">Solo Philips07</button>
         <button id="mupi-both" type="button" aria-pressed="false">Ver ambas</button>
         <button id="predator-toggle" type="button" aria-pressed="false">Modo Depredador</button>
+        <button id="invisible-toggle" type="button" aria-pressed="false" title="Las personas se vuelven transparentes: se ve el fondo a través de ellas">Modo invisible</button>
         <button id="horas-open" type="button" title="Abre los pasos por horas en una ventana aparte">Pasos por horas</button>
         <span id="mupi-status" class="small" role="status"></span>
       </div>
@@ -43,6 +44,7 @@
         <p id="analysis-assistance-main" role="status" hidden></p>
         <div id="stage" class="stage">
           <canvas id="predator-view" hidden aria-label="Siluetas sintéticas de las personas detectadas"></canvas>
+          <canvas id="invisible-view" hidden aria-label="Vista con las personas transparentes: el fondo se ve a través de ellas"></canvas>
           <video id="scene" muted playsinline aria-label="Pestaña compartida de Digital Twin"></video>
           <div id="empty-scene" class="empty-scene"><span class="scene-mark" aria-hidden="true">⌗</span><h2>Tu Xtore, conectada.</h2><p>La escena real aparecerá aquí al compartir la pestaña.<br>No hay vídeo ni detecciones simuladas.</p><span class="small">Chrome de escritorio · sesión de IEU necesaria</span></div>
           <div id="tablet" hidden aria-label="Player virtual sobre el iPad"><canvas id="tablet-canvas" width="640" height="480"></canvas><div id="tablet-tracking" hidden aria-hidden="true"></div></div>

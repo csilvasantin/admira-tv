@@ -66,3 +66,12 @@ test('la caché del ticket evita pedir al hub en cada petición',async()=>{
   await call('index.m3u8',{impl});await call('index.m3u8',{impl});
   assert.equal(calls.filter(u=>u.endsWith('/hub/mcp')).length,1);
 });
+
+test('las referencias selladas son estables entre recargas (sin parpadeo en negro)',async()=>{
+  const {sealRef}=await import('./[[ruta]].js');
+  const a=await sealRef(SECRET,'media.m3u8?session=abc');
+  const b=await sealRef(SECRET,'media.m3u8?session=abc');
+  assert.equal(a,b);
+  assert.notEqual(a,await sealRef(SECRET,'media.m3u8?session=abd'));
+  assert.equal(await openRef(SECRET,a),'media.m3u8?session=abc');
+});
