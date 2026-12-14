@@ -468,6 +468,67 @@ def avisar(resultados, total):
     try: print('ENVIADO %d/%d' % (ok, total), flush=True)
     except Exception: pass
 
+CONFIRMAR_S = 14   # Carlos 14-dic-2026 (t1324u): «enviada» solo si el player lo confirma; encolada no es enviada.
+
+def _id_de_num(num):
+    try:
+        for i in (traer('https://admira.tv/api/terminator-catalog', espera=6).get('items') or []):
+            if i.get('num') == int(num): return str(i.get('id') or '')
+    except Exception: pass
+    return ''
+
+def _acuse(pantalla, action):
+    if not action: return None
+    for host in CMD:
+        try:
+            d = traer(host + '/ack?id=' + urllib.parse.quote(pantalla) + '&action=' + urllib.parse.quote(str(action)), espera=4)
+            if d.get('seen'): return str((d.get('ack') or {}).get('status') or '')
+            return None
+        except Exception: continue
+    return None
+
+def _ahora(pantalla):
+    try: return traer('https://api.admira.store/signage/now?screen=' + urllib.parse.quote(pantalla), espera=4)
+    except Exception: return None
+
+def confirmar(resultados, num=None, espera=CONFIRMAR_S, generico=False):
+    """Marca confirmado=True solo si el player lo demuestra: telemetria now-playing con la pieza pedida
+    (o, si esa pantalla no publica telemetria, acuse executed de ESA orden). Encolada no cuenta."""
+    objetivo = _id_de_num(num) if (num is not None and not generico) else ''
+    antes = {}
+    for r in resultados:
+        if isinstance(r, dict) and r.get('screen'):
+            antes[r['screen']] = _ahora(r['screen']) if generico else None
+            r['confirmado'] = False
+    limite = time.time() + espera
+    while True:
+        pendientes = [r for r in resultados if isinstance(r, dict) and r.get('ok') and r.get('screen') and not r.get('confirmado')]
+        for r in pendientes:
+            p = r['screen']
+            now = _ahora(p)
+            item = (now or {}).get('item') or None
+            telemetria = bool(item)
+            if generico:
+                bucle = ((item or {}).get('sinc') or {}).get('bucle')
+                previo = ((antes.get(p) or {}).get('item') or {})
+                if telemetria and not bucle and (not previo or item.get('id') != previo.get('id') or ((previo.get('sinc') or {}).get('bucle'))):
+                    r['confirmado'] = True; r['prueba'] = 'telemetria'
+            elif telemetria:
+                bucle = (item.get('sinc') or {}).get('bucle') or {}
+                if (objetivo and str(item.get('id')) == objetivo) or (num is not None and str(bucle.get('num')) == str(int(num))):
+                    r['confirmado'] = True; r['prueba'] = 'telemetria'
+            if not r['confirmado'] and not telemetria:
+                if _acuse(p, r.get('action')) == 'executed':
+                    r['confirmado'] = True; r['prueba'] = 'acuse'
+        if not pendientes or all(r.get('confirmado') for r in pendientes) or time.time() >= limite: break
+        time.sleep(1)
+    return resultados
+
+def avisar_confirmado(resultados, total):
+    ok = sum(1 for r in resultados if isinstance(r, dict) and r.get('confirmado'))
+    try: print('ENVIADO %d/%d' % (ok, total), flush=True)
+    except Exception: pass
+
 def comprobar_previos(pantallas, num=None):
     """Compara la lista que pinta el XL con la lista efectiva y la caché de cada player."""
     if not pantallas:
@@ -586,7 +647,9 @@ def saltar(num, a):
         if pendientes:
             for r in resultados:
                 if isinstance(r, dict) and r.get('screen') in pendientes: r['descarga_sin_confirmar'] = True
-        avisar(resultados, total)
+        # 14-dic-2026 (Carlos t1324u): ENVIADO cuenta solo las pantallas que confirman.
+        confirmar(resultados, int(num))
+        avisar_confirmado(resultados, total)
         return resultados
     sincronizados = [p for e, p in destinos if e in a.get('sincro', []) and p not in a.get('bucle', [])]
     hecho = salida_programada(int(num), sincronizados, a) if len(sincronizados) > 1 else []
@@ -635,8 +698,10 @@ def generico(a):
     if not pantallas: avisar([], 0); return []
     with ThreadPoolExecutor(max_workers=len(pantallas)) as workers:
         resultados = list(workers.map(lambda p: orden(p, 'generico'), pantallas))
-    avisar(resultados, len(pantallas))
-    return [dict(r or {}, screen=p) for r, p in zip(resultados, pantallas)]
+    resultados = [dict(r or {}, screen=p) for r, p in zip(resultados, pantallas)]
+    confirmar(resultados, generico=True)
+    avisar_confirmado(resultados, len(pantallas))
+    return resultados
 
 def hackeo_reproducible():
     """Admite solo una URL de emisión accesible sin la sesión del operador."""

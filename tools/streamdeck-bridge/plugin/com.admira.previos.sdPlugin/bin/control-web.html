@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stream Deck XL · AdmiraNeXT01</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#101214;color:#f4f4f4;font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px}
+  main{width:min(850px,100%)}
+  h1{font-size:clamp(1.1rem,3vw,1.65rem);margin:0 0 12px}
+  #deck{display:grid;grid-template-columns:repeat(8,1fr);gap:clamp(3px,1vw,11px);background:#202124;padding:clamp(12px,3vw,32px);border-radius:18px;box-shadow:0 8px 20px #0009}
+  .tecla{aspect-ratio:1;border:1px solid #3a3b40;border-radius:9px;min-width:0;background-color:#090b10;background-size:800% 400%;color:inherit}
+  .tecla:enabled{cursor:pointer}.tecla:enabled:hover,.tecla:focus-visible{outline:2px solid #91e3ff;outline-offset:2px}
+  .tecla:active{transform:translateY(2px)}
+  #deck.sala .tecla{background-image:none!important;background-color:#17152a;border-color:#625d7a;padding:2px;overflow-wrap:anywhere}
+  #deck.sala .tecla:enabled{border-color:#b8a9ff}
+  #deck.sala .tecla:empty{visibility:hidden}
+  .tecla b,.tecla small{display:block;font-size:clamp(.54rem,1.65vw,.9rem);line-height:1.15}
+  .tecla small{color:#d4cbf7;margin-top:4px;font-weight:400}
+  #estado,#respuesta{min-height:1.5em;margin:10px 0}
+</style>
+<main>
+  <h1>Stream Deck XL · AdmiraNeXT01</h1>
+  <button id="autorizar" type="button" hidden>Autorizar el control desde AInimation</button>
+  <p id="estado">Conectando…</p>
+  <div id="deck" role="group" aria-label="Teclas del Stream Deck"></div>
+  <p id="respuesta" role="status"></p>
+</main>
+<script src="/control-web-client.js" defer></script>
+</html>
