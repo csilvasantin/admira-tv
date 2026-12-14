@@ -18,7 +18,8 @@ function player({ screen = 'p7-mupi', source = { screen: 'xtore-virtual-zapatill
     get textContent() { return this.children.map(node => node.textContent ?? node).join(''); },
     replaceChildren(fragment) { this.children = fragment.children; this.writes++; },
   };
-  const nodes = { cartelaCalle: box, cartelaCalleTotales: totals, cartelaCalleAhora: now, cartelaCalleFecha: date };
+  const aviso = { hidden: true, textContent: '' };
+  const nodes = { cartelaCalleAviso: aviso, cartelaCalle: box, cartelaCalleTotales: totals, cartelaCalleAhora: now, cartelaCalleFecha: date };
   const remote = {};
   const timers = new Map(), intervals = new Map(), requests = [];
   const document = {
@@ -37,7 +38,7 @@ function player({ screen = 'p7-mupi', source = { screen: 'xtore-virtual-zapatill
   let id = 0;
   const context = {
     AbortController, document, AUD_REMOTE: remote, $: key => nodes[key],
-    Date: { now: () => Date.parse(instant) },
+    Date: { now: () => Date.parse(instant), parse: Date.parse },
     XTORE_PARENT: parent, scr: { screen },
     window: { AdmiraPlayerPairing: { source }, addEventListener(name, fn) { this[name] = fn; } },
     qs: new URLSearchParams(search),
@@ -48,7 +49,7 @@ function player({ screen = 'p7-mupi', source = { screen: 'xtore-virtual-zapatill
     clearInterval: key => intervals.delete(key),
   };
   runInNewContext(pairedCode + cartelaCode + '\nstartCartelaCalle();', context);
-  return { box, totals, now, date, remote, requests, timers, intervals, document, window: context.window, setInstant: value => { instant = value; } };
+  return { box, totals, now, date, aviso, remote, requests, timers, intervals, document, window: context.window, setInstant: value => { instant = value; } };
 }
 
 test('cartela visible únicamente en el Philips07 emparejado, con opción para ocultarla', () => {
@@ -317,4 +318,23 @@ test('el modo limpio mantiene un solo sondeo y otras pantallas sin modo limpio n
   assert.equal(unpaired.intervals.length, 0);
   await unpaired.context.kioskVersionCheck();
   assert.equal(unpaired.requests.length, 0);
+});
+
+test('la cartela avisa solo cuando pasos-hoy señala una parada en horario', async () => {
+  const p = player();
+  const tick = [...p.intervals.values()][0].fn;
+  assert.equal(p.aviso.hidden, true);
+  for (const [index, [estado, aviso, ultimoLatido, label]] of [
+    ['parado', 'analisis_parado', '2026-12-11T10:17:00Z', '⚠ Análisis de la cámara parado desde 11:17'],
+    ['analizando', null, null, null],
+    ['parado', 'analisis_parado', null, '⚠ Análisis de la cámara parado hoy'],
+    ['desconocido', null, null, null],
+    ['parado', null, null, null],
+  ].entries()) {
+    if (index) tick();
+    p.requests[index].resolve(success({ ...counts, aviso, analisis: { estado, ultimoLatido } }));
+    await flush();
+    assert.equal(p.aviso.hidden, !label);
+    if (label) assert.equal(p.aviso.textContent, label);
+  }
 });
