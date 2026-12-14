@@ -254,14 +254,14 @@ test('a metadata timeout leaves a connected source with no delayed auto-start wh
   assert.equal(f.get('analyze').disabled,false);assert.equal(f.detections.length,0);
   await f.get('analyze').emit('click');assert.equal(f.detections.length,1);assert.equal(f.captures.length,1);
 });
-test('a picker-induced hidden page retains the request but waits for available video before analysis',async t=>{
+test('a picker-induced hidden page starts analysis while hidden (background analysis, 14-12-2026)',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   const f=await fixture({slowCapture:true,storage:savedFraming()}),starting=f.get('analyze').emit('click');
   f.doc.hidden=true;await f.doc.emit('visibilitychange');assert.equal(f.get('analyze').textContent,'Conectando cámara…');
   f.finishCapture();await starting;
-  assert.equal(f.track.stopped,false);assert.equal(f.detections.length,0);assert.match(f.get('analysis-health').textContent,/reanudación automática/);
+  assert.equal(f.track.stopped,false);assert.equal(f.detections.length,1);
   f.doc.hidden=false;await f.doc.emit('visibilitychange');f.get('scene').currentTime++;t.mock.timers.tick(500);await flush();
-  assert.equal(f.detections.length,1);assert.equal(f.captures.length,1);
+  assert.equal(f.captures.length,1);
 });
 test('demo starts with saved framing even when dimensions first arrive after the metadata timeout',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
@@ -526,21 +526,20 @@ test('late model load after disconnect never resumes analysis',async()=>{
   assert.equal(f.get('connection').textContent,'Cámara sin conectar');assert.equal(f.get('scene').srcObject,null);
   assert.equal(f.get('connect').disabled,false);
 });
-test('hidden view pauses and ignores an in-flight inference',async()=>{
+test('hidden view keeps analyzing and counts the in-flight inference (background analysis, 14-12-2026)',async()=>{
   const f=await fixture();await f.get('connect').emit('click');await f.calibrate();await f.get('analyze').emit('click');
   assert.equal(f.get('connection').textContent,'Analizando');
   f.doc.hidden=true;await f.doc.emit('visibilitychange');f.finishDetection();await Promise.resolve();
-  assert.equal(f.get('connection').textContent,'Pestaña conectada');
-  assert.equal(f.get('capture-canvas').hidden,true);assert.equal(f.get('event-counter').textContent,'0 pasos');
+  assert.equal(f.get('connection').textContent,'Analizando');
   await f.get('stop').emit('click');
 });
-test('returning from hidden resumes only the previously active analysis and only on a fresh frame',async t=>{
+test('hidden tab keeps analysing on fresh frames; manual pause stays off across hide and show (background analysis, 14-12-2026)',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   const f=await fixture();await f.get('connect').emit('click');await f.calibrate();await f.get('analyze').emit('click');
   f.doc.hidden=true;await f.doc.emit('visibilitychange');f.finishDetection();await new Promise(resolve=>setImmediate(resolve));
-  f.get('scene').currentTime++;t.mock.timers.tick(1000);await new Promise(resolve=>setImmediate(resolve));assert.equal(f.detections.length,1);
+  f.get('scene').currentTime++;t.mock.timers.tick(1000);await new Promise(resolve=>setImmediate(resolve));assert.equal(f.detections.length,2);
   f.doc.hidden=false;await f.doc.emit('visibilitychange');t.mock.timers.tick(500);await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(f.get('connection').textContent,'Analizando');assert.equal(f.detections.length,2);assert.equal(f.get('count-person').textContent,'0');
+  assert.equal(f.get('connection').textContent,'Analizando');assert.equal(f.get('count-person').textContent,'0');
   await f.get('analyze').emit('click');f.finishDetection();await new Promise(resolve=>setImmediate(resolve));
   f.doc.hidden=true;await f.doc.emit('visibilitychange');f.doc.hidden=false;await f.doc.emit('visibilitychange');f.get('scene').currentTime++;t.mock.timers.tick(2000);
   assert.equal(f.detections.length,2);assert.equal(f.get('analyze').textContent,'Iniciar análisis');
@@ -642,14 +641,17 @@ test('recovery waits for an old inference; late detections are discarded and dis
   await f.track.emit('unmute');f.get('scene').currentTime++;t.mock.timers.tick(2000);await new Promise(resolve=>setImmediate(resolve));
   assert.equal(f.detections.length,2);assert.equal(f.get('connection').textContent,'Cámara sin conectar');
 });
-test('recovery retries a browser-paused source only while visible and requested, never granting a new capture',async t=>{
+test('recovery retries a browser-paused source even while hidden when requested, never granting a new capture',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});let now=0;t.mock.method(performance,'now',()=>now);
   const f=await fixture();await f.get('connect').emit('click');await f.calibrate();await f.get('analyze').emit('click');
   const scene=f.get('scene');let plays=0;scene.paused=true;scene.play=async()=>{plays++;scene.paused=false;};
   f.doc.hidden=true;await f.doc.emit('visibilitychange');f.finishDetection();await new Promise(resolve=>setImmediate(resolve));
   now+=1000;t.mock.timers.tick(1000);await new Promise(resolve=>setImmediate(resolve));assert.equal(plays,0);
-  f.doc.hidden=false;await f.doc.emit('visibilitychange');now+=500;t.mock.timers.tick(500);await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(plays,1);assert.equal(f.detections.length,1);
+  // Sin fotogramas nuevos durante más de 3 s se suspende y la recuperación reanuda el vídeo aunque la pestaña siga oculta.
+  for(let i=0;i<10&&plays===0;i++){scene.currentTime+=0;now+=500;t.mock.timers.tick(500);await new Promise(resolve=>setImmediate(resolve));}
+  assert.equal(plays,1);
+  f.doc.hidden=false;await f.doc.emit('visibilitychange');scene.currentTime++;now+=500;t.mock.timers.tick(500);await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(f.detections.length>=1);
   scene.currentTime++;now+=500;t.mock.timers.tick(500);await new Promise(resolve=>setImmediate(resolve));assert.equal(f.detections.length,2);
   await f.track.emit('mute');f.finishDetection();await new Promise(resolve=>setImmediate(resolve));await f.get('analyze').emit('click');
   scene.paused=true;await f.track.emit('unmute');now+=3000;t.mock.timers.tick(3000);await new Promise(resolve=>setImmediate(resolve));assert.equal(plays,1);

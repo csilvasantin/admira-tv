@@ -82,6 +82,7 @@ test('el botón «Pasos por horas» va junto a Modo Depredador y abre una ventan
   assert.match(read('../../../videoanalytics/xtore/index.html'), /id="predator-toggle"[^\n]+Modo Depredador<\/button>\s+<button id="horas-open"/);
   assert.match(read('../../../videoanalytics/xtore/index.html'), /horas-boton\.mjs/);
   const boton = read('../../../videoanalytics/xtore/horas-boton.mjs');
-  assert.match(boton, /window\.open\('\/videoanalytics\/horas\/', 'videoanalytics-horas', 'popup=yes/);
+  assert.match(boton, /window\.open\('\/videoanalytics\/horas\/', 'videoanalytics-horas', rasgos/);
+  assert.match(boton, /popup=yes/);
   assert.doesNotMatch(boton, /location\.(href|assign)/);
 });

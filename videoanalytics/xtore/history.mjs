@@ -11,7 +11,7 @@ const eventKeys=event=>event&&['id','kind','at','source'].every(key=>key in even
 // Only acknowledged server rows are displayed as saved. No browser storage.
 export class HistoryClient{
   constructor({fetchImpl=(...args)=>fetch(...args),now=()=>Date.now(),id=()=>crypto.randomUUID(),onState=()=>{},anonymize=null}={}){
-    Object.assign(this,{fetchImpl,now,id,onState,anonymize});this.pending=[];this.rows=[];this.proof={kind:'',total:0,events:[]};this.proofQueue=[];this.personQueue=[];this.busy=false;this.saved=0;this.error=null;this.lost=0;this.expired=0;this.loaded=false;this.requested=false;this.updatedAt=null;this.from=null;this.to=null;
+    Object.assign(this,{fetchImpl,now,id,onState,anonymize});this.pending=[];this.rows=[];this.proof={kind:'',total:0,events:[]};this.proofQueue=[];this.personQueue=[];this.evidenceQueue=[];this.busy=false;this.saved=0;this.error=null;this.lost=0;this.expired=0;this.loaded=false;this.requested=false;this.updatedAt=null;this.from=null;this.to=null;
   }
   add(events,source='detector'){
     const queued=[];
@@ -26,6 +26,7 @@ export class HistoryClient{
   }
   discardImages(){
     this.proofQueue=[];
+    this.evidenceQueue=[];
     this.personQueue=[];
   }
   queueProof(id,jpeg){
@@ -38,6 +39,13 @@ export class HistoryClient{
     if(typeof jpeg!=='string'||jpeg.length<40||jpeg.length>60000)return false;
     if(this.personQueue.length>=20)this.personQueue.shift();
     this.personQueue.push({id,jpeg,tries:0});
+    return true;
+  }
+  // Evidencias de vehículos (Carlos, 14-12-2026): fotograma con fecha, hora y clase grabadas.
+  queueEvidence(id,jpeg){
+    if(typeof jpeg!=='string'||jpeg.length<40||jpeg.length>200000)return false;
+    if(this.evidenceQueue.length>=40)this.evidenceQueue.shift();
+    this.evidenceQueue.push({id,jpeg,tries:0});
     return true;
   }
   async request(url,options={}){
@@ -66,6 +74,11 @@ export class HistoryClient{
         for(const item of this.proofQueue.filter(item=>ids.has(item.id))){
           if(!this.proofQueue.includes(item))continue;
           try{await this.request('/videoanalytics/api/proof',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,jpeg:item.jpeg})});this.proofQueue=this.proofQueue.filter(queued=>queued.id!==item.id);}catch{/* the passage is saved; the crop can retry */ }
+        }
+        for(const item of this.evidenceQueue.filter(queued=>ids.has(queued.id))){
+          if(!this.evidenceQueue.includes(item))continue;
+          try{await this.request('/videoanalytics/api/evidencias',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,jpeg:item.jpeg})});this.evidenceQueue=this.evidenceQueue.filter(q=>q!==item);}
+          catch{item.tries++;if(item.tries>=10)this.evidenceQueue=this.evidenceQueue.filter(q=>q!==item);/* el paso ya está guardado; la evidencia puede reintentarse */}
         }
         for(const item of this.personQueue.filter(queued=>ids.has(queued.id))){
           if(!this.personQueue.includes(item))continue;
