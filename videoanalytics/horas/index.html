@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#090e14">
+<title>Pasos por horas · Puerta Cam · Admira.tv</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://admira.tv/videoanalytics/horas/">
+<link rel="stylesheet" href="./horas.css">
+<script type="module" src="./horas.mjs"></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/">Admira<span>.</span>tv</a><nav aria-label="Navegación"><a href="/videoanalytics/xtore/">Analizador Xtore</a><a href="/videoanalitics/estadisticas/">Estadísticas</a></nav></header>
+<main>
+<header class="heading">
+  <div><p class="eyebrow">VIDEO ANALYTICS · PUERTA CAM · SANTA ROSA</p><h1>Pasos por horas.</h1><p class="intro">Personas, coches, motos, bicis y demás clases que han pasado por delante de la cámara, hora a hora.</p></div>
+  <span id="estado" class="badge" role="status">Consultando…</span>
+</header>
+<p id="aviso" class="aviso" role="alert" hidden></p>
+<form id="filters" class="filters" aria-label="Elegir día">
+  <button id="prev" type="button" aria-label="Día anterior">‹</button>
+  <label>Día<input id="day" type="date" required></label>
+  <button id="next" type="button" aria-label="Día siguiente">›</button>
+  <button id="today" type="button">Hoy</button>
+  <span class="muted">Hora de Madrid · se actualiza cada 60 s</span>
+</form>
+<section id="totals" class="totals" aria-label="Totales del día"></section>
+<section class="panel" aria-labelledby="chart-title">
+  <div class="panel-head"><h2 id="chart-title">Por hora</h2><ul id="legend" class="legend" aria-label="Clases"></ul></div>
+  <div id="chart" class="chart" role="img" aria-label="Gráfico de pasos por hora"></div>
+</section>
+<section class="panel" aria-labelledby="table-title">
+  <h2 id="table-title">Detalle por hora</h2>
+  <div class="table-scroll"><table><caption id="caption">Pasos guardados por hora de Madrid</caption><thead><tr id="head"></tr></thead><tbody id="rows"></tbody><tfoot><tr id="foot"></tr></tfoot></table></div>
+</section>
+<p class="notes">Son pasos detectados, no personas únicas. Solo se registra mientras el analizador recibe y procesa la cámara; una hora sin registros no demuestra que no pasara nadie. La hora actual puede estar incompleta.</p>
+</main>
+</body></html>
