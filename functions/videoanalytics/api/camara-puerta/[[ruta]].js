@@ -52,8 +52,15 @@ async function aesKey(secret){
   const material=await crypto.subtle.digest('SHA-256',enc.encode('admira-tv/camara-puerta/refs/v1|'+secret));
   return crypto.subtle.importKey('raw',material,{name:'AES-GCM'},false,['encrypt','decrypt']);
 }
+// IV determinista (HMAC de la referencia): la misma referencia da siempre el mismo token. Con IV aleatorio,
+// cada recarga de la lista cambiaba las URL de los segmentos y hls.js daba «media sequence mismatch»,
+// recargaba el flujo y el vídeo parpadeaba en negro cada pocos segundos (Carlos, 14-12-2026).
+async function derivedIv(secret,ref){
+  const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',enc.encode('admira-tv/camara-puerta/iv/v1|'+secret)),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(ref))).slice(0,12);
+}
 export async function sealRef(secret,ref){
-  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const iv=await derivedIv(secret,ref);
   const body=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aesKey(secret),enc.encode(ref)));
   const out=new Uint8Array(iv.length+body.length);out.set(iv);out.set(body,iv.length);
   return b64u(out);

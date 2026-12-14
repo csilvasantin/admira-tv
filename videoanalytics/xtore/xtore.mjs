@@ -14,6 +14,7 @@ import {CalibrationPresetStore,compatiblePreset} from './preset.mjs?v=audience-s
 import {TrackingOverlay} from './tracking-overlay.mjs?v=track-id-2';
 import {installPredatorView} from './predator-view.mjs';
 import {installCleanStreetUI} from './clean-street-ui.mjs?v=track-id-2';
+import {installInvisibleView} from './invisible-view.mjs';
 import {installScooterTracks} from './scooter-tracks.mjs';
 import {VaProducer} from './va-producer.mjs?v=va-producer-1';
 
@@ -158,14 +159,23 @@ async function anonymizePerson(item){
 }
 const history=installHistoryUI({document,onState:value=>xpace.history(value),anonymize:anonymizePerson});
 const scooterTracks=installScooterTracks({document,onConfirm:events=>{passages.add(events);renderCounts();queueHistory(events,'manual');}});
+let invisible=null;
 const cleanStreet=installCleanStreetUI({document,getPassages:()=>passages.counts,onToggle:enabled=>{
+  // «H · Ocultar personas» apagado a mano también apaga el Modo invisible, que se apoya en esa vista.
+  if(!enabled&&invisible?.enabled)invisible.setEnabled(false);
   xpace.cameraOff();previewVideoTime=-1;
   clearCapture();
   $('capture-empty').textContent=enabled?'Vídeo original en directo en el iPad':'Esperando un paso confirmado';
 }});
+invisible=installInvisibleView({document,onToggle:enabled=>{
+  if(enabled&&predator.enabled)predator.setEnabled(false);
+  if(cleanStreet.enabled!==enabled)cleanStreet.setEnabled(enabled);
+  controls();
+}});
 const predator=installPredatorView({
   button:$('predator-toggle'), canvas:$('predator-view'), stage,
   onToggle:enabled=>{
+    if(enabled&&invisible.enabled)invisible.setEnabled(false);
     if(enabled&&cleanStreet.enabled)cleanStreet.setEnabled(false);
     cleanStreet.reset();
     clearCapture();
@@ -247,6 +257,7 @@ function controls(){
   $('connect').disabled=connected||busy||!!captureRequest;
   $('stop').disabled=!connected&&!captureRequest;
   $('hide-people').disabled=predator.enabled||!connected||!roiReady||!!calibration;
+  $('invisible-toggle').disabled=predator.enabled?false:(!connected||!roiReady||!!calibration);
   $('add-scooter').disabled=!connected;
   for(const id of ['set-roi','set-tablet','set-signage','edit-coordinates','set-direction'])$(id).disabled=!connected;
   // Playback owns its browser instance, independently of the captured video.
@@ -784,6 +795,7 @@ async function loop(token){
       }else if(!capturedPrivately){
         if(events.length)showCapture(events);
         cleanStreet.update(frame,predictions,tracker.visible(performance.now()),now);
+        invisible.render();
       }
     }
     const observedNow=performance.now(),visible=tracker.visible(observedNow);

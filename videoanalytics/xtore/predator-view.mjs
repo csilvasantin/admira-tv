@@ -34,14 +34,17 @@ export function installPredatorView({button, canvas, stage, onToggle}) {
     drawGrid(context, canvas.width, canvas.height);
   }
 
-  button.addEventListener('click', () => {
-    enabled = !enabled;
+  function setEnabled(value) {
+    value = !!value;
+    if (value === enabled) return;
+    enabled = value;
     button.setAttribute('aria-pressed', String(enabled));
     stage.classList.toggle('predator-active', enabled);
     canvas.hidden = !enabled;
     reset();
     onToggle(enabled);
-  });
+  }
+  button.addEventListener('click', () => setEnabled(!enabled));
 
   function update(predictions, frameWidth, frameHeight, roi, capturedAt) {
     if (!enabled) return;
@@ -69,5 +72,5 @@ export function installPredatorView({button, canvas, stage, onToggle}) {
     timer = setTimeout(reset, 1500);
   }
 
-  return {get enabled() { return enabled; }, reset, update};
+  return {get enabled() { return enabled; }, setEnabled, reset, update};
 }
