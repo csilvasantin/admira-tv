@@ -32,7 +32,7 @@ function igual(a, b) {
 
 // Sube con cada despliegue: el Worker se la pasa al DO y el DO se reinicia solo si la suya es más vieja
 // (tras desplegar, el DO de PC-COCINA siguió dos veces con el código viejo el 6-nov-2026).
-export const VERSION = '2026-12-02.1-demo';
+export const VERSION = '2026-12-14.1-ojos';
 export const INDICE = 'https://stock.admira.store/stock/index.json';
 export const AUTOMATICO_MS = 30000;
 const MARCAS = { modos: 'con-secuencia', luces: 'con-galahad', secuencia: 'con-cada', tags: 'con-automatico', demo: 'con-previo' };
@@ -42,7 +42,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/salud') return json({ ok: true, servicio: 'supercomputer-pc-cocina', ...MARCAS, version: VERSION, automatico: automaticoActivo(env) });
-    const maquina = url.pathname === '/maquina' || (url.pathname === '/streamdeck' && request.method === 'POST');
+    // 14-dic-2026 (Carlos): ojos remotos del 05 = su webcam mirando los ventiladores. La sube el propio 05 (POST /ojos, Bearer MAQUINA_KEY).
+    const maquina = url.pathname === '/maquina' || (url.pathname === '/streamdeck' && request.method === 'POST')
+      || (url.pathname === '/ojos' && request.method === 'POST');
     const ok = maquina
       ? igual((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), env.MAQUINA_KEY)
       : igual(request.headers.get('x-proxy-key'), env.PROXY_KEY);
@@ -58,7 +60,7 @@ export class Supercomputer extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.env = env;
-    this.informe = null; this.visto = 0; this.miniaturas = new Map(); this.sd = null;
+    this.informe = null; this.visto = 0; this.miniaturas = new Map(); this.sd = null; this.ojos = null;
     this.revisado = 0; this.revisando = null; this.error = '';
   }
 
@@ -131,6 +133,24 @@ export class Supercomputer extends DurableObject {
         return json({ ok: true, ahora, deseado: await this.deseado(), informe: this.informe, visto: this.visto,
           enLinea: ahora - this.visto < 15000, miniaturas: [...this.miniaturas.keys()], ...MARCAS, version: VERSION,
           automatico: await this.resumenAutomatico(), demo: resumenDemo(await this.ctx.storage.get('demo')) });
+      }
+      // Ojos remotos del 05 (webcam Creative del PC-Cocina mirando los ventiladores): solo el último fotograma, en memoria.
+      if (url.pathname === '/ojos' && metodo === 'POST') {
+        const buf = new Uint8Array(await request.arrayBuffer());
+        if (!buf.byteLength) return json({ ok: false, error: 'vacio' }, 400);
+        if (buf.byteLength > 900000) return json({ ok: false, error: 'too_large' }, 413);
+        if (!(buf[0] === 0xff && buf[1] === 0xd8)) return json({ ok: false, error: 'no_jpeg' }, 415);
+        this.ojos = { bytes: buf, at: Date.now() };
+        return json({ ok: true, bytes: buf.byteLength, at: this.ojos.at });
+      }
+      if (url.pathname === '/ojos.jpg' && metodo === 'GET') {
+        const o = this.ojos;
+        if (!o) return json({ ok: false, error: 'sin_imagen' }, 404);
+        return new Response(o.bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store', 'x-ojos-at': String(o.at), 'x-ojos-edad': String(Date.now() - o.at) } });
+      }
+      if (url.pathname === '/ojos' && metodo === 'GET') {
+        const o = this.ojos;
+        return json({ ok: true, hayFrame: !!o, at: o ? o.at : null, edadMs: o ? Date.now() - o.at : null, ahora: Date.now() });
       }
       const mini = /^\/miniatura\/([1-9])\.jpg$/.exec(url.pathname);
       if (mini && metodo === 'GET') {
