@@ -93,3 +93,7 @@ html.af-on .workspace{display:block}.workspace .viewer{position:relative;top:aut
   font-size: 1.15rem;
   font-weight: 700;
 }
+
+/* Botón «Directo» junto a «Preparación pendiente» (Carlos, 14-12-2026). */
+.demo-actions #directo-toggle{margin-left:0}
+.demo-actions #directo-toggle[aria-pressed=true]{border-color:#52e8a4;color:#52e8a4}

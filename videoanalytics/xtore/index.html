@@ -9,11 +9,11 @@
   <meta name="admiranext-agent" content="OraculoMacMini">
   <title>Xtore · Analítica de vídeo · Admira.tv</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./xtore.css?v=analysis-heartbeat-1">
+  <link rel="stylesheet" href="./xtore.css?v=directo-1">
   <link rel="stylesheet" href="/admira-frame.css?v=03.12.2026.r4.1353">
   <script src="/admira-nav.js?v=03.12.2026.r4.1353" data-active="apps" data-title="Xtore · Preparar demo" defer></script>
   <script src="/admira-frame.js?v=03.12.2026.r4.1353" defer></script>
-  <script type="module" src="./xtore.mjs?v=background-analysis-1"></script>
+  <script type="module" src="./xtore.mjs?v=hub-hls-1"></script>
   <script type="module" src="./philips-preview.mjs?v=5"></script>
   <script type="module" src="./horas-boton.mjs?v=2"></script>
 </head>
@@ -24,7 +24,7 @@
       <span id="connection" class="badge">Cámara sin conectar</span>
     </header>
     <section class="demo-setup" aria-label="Preparar demo Xtore">
-      <div class="demo-actions"><button id="prepare-demo" class="primary">Preparar demo</button><button id="demo-share">Compartir Puerta Cam</button><span id="demo-ready" class="badge" role="status">Preparación pendiente</span></div>
+      <div class="demo-actions"><button id="prepare-demo" class="primary">Preparar demo</button><button id="demo-share">Compartir Puerta Cam</button><span id="demo-ready" class="badge" role="status">Preparación pendiente</span><button id="directo-toggle" type="button" aria-pressed="false" title="Ver y analizar la Puerta Cam de Sneaker Xtore en directo desde el hub de Digital Twin, sin compartir pestaña">Directo</button></div>
       <ol class="demo-checks" aria-label="Estado de la demo"><li id="demo-check-camera">○ Cámara</li><li id="demo-check-framing">○ Encuadre</li><li id="demo-check-detector">○ Detector</li><li id="demo-check-player">○ Player</li><li id="demo-check-audio">○ Sonido habilitado</li></ol>
       <p id="demo-next" role="status">Abre Puerta Cam y comparte esa pestaña.</p>
       <p id="demo-open-status" class="small">El detector se prepara al entrar. Para conectar Puerta Cam, abre Digital Twin con Preparar demo y elige su pestaña al compartir.</p>
