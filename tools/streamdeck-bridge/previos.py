@@ -578,7 +578,11 @@ def saltar(num, a):
             avisar([], total)
             return estado
         pendientes = [r['screen'] for r in estado if not r.get('ok')]
-        resultados = salida_programada(int(num), pantallas, a, preparados=True, revision=revision)
+        # 14-dic-2026: los players instalados ya no ejecutan playat-N-T (probado en 02 y 04: la orden queda en la
+        # cola y la pantalla no cambia), mientras que loop<N> sí cambia la pieza y la deja en bucle. Se manda loop<N>.
+        with ThreadPoolExecutor(max_workers=len(pantallas)) as workers:
+            res = list(workers.map(lambda pantalla: orden(pantalla, 'loop%d' % int(num)), pantallas))
+        resultados = [dict(r or {}, screen=p) for r, p in zip(res, pantallas)]
         if pendientes:
             for r in resultados:
                 if isinstance(r, dict) and r.get('screen') in pendientes: r['descarga_sin_confirmar'] = True
