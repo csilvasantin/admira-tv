@@ -21,7 +21,11 @@ export function mismaEscena(a, b) {
 // `actual` = escena deseada ahora (o null); `demo` = escena de la demo ya normalizada; `guardado` = lo que hubiera en 'demo'.
 export function activar({ actual, demo, guardado, ahora, por }) {
   if (guardado?.activa) {
-    return { guardar: { ...guardado, demo, por, repetida: (guardado.repetida || 0) + 1 }, aplicar: demo, resultado: 'ya_activa' };
+    // 14-dic-2026 (Entreno de consejero, Carlos): si la demo se activó antes de existir la instantánea (AdmiraNeXT01,
+    // conPrevio=false) y ahora se cambia a OTRA escena de demo (p. ej. el entreno de Jobs), lo que se ve ahora pasa a ser
+    // «lo de antes», para que Desactivar siempre devuelva la playlist anterior. Si ya había instantánea, no se toca.
+    const previo = !guardado.previo && actual && !mismaEscena(actual, demo) ? actual : guardado.previo;
+    return { guardar: { ...guardado, previo, demo, por, repetida: (guardado.repetida || 0) + 1 }, aplicar: demo, resultado: 'ya_activa' };
   }
   // Si lo que hay ya es la demo y no hay instantánea (activada con la versión anterior), no se puede saber lo de antes:
   // no se guarda la demo como «previo».
