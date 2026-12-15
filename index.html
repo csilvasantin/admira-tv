@@ -66,17 +66,19 @@
     .hero-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:30px}
     .button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 18px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-weight:800}.button.primary{background:var(--green);border-color:var(--green);color:#04110b}.button:hover{transform:translateY(-1px);border-color:var(--green)}
     section{padding:72px 0}
-    /* En antena ahora: el canal real (/canal), empotrado en limpio, silenciado y en sincro.
-       El iframe es opaco (sandbox sin allow-same-origin): no hereda pantalla ni circuito
-       guardados, así que no se hace pasar por un player. rtb=0 y shot=0 apagan anuncios
-       y capturas. La lista la pone el propio canal y ya da la vuelta sola. */
+    /* Player virtual de portada, aislado de la configuración de los equipos físicos. */
     .onair{padding:18px 0 8px}
     .onair-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
-    .onair-copy{min-width:0}
+    .onair-copy{min-width:0;display:flex;flex:1 1 420px;align-items:baseline;gap:6px 16px;flex-wrap:wrap}
+    #home-position{color:#3df08a;font-variant-numeric:tabular-nums;letter-spacing:0;font-size:.84em}
+    #home-position:empty{display:none}
     .onair-bar h2{display:flex;align-items:center;gap:10px;margin:0;font-size:clamp(22px,3vw,34px);letter-spacing:-.03em;line-height:1.1}
     .onair-dot{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 10px var(--red);flex:none}
-    .onair-note{margin:6px 0 0;color:var(--dim);font-size:14px;max-width:72ch}
+    .onair-note{margin:0;color:var(--dim);font-size:14px;max-width:72ch}
     .onair-stage{position:relative;width:100%;aspect-ratio:16/9;max-height:min(58vh,560px);min-height:180px;background:#000;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+    html.home-expanded{overflow:hidden!important}
+    html.home-expanded #en-antena .shell{z-index:2147483647}
+    html.home-expanded #en-antena .onair-stage,#en-antena .onair-stage:fullscreen{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-height:none;min-height:0;aspect-ratio:auto;border:0;border-radius:0}
     .onair-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;pointer-events:auto}
     .section-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:24px;margin-bottom:28px}.section-head h2{margin:8px 0 0;font-size:clamp(32px,5vw,56px);letter-spacing:-.04em;line-height:1}.section-head p{margin:0;color:var(--dim);max-width:690px}.catalog-count{font:800 12px ui-monospace,monospace;color:var(--green);white-space:nowrap}
     .apps-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
@@ -204,12 +206,62 @@
       <div class="shell">
         <div class="onair-bar">
           <div class="onair-copy">
-            <h2 id="onAirTitle"><span class="onair-dot" aria-hidden="true"></span><span data-es="En antena ahora" data-en="On air now">En antena ahora</span></h2>
-            <p class="onair-note" data-es="Playlist #admira.tv · ← Anterior · Siguiente → · Doble clic para el audio" data-en="#admira.tv playlist · ← Previous · Next → · Double-click to toggle sound">Playlist #admira.tv · ← Anterior · Siguiente → · Doble clic para el audio</p>
+            <h2 id="onAirTitle"><span class="onair-dot" aria-hidden="true"></span><span data-es="Playlist #admira.tv" data-en="#admira.tv playlist">Playlist #admira.tv</span> <span id="home-position" aria-live="polite" aria-atomic="true"></span></h2>
+            <p class="onair-note" data-es="← Anterior · Siguiente → · Doble clic para el audio" data-en="← Previous · Next → · Double-click to toggle sound">← Anterior · Siguiente → · Doble clic para el audio</p>
           </div>
           <a class="button primary" href="/adcelerate/demo/" data-es="Pide una demo" data-en="Request a demo">Pide una demo</a>
         </div>
         <div class="onair-stage">
+          <script id="home-playlist-events">
+            (() => {
+              const stage = document.currentScript.parentElement;
+              const nativeFull = () => (document.fullscreenElement || document.webkitFullscreenElement) === stage;
+              const expanded = () => document.documentElement.classList.contains('home-expanded');
+              function syncSize() {
+                const active = nativeFull() || expanded();
+                // El iframe tiene origen opaco. Solo se envía un booleano a su ventana.
+                stage.querySelector('iframe')?.contentWindow.postMessage({source:'admira-tv-home', expanded:active}, '*');
+              }
+              async function resize(enable) {
+                if (enable === (nativeFull() || expanded())) return syncSize();
+                if (enable) {
+                  // El documento superior conserva el gesto. Algunos visores solo permiten llenar la ventana.
+                  try {
+                    const request = stage.requestFullscreen || stage.webkitRequestFullscreen;
+                    if (request) await request.call(stage);
+                    else document.documentElement.classList.add('home-expanded');
+                  } catch (_) {
+                    document.documentElement.classList.add('home-expanded');
+                  }
+                } else {
+                  document.documentElement.classList.remove('home-expanded');
+                  if (nativeFull()) {
+                    try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+                    catch (_) { /* El navegador también puede haber salido con Escape. */ }
+                  }
+                }
+                syncSize();
+              }
+              document.addEventListener('fullscreenchange',syncSize);
+              document.addEventListener('webkitfullscreenchange',syncSize);
+              window.addEventListener('keydown',e => { if (e.key === 'Escape' && expanded()) resize(false); });
+              window.addEventListener('message', e => {
+                const frame = stage.querySelector('iframe');
+                if (!frame || e.source !== frame.contentWindow || (e.origin !== 'null' && e.origin !== location.origin)) return;
+                const data = e.data;
+                if (data?.source !== 'admira-tv-canal') return;
+                if (data.event === 'home-expand' && typeof data.expanded === 'boolean') return resize(data.expanded);
+                if (data.event !== 'home-position') return;
+                const {current, total} = data;
+                if (!Number.isSafeInteger(current) || !Number.isSafeInteger(total) ||
+                    current < (total ? 1 : 0) || current > total) return;
+                const label = '(' + current + '/' + total + ')';
+                const counter = document.getElementById('home-position');
+                if (counter.textContent !== label) counter.textContent = label;
+                if (expanded() || nativeFull()) syncSize();
+              });
+            })();
+          </script>
           <iframe src="/canal.html?clean=1&amp;muted=1&amp;stream=1&amp;previo=1&amp;playerType=virtual&amp;screen=virtual-portada-admira-tv&amp;mode=local&amp;tag=admira.tv&amp;kiosk=0&amp;fit=contain&amp;rtb=0&amp;shot=0" title="Emisión en directo de #admira.tv. Izquierda, anterior. Derecha, siguiente. Doble clic para activar o silenciar el audio." data-es-title="Emisión en directo de #admira.tv. Izquierda, anterior. Derecha, siguiente. Doble clic para activar o silenciar el audio." data-en-title="Live #admira.tv playlist. Left for previous, right for next. Double-click to toggle sound." allow="autoplay" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
         </div>
       </div>
