@@ -39,6 +39,7 @@ export async function onRequestPost({request,env,waitUntil}){
   if(!screens.length||screens.length>36||(!ids.length&&priority!==3)||ids.length>100||!screens.every(s=>/^[a-z0-9][a-z0-9-]{1,79}$/.test(s))||!ids.every(s=>/^[A-Za-z0-9_-]{1,160}$/.test(s)))return reply({ok:false,error:'invalid_selection'},400);
   const snap=await snapshot(env,waitUntil,true), known=new Set(snap.screens.map(s=>s.screen));
   if(screens.some(s=>!known.has(s)))return reply({ok:false,error:'unknown_screen'},400);
+  if(snap.playlists.some(p=>p.tagOnly && screens.includes(p.screen)))return reply({ok:false,error:'playlist_managed_by_tag'},422);
   if(delivery) {
     if(screens.length!==1||(priority!==3&&ids.length!==1))return reply({ok:false,error:'select_one_destination'},400);
     // Managed venues have a separate scoped writer. The generic distributor may not override them.
