@@ -189,6 +189,20 @@ Con `?ids=` y arranque en frío, el canal puede quedarse en «DESCARGANDO CONTEN
 ya en disco (no se llama a `maybeResumeCold()`). El puente lo detecta y recarga esa página, como haría
 `hardreload`, como mucho una vez por minuto. Reportado en AgoraMatrix; no se parchea `canal.html`.
 
+## Pantallas que se caen del USB (AdmiraNeXT05, 1-dic y 14/15-dic-2026)
+
+Si una pantalla se suelta del USB (WriteFile `0x48F` «el dispositivo no está conectado»; el 1-dic el ventilador 3 de
+AdmiraNeXT05 falló 37.000 envíos seguidos), el descriptor abierto ya no sirve aunque la pantalla vuelva. `TlLcd.reabrir()`
+lo intenta cada 3 s: primero por su ruta y luego entre las rutas libres, hasta dar con la que contesta con el mismo
+puerto·posición. El número del ventilador no cambia y se le vuelven a mandar brillo y giro.
+
+Todos los cierres HID pasan por `cerrar()`: `HIDAsync.close()` es async y, si el dispositivo ya estaba cerrado, rechaza
+(«device is already closed»). Con `try { dev.close() } catch {}` esa promesa queda sin atender y Node tumba el puente
+(AdmiraNeXT05, 14-dic-2026: tres caídas en una mañana desde `reabrir()`).
+
+Cada racha de fallos deja en el log `fan_error` (ventilador, puerto, posición y el error del primer envío fallido),
+`fan_reabierto` si hubo que reabrirlo y `fan_ok` con los fotogramas perdidos cuando vuelve.
+
 ## Protocolo
 
 Pantalla: informe HID de salida `0x02`, 512 bytes: `[0x02, cmd, tamaño total 4 BE, nº de paquete 3 BE,
