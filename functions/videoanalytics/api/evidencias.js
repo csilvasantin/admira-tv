@@ -1,4 +1,5 @@
 import {accessFor, authHeaders, readSession} from '../../_auth-session.js';
+import {readDeviceSession} from '../../_dispositivo-analizador.js';
 import {dayRange} from './pasos-horas.js';
 
 // Evidencias de vehículos · Puerta Cam (Carlos, 14-12-2026): fotograma JPEG del vídeo analizado en el
@@ -35,8 +36,10 @@ export async function onRequest({request,env}){
     const origin=new URL(request.url).origin;
     if(request.method==='POST'&&(request.headers.get('origin')!==origin||request.headers.get('content-type')?.split(';')[0]!=='application/json'))return json({ok:false,error:'origin_or_type'},403);
     const session=await readSession(request,env);
-    if(!session)return json({ok:false,error:'unauthorized'},401);
-    if(!(await accessFor(env,session.email,'admira-tv',true)).allowed)return json({ok:false,error:'forbidden'},403);
+    // El dispositivo analizador solo escribe (POST); leer evidencias sigue exigiendo persona admin.
+    const device=session||request.method!=='POST'?null:await readDeviceSession(request,env);
+    if(!session&&!device)return json({ok:false,error:'unauthorized'},401);
+    if(session&&!(await accessFor(env,session.email,'admira-tv',true)).allowed)return json({ok:false,error:'forbidden'},403);
     const db=env.VIDEO_ANALYTICS_DB;
     if(!db)return json({ok:false,error:'not_configured'},503);
     await ready(db);

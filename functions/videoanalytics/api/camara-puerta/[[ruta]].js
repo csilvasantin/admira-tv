@@ -1,4 +1,5 @@
 import {accessFor, authHeaders, readSession} from '../../../_auth-session.js';
+import {readDeviceSession} from '../../../_dispositivo-analizador.js';
 
 // Puerta Cam directa desde el hub MCP de Digital Twin (Carlos / Agus, 14-12-2026).
 // El Worker pide al hub una URL HLS firmada (caduca ~12 h) con el secreto DIGITALTWIN_HUB_TOKEN y
@@ -118,8 +119,10 @@ export async function onRequest({request,env,params},deps={}){
     if(!['GET','HEAD'].includes(request.method))return json({ok:false,error:'method'},405);
     if(request.headers.get('sec-fetch-site')==='cross-site')return json({ok:false,error:'cross_site'},403);
     const session=await readSession(request,env);
-    if(!session)return json({ok:false,error:'unauthorized'},401);
-    if(session.lectura||!(await accessFor(env,session.email,'admira-tv',true)).allowed)return json({ok:false,error:'forbidden'},403);
+    // Dispositivo analizador 24/7 (sin persona): solo si no hay sesión humana. Ver _dispositivo-analizador.js.
+    const device=session?null:await readDeviceSession(request,env);
+    if(!session&&!device)return json({ok:false,error:'unauthorized'},401);
+    if(session&&(session.lectura||!(await accessFor(env,session.email,'admira-tv',true)).allowed))return json({ok:false,error:'forbidden'},403);
     if(!env.DIGITALTWIN_HUB_TOKEN)return json({ok:false,error:'hub_not_configured'},503);
 
     const parts=Array.isArray(params?.ruta)?params.ruta:(params?.ruta?[params.ruta]:[]);

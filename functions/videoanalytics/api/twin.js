@@ -1,4 +1,5 @@
 import {accessFor, authHeaders, readSession} from '../../_auth-session.js';
+import {readDeviceSession} from '../../_dispositivo-analizador.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ORIGINAL_TTL=3*60*1000, TWIN_TTL=48*60*60*1000, MAX_JPEG=40000;
@@ -20,8 +21,10 @@ function jpegBytes(value){
 }
 async function authorize(request,env){
   const session=await readSession(request,env);
-  if(!session)return json({ok:false,error:'unauthorized'},401);
-  const access=await accessFor(env,session.email,'admira-tv',true);
+  // El dispositivo analizador solo escribe (POST); leer imágenes sigue exigiendo persona admin.
+  const device=session||request.method!=='POST'?null:await readDeviceSession(request,env);
+  if(!session&&!device)return json({ok:false,error:'unauthorized'},401);
+  const access=device?{allowed:true}:await accessFor(env,session.email,'admira-tv',true);
   if(!access.allowed)return json({ok:false,error:'forbidden'},403);
   if(!env.VIDEO_ANALYTICS_DB)return json({ok:false,error:'twin_not_configured'},503);
   return null;

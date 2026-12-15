@@ -1,5 +1,6 @@
 import { authHeaders, readSession } from "./_auth-session.js";
 import { lecturaStillLive } from "./_lectura-guard.js";
+import { readDeviceSession } from "./_dispositivo-analizador.js";
 
 // Encargo #8073 (Carlos, 2-dic-2026): «nada público sin login». Los paneles de gestión
 // respondían 200 a cualquiera y sólo los tapaba auth-gate.js en el navegador (verja blanda:
@@ -70,7 +71,10 @@ new MutationObserver(function () {
 /** Response 401 si la petición es a un panel sin sesión; null si debe seguir. */
 export async function guardaPanel(request, env, live) {
   if (!["GET", "HEAD"].includes(request.method)) return null;
-  if (!panelDe(new URL(request.url).pathname)) return null;
+  const panel = panelDe(new URL(request.url).pathname);
+  if (!panel) return null;
   if (await sesionViva(request, env, live)) return null;
+  // El dispositivo analizador Xtore (24/7, sin persona) solo abre el árbol del analizador.
+  if (panel === "videoanalytics/xtore" && await readDeviceSession(request, env).catch(() => null)) return null;
   return verjaPanel();
 }
