@@ -9,6 +9,7 @@ const json=(data,status=200,cache='no-store')=>Response.json(data,{status,header
 const madridDay=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(at);
 
 async function ready(db){
+  await db.prepare('CREATE TABLE IF NOT EXISTS xtore_volcados_acuses (id INTEGER PRIMARY KEY, destino TEXT NOT NULL, recibido INTEGER NOT NULL)').run();
   await db.prepare('CREATE TABLE IF NOT EXISTS xtore_volcados (id INTEGER PRIMARY KEY AUTOINCREMENT, destino TEXT NOT NULL, fecha TEXT NOT NULL, persona INTEGER NOT NULL, coche INTEGER NOT NULL, moto INTEGER NOT NULL, bici INTEGER NOT NULL, ts INTEGER NOT NULL)').run();
   await db.prepare('CREATE INDEX IF NOT EXISTS xtore_volcados_destino ON xtore_volcados (destino, ts)').run();
 }
@@ -23,7 +24,11 @@ export async function onRequestGet({request,env}){
   try{
     await ready(db);
     const row=(await db.prepare('SELECT * FROM xtore_volcados WHERE destino = ? ORDER BY ts DESC, id DESC LIMIT 1').bind(destino).all()).results?.[0];
-    return json({ok:true,destino,volcado:shape(row)},200,'public, max-age=5');
+    const v=shape(row);
+    // Acuse de PortAventuraNeXT (Carlos, 15-12-2026): cuándo su proxy leyó este volcado.
+    if(v){const a=(await db.prepare('SELECT recibido FROM xtore_volcados_acuses WHERE id = ? AND destino = ?').bind(v.id,destino).all()).results?.[0];
+      v.recibido=a?new Date(Number(a.recibido)).toISOString():null;}
+    return json({ok:true,destino,volcado:v},200,'no-store');
   }catch{return json({ok:false},503);}
 }
 
@@ -63,3 +68,4 @@ export async function onRequestPost({request,env}){
     return json({ok:false,error:'volcado_unavailable'},503);
   }
 }
+

@@ -34,3 +34,6 @@ button.evid-btn:hover{border-color:var(--green)}
 .evidencias-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:12px}
 .evidencia{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#081018}.evidencia img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#000;cursor:zoom-in}.evidencia figcaption{padding:8px 10px;font-size:13px;font-variant-numeric:tabular-nums}
 #evidencia-zoom{border:1px solid var(--line);background:var(--bg);color:var(--text);padding:14px;max-width:96vw}#evidencia-zoom img{display:block;max-width:90vw;max-height:80vh;margin-top:10px}
+.volcado-estado[data-estado="recibido"]{color:#3df08a;font-weight:700}
+.volcado-estado[data-estado="enviado"]{color:#ffd166;font-weight:600}
+.volcado-estado[data-estado="error"]{color:#ff7a7a;font-weight:600}

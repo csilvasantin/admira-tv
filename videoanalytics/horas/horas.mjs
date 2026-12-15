@@ -114,21 +114,48 @@ $('evidencia-cerrar').addEventListener('click',()=>$('evidencia-zoom').close());
 
 // ── Volcar a Xperiencia (PortAventuraNeXT) ──
 const destino='portaventuranext';
+const horaCorta=ts=>new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit'}).format(new Date(ts));
+const desglose=v=>v.persona+' personas, '+v.coche+' coches, '+v.moto+' motos, '+v.bici+' bicis';
 function volcadoTexto(v){
   if(!v)return 'Todavía no hay ningún volcado a PortAventuraNeXT.';
   return 'Último volcado a PortAventuraNeXT: '+stampFull(v.ts)+' · día '+v.fecha.split('-').reverse().join('/')+' · '+v.persona+' personas → FerrariLand · '+(v.coche+v.moto+v.bici)+' vehículos → P. Admira ('+v.coche+' coches, '+v.moto+' motos, '+v.bici+' bicis)';
+}
+// Seguimiento del volcado recién enviado (Carlos, 15-12-2026): «Enviado» y después «Recibido por PortAventuraNeXT»
+// cuando el proxy del mapa 3D confirma que ha leído ese volcado. Si no llega, o si no llevaba gente, se avisa.
+const ESPERA_ACUSE_MS=150000;
+let seguimiento=null;
+function pintarSeguimiento(v){
+  const est=$('volcado-estado'), s=seguimiento;
+  if(!s)return false;
+  const enviado='Enviado · '+horaCorta(s.volcado.ts)+' · '+desglose(s.volcado)+'. ';
+  if(s.volcado.persona===0){
+    est.textContent='⚠ Enviado · '+horaCorta(s.volcado.ts)+' · el volcado lleva 0 personas de la Sneaker Xperience, así que FerrariLand no recibirá paseantes.'+(s.volcado.coche+s.volcado.moto+s.volcado.bici?' P. Admira sí recibe '+(s.volcado.coche+s.volcado.moto+s.volcado.bici)+' vehículos.':'')+'';
+    est.dataset.estado='error';seguimiento=null;return true;
+  }
+  if(v&&v.id===s.volcado.id&&v.recibido){
+    est.textContent='✓ Recibido por PortAventuraNeXT · '+horaCorta(v.recibido)+' · '+desglose(v)+' · datos de los paseantes por delante de la Sneaker Xperience.';
+    est.dataset.estado='recibido';seguimiento=null;return true;
+  }
+  if(Date.now()-s.desde>ESPERA_ACUSE_MS){
+    est.textContent='⚠ '+enviado+'PortAventuraNeXT no ha confirmado la lectura en '+Math.round(ESPERA_ACUSE_MS/1000)+' s. Comprueba que el mapa 3D de PortAventuraNeXT esté abierto (es quien lee el volcado) y vuelve a volcar.';
+    est.dataset.estado='error';seguimiento=null;return true;
+  }
+  est.textContent=enviado+'Esperando confirmación de PortAventuraNeXT…';
+  est.dataset.estado='enviado';
+  return true;
 }
 async function loadVolcado(){
   try{
     const r=await fetch('/videoanalytics/api/volcado?destino='+destino,{cache:'no-store'});
     const d=await r.json();
     if(!r.ok||d.ok!==true)throw new Error('error');
-    if(!$('volcado-estado').dataset.aviso)$('volcado-estado').textContent=volcadoTexto(d.volcado);
-  }catch{$('volcado-estado').textContent='No se pudo leer el último volcado.';}
+    if(seguimiento){pintarSeguimiento(d.volcado);return;}
+    if(!$('volcado-estado').dataset.aviso)$('volcado-estado').textContent=volcadoTexto(d.volcado)+(d.volcado?.recibido?' · recibido por PortAventuraNeXT a las '+horaCorta(d.volcado.recibido):'');
+  }catch{if(!seguimiento)$('volcado-estado').textContent='No se pudo leer el último volcado.';}
 }
 $('volcar').addEventListener('click',async()=>{
   const b=$('volcar');b.disabled=true;
-  const est=$('volcado-estado');delete est.dataset.aviso;
+  const est=$('volcado-estado');delete est.dataset.aviso;delete est.dataset.estado;seguimiento=null;
   try{
     const body={fecha,destino};
     if(ultimo&&ultimo.fecha===fecha)Object.assign(body,{persona:ultimo.totales.person||0,coche:ultimo.totales.car||0,moto:ultimo.totales.motorcycle||0,bici:ultimo.totales.bicycle||0});
@@ -136,7 +163,12 @@ $('volcar').addEventListener('click',async()=>{
     const d=await r.json().catch(()=>({}));
     if(r.status===401||r.status===403){est.textContent='Para volcar necesitas iniciar sesión como administrador de Admira.tv.';est.dataset.aviso='1';}
     else if(!r.ok||d.ok!==true){est.textContent='No se pudo registrar el volcado.';est.dataset.aviso='1';}
-    else{est.textContent='✓ Volcado registrado. '+volcadoTexto(d.volcado);est.dataset.aviso='1';setTimeout(()=>{delete est.dataset.aviso;loadVolcado();},15000);}
+    else{
+      est.dataset.aviso='1';
+      seguimiento={volcado:d.volcado,desde:Date.now()};
+      pintarSeguimiento(null);
+      const sondeo=setInterval(async()=>{if(!seguimiento){clearInterval(sondeo);return;}await loadVolcado();if(!seguimiento)clearInterval(sondeo);},5000);
+    }
   }catch{est.textContent='No se pudo registrar el volcado.';est.dataset.aviso='1';}
   finally{b.disabled=false;}
 });
