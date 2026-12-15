@@ -63,6 +63,15 @@ test("fit=screen usa toda la superficie física sin alterar el canal editorial",
   assert.deepEqual(box, { width: 832, height: 420 });
 });
 
+test("En antena ahora encuadra la pieza completa dentro del iframe de la portada", async () => {
+  const portada = await readFile(new URL("./index.html", import.meta.url), "utf8");
+  const src = portada.match(/<section\b[^>]*id="en-antena"[^>]*>[\s\S]*?<iframe\b[^>]*\bsrc="([^"]+)"/)?.[1];
+  assert.ok(src, "Falta el canal en la portada");
+  const canalURL = new URL(src.replaceAll("&amp;", "&"), "https://admira.tv");
+  assert.equal(canalURL.pathname, "/canal.html");
+  assert.equal(canalURL.searchParams.get("fit"), "contain");
+});
+
 test("un giro de 90 grados intercambia el lienzo para conservar todo el viewport físico", () => {
   const box = fitHarness({ width: 440, height: 860, ar: 9 / 16, rail: 0, chan: 0, gap: 0, padding: 0, screenFit: true, rotation: 90 });
   assert.deepEqual(box, { width: 860, height: 440 });
