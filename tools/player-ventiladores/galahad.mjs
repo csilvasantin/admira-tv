@@ -1,7 +1,7 @@
 // AIO Lian Li Galahad II Trinity (USB 0416:7373, interfaz de la página 0xFF1B): la luz de los ventiladores del radiador
 // (los de arriba, sin pantalla) y la de la bomba, y sus RPM. Informe 0x01 de 64 bytes: [0x01, orden, 0, 0, 0, longitud,
 // datos…]. Solo luz y lectura: el puente nunca cambia la velocidad de la bomba ni de los ventiladores.
-// En PC-COCINA (6-nov-2026, webcam): con 0x85 en rojo se tiñe de rojo el techo de la caja; con 0x83, el aro de la bomba.
+// En AdmiraNeXT05 (6-nov-2026, webcam): con 0x85 en rojo se tiñe de rojo el techo de la caja; con 0x83, el aro de la bomba.
 // Referencia: sgtaziz/lian-li-linux (MIT), crates/lianli-devices/src/galahad2_trinity.rs.
 import { createRequire } from 'node:module';
 import { cargaGalahad } from './escena.mjs';

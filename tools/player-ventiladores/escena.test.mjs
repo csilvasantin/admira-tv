@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modoCanonico, normalizarEscena, asignacion, normalizarLuz, cargaLuz, luzDe, colorRgb, efectoCanonico, luzDispositivo, cargaStrimer, dispositivoCanonico, cargaGalahad, mismoContenido, inquilinoEn } from './escena.mjs';
+import { modoCanonico, normalizarEscena, asignacion, normalizarLuz, cargaLuz, luzDe, colorRgb, efectoCanonico, luzDispositivo, cargaStrimer, dispositivoCanonico, cargaGalahad, mismoContenido, inquilinoEn,
+  cablesEcualizador, nivelesEcualizador, BANDAS_ECUALIZADOR } from './escena.mjs';
 
 test('los modos se entienden en castellano y en inglés', () => {
   for (const [dicho, modo] of [['sincro', 'sincro'], ['sync', 'sincro'], ['Repeat', 'repetir'], ['repetir', 'repetir'],
@@ -245,4 +246,23 @@ test('cacería en la sala: si llega otro inquilino manda él; caídos inválidos
   const viejo = normalizarEscena({ modo: 'inquilinos', fans: { 3: [[0, null]] } }, 7);
   assert.deepEqual(viejo.caidos, {});
   assert.deepEqual(asignacion(viejo, 3, 1000), { tipo: 'vacio' });
+});
+
+test('ecualizador: solo en los dos cables Strimer (con sus alias) y sobrevive a otra pasada por la nube', () => {
+  const l = normalizarLuz({ efecto: 'fijo', color: '#00d26a', dispositivos: { gpu: { efecto: 'EQ' }, '24pin': { modo: 'vúmetro' }, bomba: { efecto: 'ecualizador' } } });
+  assert.equal(l.dispositivos.grafica.efecto, 'ecualizador');
+  assert.equal(l.dispositivos.placa.efecto, 'ecualizador');
+  assert.equal(l.dispositivos.bomba.efecto, 'fijo', 'en la bomba no existe: sigue a la general');
+  assert.deepEqual(cablesEcualizador(l), ['grafica', 'placa']);
+  assert.deepEqual(cablesEcualizador(normalizarLuz(l)), ['grafica', 'placa'], 'el Worker y el puente vuelven a normalizar la luz');
+  assert.deepEqual(cablesEcualizador(normalizarLuz({ dispositivos: { grafica: { efecto: 'arcoiris' } } })), []);
+  assert.deepEqual(cablesEcualizador(null), []);
+});
+
+test('ecualizador: los niveles de la página son 6 bandas en 0..1; lo que falta o no es número, 0', () => {
+  assert.equal(BANDAS_ECUALIZADOR, 6);
+  assert.deepEqual(nivelesEcualizador([0.5, 2, -1, 'x', null]), [0.5, 1, 0, 0, 0, 0]);
+  assert.deepEqual(nivelesEcualizador([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]), [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+  assert.deepEqual(nivelesEcualizador('no'), [0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(nivelesEcualizador(undefined), [0, 0, 0, 0, 0, 0]);
 });

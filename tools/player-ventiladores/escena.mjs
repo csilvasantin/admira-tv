@@ -8,7 +8,7 @@
 //  · extender       — una pieza estirada sobre los 7 como un mural (extend, adaptar, adapt)
 //  · sincro         — la pieza pasa de un ventilador al siguiente sin perder el hilo (sync, relevo)
 //  · secuencia      — la pieza entera en un ventilador, luego entera en el siguiente, del 1 al 7, y vuelta a
-//                     empezar; solo se enciende el que la tiene (sequence, secuencial · PC-COCINA, 6-nov-2026)
+//                     empezar; solo se enciende el que la tiene (sequence, secuencial · AdmiraNeXT05, 6-nov-2026)
 const ALIAS_MODO = {
   secuencia: 'secuencia', sequence: 'secuencia', secuencial: 'secuencia', sequential: 'secuencia', cadena: 'secuencia', chain: 'secuencia',
   independiente: 'independiente', independent: 'independiente', autonomo: 'independiente', 'autónomo': 'independiente', autonomous: 'independiente',
@@ -115,7 +115,7 @@ export function mismoContenido(a, b) {
   return clave(a) === clave(b);
 }
 
-// Audio (PC-COCINA, 6-nov-2026): como mucho suena un ventilador, para que no se oigan siete pistas a la vez.
+// Audio (AdmiraNeXT05, 6-nov-2026): como mucho suena un ventilador, para que no se oigan siete pistas a la vez.
 //  · ventilador: el que suena (1..fans); 0 = ninguno. En repetir hay un solo canal: cualquier número = con sonido.
 //  · salida: nombre del dispositivo de salida de Windows (el que enseña Chrome); vacío = el predeterminado del PC.
 //  · volumen: 0–1.
@@ -203,7 +203,7 @@ function luzSimple(raw = {}, base = {}) {
   return { efecto, brillo, velocidad: entero(raw.velocidad ?? raw.speed, 0, 4, base.velocidad ?? 2), colores };
 }
 
-// Otras luces de la caja (PC-COCINA, 6-nov-2026): los dos cables Strimer Plus (el de la gráfica y el de 24 pines
+// Otras luces de la caja (AdmiraNeXT05, 6-nov-2026): los dos cables Strimer Plus (el de la gráfica y el de 24 pines
 // de la placa), los ventiladores de arriba (los del radiador, sin pantalla) y la bomba de la AIO Galahad II Trinity,
 // y la memoria. Como los ventiladores, sin luz propia siguen a la general.
 const ALIAS_DISPOSITIVO = {
@@ -217,6 +217,17 @@ export const DISPOSITIVOS_LUZ = ['grafica', 'placa', 'superiores', 'bomba', 'mem
 export const dispositivoCanonico = d => ALIAS_DISPOSITIVO[String(d ?? '').toLowerCase().replace(/[\s_-]/g, '')] || null;
 
 // { efecto, color|colores, brillo, velocidad, ventiladores: { "3": {…} }, dispositivos: { grafica: {…} }, sigueVideo }
+// Ecualizador (AdmiraNeXT05, 1-dic-2026): los cables Strimer hacen de vúmetro del sonido de la pieza, una banda de
+// frecuencia por tira. Solo existe en los dos cables; en cualquier otra luz el efecto se ignora.
+export const CABLES_ECUALIZADOR = ['grafica', 'placa'];
+export const BANDAS_ECUALIZADOR = 6;
+const esEcualizador = e => ['ecualizador', 'equalizer', 'eq', 'vumetro', 'vúmetro', 'vu'].includes(String(e ?? '').toLowerCase().trim());
+export const cablesEcualizador = luz => CABLES_ECUALIZADOR.filter(c => luz?.dispositivos?.[c]?.efecto === 'ecualizador');
+// Niveles que manda la página: BANDAS_ECUALIZADOR valores 0..1 (lo que falte o no sea número, 0).
+export const nivelesEcualizador = raw => Array.from({ length: BANDAS_ECUALIZADOR }, (_, i) => {
+  const v = Number(Array.isArray(raw) ? raw[i] : 0);
+  return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
+});
 export function normalizarLuz(raw = {}) {
   const general = luzSimple(raw);
   const ventiladores = Object.fromEntries(Object.entries(raw.ventiladores || {})
@@ -224,7 +235,10 @@ export function normalizarLuz(raw = {}) {
   const dispositivos = {};
   for (const [k, v] of Object.entries(raw.dispositivos || {})) {
     const c = dispositivoCanonico(k);
-    if (c && v && typeof v === 'object') dispositivos[c] = luzSimple(v, general);
+    if (c && v && typeof v === 'object') {
+      dispositivos[c] = luzSimple(v, general);
+      if (CABLES_ECUALIZADOR.includes(c) && esEcualizador(v.efecto ?? v.modo ?? v.mode)) dispositivos[c].efecto = 'ecualizador';
+    }
   }
   return { ...general, ventiladores, dispositivos, sigueVideo: !!raw.sigueVideo, revision: Number(raw.revision) || 0 };
 }
