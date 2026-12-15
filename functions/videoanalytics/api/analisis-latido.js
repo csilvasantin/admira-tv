@@ -1,4 +1,5 @@
 ﻿import {accessFor, authHeaders, readSession} from '../../_auth-session.js';
+import {readDeviceSession} from '../../_dispositivo-analizador.js';
 
 const states = new Set(['analizando', 'pausado', 'desconectado', 'esperando']);
 const table = 'xtore_analysis_heartbeat';
@@ -11,8 +12,10 @@ export async function onRequestPost({request, env}) {
   }
   try {
     const session = await readSession(request, env);
-    if (!session) return json({ok: false}, 401);
-    if (!(await accessFor(env, session.email, 'admira-tv', true)).allowed) {
+    // Dispositivo analizador 24/7: su latido además renueva su sesión (deslizante, 24 h).
+    const device = session ? null : await readDeviceSession(request, env, {renew: true});
+    if (!session && !device) return json({ok: false}, 401);
+    if (session && !(await accessFor(env, session.email, 'admira-tv', true)).allowed) {
       return json({ok: false}, 403);
     }
     const now = Date.now();

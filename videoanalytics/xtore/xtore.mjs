@@ -27,6 +27,10 @@ const heartbeat=createAnalysisHeartbeat();
 const params=new URLSearchParams(window.location?.search);
 const assisted=params.get('auto')==='1';
 const kiosk=assisted&&params.get('captura')==='1';
+// Dispositivo analizador 24/7 (Carlos, 15-12-2026): Chrome fijo de AdmiraNeXT04 con credencial propia, sin persona.
+// Si la credencial caduca o se revoca, la página se recarga (la verja la para) y el vigilante del equipo la renueva.
+const deviceMode=params.get('dispositivo')==='1';
+let deviceReloadTimer=0;
 // Fuente hub (Carlos / Agus, 14-12-2026): Puerta Cam llega por el proxy HLS de admira.tv, sin compartir pestaña.
 // Por defecto se intenta el hub; ?fuente=pestana conserva solo la captura de pestaña.
 const hubWanted=wantsHubSource(params);
@@ -386,6 +390,10 @@ function stopHub(){
   control?.destroy();
   if(hubActive){hubActive=false;presetStore=tabPresetStore;presetState=presetStore.read();presetStatus();}
 }
+function scheduleDeviceReload(delay){
+  if(!deviceMode||deviceReloadTimer)return;
+  deviceReloadTimer=setTimeout(()=>window.location.reload(),delay);
+}
 function scheduleHubRetry(){
   if(!hubWanted||manualStop||stream||!directoOn)return;
   clearTimeout(hubRetryTimer);
@@ -406,6 +414,8 @@ let hubFatalReloads=0;
 function onHubFatal(data){
   if(!hubControl)return;
   hubFatalReloads++;
+  // Dispositivo: si el proxy deja de aceptar la credencial, recargar en vez de reintentar para siempre.
+  if(deviceMode&&hubFatalReloads%6===0)void hubAvailable().then(a=>{if([401,403].includes(a.status))scheduleDeviceReload(5000);});
   if(stream===hubStream){
     suspendAnalysis('source','La señal directa de Puerta Cam se ha interrumpido. Reconectando con el hub…');
     const control=hubControl;
@@ -430,6 +440,9 @@ async function connectHub(startWhenReady=false){
   try{
     const availability=await hubAvailable();
     if(!availability.ok){
+      // Dispositivo 24/7 o ?fuente=hub sin pestaña de reserva: un fallo del proxy o del hub (0/404/5xx) se reintenta, no se abandona.
+      if((deviceMode||params.get('fuente')==='hub')&&!savedTabStream&&![401,403].includes(availability.status)){status('Puerta Cam directa (hub) no disponible ahora ('+(availability.status||'sin conexión')+'). Se reintentará sola.');scheduleHubRetry();return 'retry';}
+      if(deviceMode&&[401,403].includes(availability.status))scheduleDeviceReload(60_000);
       // 0 = sin respuesta (sin red o entorno sin fetch): se conserva el camino de la pestaña.
       if([0,401,403,404,503].includes(availability.status)){restoreSavedTab();directoOn=false;status('El directo de Puerta Cam no está disponible para esta sesión ('+(availability.status||'sin conexión')+'). Se mantiene la vista anterior.');return 'fallback';}
       status('Puerta Cam directa (hub) no responde ahora. Se reintentará sola.');
@@ -955,6 +968,8 @@ window.addEventListener('pagehide',()=>{clearTimeout(historyTimer);twins.clear()
 history.sync();
 tabletIdle();renderCounts();controls();
 // Sondeo previo: el clic manual solo espera al hub si ya se sabe disponible (el selector de pestaña necesita el gesto).
+// Dispositivo 24/7: recarga preventiva cada 6 h (memoria del detector y del reproductor), solo sin pasos pendientes de guardar.
+if(deviceMode){const bootAt=Date.now();setInterval(()=>{if(Date.now()-bootAt>6*3600_000&&!history.pending.length&&!hubConnecting&&!history.busy)window.location.reload();},60_000);}
 if(hubWanted){hubProbe=hubAvailable().then(v=>(hubProbeResult=v));if(assisted||params.get('fuente')==='hub')void hubProbe.then(()=>{if(!directoOn&&!stream)return setDirecto(true);});}
 function scheduleKioskRetry(){
   if(kioskStopped||stream)return;
