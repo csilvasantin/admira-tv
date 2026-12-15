@@ -132,7 +132,9 @@ function pintarSeguimiento(v){
     est.textContent='⚠ Enviado · '+horaCorta(s.volcado.ts)+' · el volcado lleva 0 personas de la Sneaker Xperience, así que FerrariLand no recibirá paseantes.'+(s.volcado.coche+s.volcado.moto+s.volcado.bici?' P. Admira sí recibe '+(s.volcado.coche+s.volcado.moto+s.volcado.bici)+' vehículos.':'')+'';
     est.dataset.estado='error';seguimiento=null;return true;
   }
-  if(v&&v.id===s.volcado.id&&v.recibido){
+  // El mismo volcado: por id y, si faltara el id en alguna de las dos respuestas, por su hora exacta.
+  const mismo=!!v&&((s.volcado.id!=null&&v.id!=null)?Number(v.id)===Number(s.volcado.id):v.ts===s.volcado.ts);
+  if(mismo&&v.recibido){
     est.textContent='✓ Recibido por PortAventuraNeXT · '+horaCorta(v.recibido)+' · '+desglose(v)+' · datos de los paseantes por delante de la Sneaker Xperience.';
     est.dataset.estado='recibido';seguimiento=null;return true;
   }
@@ -167,6 +169,7 @@ $('volcar').addEventListener('click',async()=>{
       est.dataset.aviso='1';
       seguimiento={volcado:d.volcado,desde:Date.now()};
       pintarSeguimiento(null);
+      loadVolcado(); // primera comprobación inmediata: el mapa suele confirmar en pocos segundos
       const sondeo=setInterval(async()=>{if(!seguimiento){clearInterval(sondeo);return;}await loadVolcado();if(!seguimiento)clearInterval(sondeo);},5000);
     }
   }catch{est.textContent='No se pudo registrar el volcado.';est.dataset.aviso='1';}
