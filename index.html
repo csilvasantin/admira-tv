@@ -75,9 +75,9 @@
     .onair-copy{min-width:0}
     .onair-bar h2{display:flex;align-items:center;gap:10px;margin:0;font-size:clamp(22px,3vw,34px);letter-spacing:-.03em;line-height:1.1}
     .onair-dot{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 10px var(--red);flex:none}
-    .onair-note{margin:6px 0 0;color:var(--dim);font-size:14px;max-width:52ch}
+    .onair-note{margin:6px 0 0;color:var(--dim);font-size:14px;max-width:72ch}
     .onair-stage{position:relative;width:100%;aspect-ratio:16/9;max-height:min(58vh,560px);min-height:180px;background:#000;border:1px solid var(--line);border-radius:16px;overflow:hidden}
-    .onair-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;pointer-events:none}
+    .onair-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;pointer-events:auto}
     .section-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:24px;margin-bottom:28px}.section-head h2{margin:8px 0 0;font-size:clamp(32px,5vw,56px);letter-spacing:-.04em;line-height:1}.section-head p{margin:0;color:var(--dim);max-width:690px}.catalog-count{font:800 12px ui-monospace,monospace;color:var(--green);white-space:nowrap}
     .apps-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
     .app-card{display:flex;min-width:0;flex-direction:column;background:linear-gradient(155deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:17px;box-shadow:0 18px 48px rgba(0,0,0,.14)}
@@ -205,12 +205,12 @@
         <div class="onair-bar">
           <div class="onair-copy">
             <h2 id="onAirTitle"><span class="onair-dot" aria-hidden="true"></span><span data-es="En antena ahora" data-en="On air now">En antena ahora</span></h2>
-            <p class="onair-note" data-es="Playlist #admira.tv · En silencio y sin controles." data-en="#admira.tv playlist · Muted, without controls.">Playlist #admira.tv · En silencio y sin controles.</p>
+            <p class="onair-note" data-es="Playlist #admira.tv · ← Anterior · Siguiente → · Doble clic para el audio" data-en="#admira.tv playlist · ← Previous · Next → · Double-click to toggle sound">Playlist #admira.tv · ← Anterior · Siguiente → · Doble clic para el audio</p>
           </div>
           <a class="button primary" href="/adcelerate/demo/" data-es="Pide una demo" data-en="Request a demo">Pide una demo</a>
         </div>
         <div class="onair-stage">
-          <iframe src="/canal.html?clean=1&amp;muted=1&amp;stream=1&amp;previo=1&amp;playerType=virtual&amp;screen=virtual-portada-admira-tv&amp;mode=local&amp;tag=admira.tv&amp;fit=contain&amp;rtb=0&amp;shot=0" title="Emisión en directo del canal de Admira.tv, en silencio" data-es-title="Emisión en directo del canal de Admira.tv, en silencio" data-en-title="Admira.tv channel, live and muted" allow="autoplay" sandbox="allow-scripts" referrerpolicy="no-referrer" tabindex="-1"></iframe>
+          <iframe src="/canal.html?clean=1&amp;muted=1&amp;stream=1&amp;previo=1&amp;playerType=virtual&amp;screen=virtual-portada-admira-tv&amp;mode=local&amp;tag=admira.tv&amp;kiosk=0&amp;fit=contain&amp;rtb=0&amp;shot=0" title="Emisión en directo de #admira.tv. Izquierda, anterior. Derecha, siguiente. Doble clic para activar o silenciar el audio." data-es-title="Emisión en directo de #admira.tv. Izquierda, anterior. Derecha, siguiente. Doble clic para activar o silenciar el audio." data-en-title="Live #admira.tv playlist. Left for previous, right for next. Double-click to toggle sound." allow="autoplay" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
         </div>
       </div>
     </section>

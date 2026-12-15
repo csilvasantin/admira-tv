@@ -71,7 +71,7 @@ test('el previo va antes que cualquier otro script del canal y applyAudio lo res
   const antes = html.slice(0, html.lastIndexOf('<script>', ini)).match(/<script/g) || [];
   assert.equal(antes.length, 1, 'segundo <script> de la página, tras la marca blanca');
   assert.match(html.slice(0, ini), /\/\* Marca blanca en la emisión/);
-  assert.match(html, /function applyAudio\(\)\{\n  if\(window\.__ADTV_PREVIO\) muted=true;/);
+  assert.match(html, /function applyAudio\(\)\{\n  if\(window\.__ADTV_PREVIO\) muted=!homeAudioAllowed\(mediaEl\);/);
 });
 
 test('los verticales kiosco admiranextNN-b con embed=mupi son operativos; sin embed siguen en previo (15-dic-2026)', () => {
