@@ -59,15 +59,18 @@
     return f0.apply(this,arguments);
   };
   if(navigator.sendBeacon) navigator.sendBeacon=function(){ return true; };
-  // Sin sonido: cualquier medio que arranque o suba el volumen vuelve a silencio.
-  var calla=function(e){ var t=e.target; if(t&&'muted' in t&&!t.muted) t.muted=true; };
+  // Solo el vídeo activo de portada puede recibir audio tras un gesto local.
+  var calla=function(e){
+    var t=e.target;
+    if(t&&'muted' in t&&!t.muted && !(typeof homeAudioAllowed==='function' && homeAudioAllowed(t))) t.muted=true;
+  };
   document.addEventListener('play',calla,true); document.addEventListener('volumechange',calla,true);
   var rotulo=function(){ if(document.getElementById('adtv-previo')) return; var b=document.createElement('a');
     b.id='adtv-previo'; b.href='/emision/'; b.setAttribute('data-adm-ok','1');
     b.textContent='PREVIO · sin sonido ni mando';b.title='Previo público: sin sonido, sin mando y sin hablar en nombre de la pantalla. Entra con tu cuenta para el canal operativo.';
     b.style.cssText='position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2147483000;background:rgba(5,8,12,.82);border:1px solid rgba(125,184,255,.55);color:#7db8ff;border-radius:999px;padding:4px 12px;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.06em;text-decoration:none;white-space:nowrap;max-width:calc(100vw - 140px);overflow:hidden;text-overflow:ellipsis';
     document.body.appendChild(b); };
-  // Emisión limpia (?clean=1, p. ej. «En antena» de la portada): sin rótulo encima; sigue muda y sin mando.
+  // Emisión limpia (?clean=1, p. ej. «En antena» de la portada): sin rótulo encima; arranca muda y sin mando.
   if(q.get('clean')!=='1'){ if(document.body) rotulo(); else document.addEventListener('DOMContentLoaded',rotulo); }
   // Con sesión en admira.tv este equipo pasa a operativo (y queda dado de alta).
   if(!forzado) f0.call(window,'/auth/session',{credentials:'same-origin',cache:'no-store'}).then(function(r){
@@ -375,6 +378,18 @@
   #mupi::after{ content:""; position:absolute; inset:0; z-index:5; pointer-events:none; background:repeating-linear-gradient(180deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px); }
   #tap{ position:absolute; inset:0; z-index:6; display:none; place-items:center; background:rgba(0,0,0,.6); cursor:pointer; font-size:13px; letter-spacing:.12em; color:#eafff0; text-align:center; }
   #tap.show{ display:grid; }
+  /* El área de gestos incluye las bandas laterales de un vídeo vertical. */
+  #home-gestures{ position:absolute; inset:0; z-index:10000; display:flex; align-items:stretch;
+    touch-action:manipulation; user-select:none; -webkit-tap-highlight-color:transparent; }
+  #home-gestures button{ flex:1; padding:0; margin:0; border:0; background:transparent; cursor:pointer; }
+  #home-gestures button:focus-visible{ outline:3px solid #35e88c; outline-offset:-4px; }
+  #home-gestures span{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); color:white;
+    display:grid; place-items:center; width:54px; height:54px; pointer-events:none; border-radius:50%;
+    background:rgba(4,9,15,.8); font:26px/1 system-ui; opacity:0; transition:opacity .15s; }
+  #home-gestures[data-hint] span{ opacity:1; }
+  #home-gestures[data-hint="▶"] span{ left:75%; }
+  #home-gestures[data-hint="◀"] span{ left:25%; }
+  @media(prefers-reduced-motion:reduce){ #home-gestures span{ transition:none; } }
   #seg{ position:absolute; z-index:8; top:0; right:0; bottom:0; width:min(88%,320px); transform:translateX(101%); transition:transform .25s ease;
     background:rgba(5,9,14,.97); border-left:1px solid rgba(125,184,255,.25); padding:18px 18px 30px; display:flex; flex-direction:column; gap:11px; overflow:auto; }
   #seg.open{ transform:none; }
@@ -662,6 +677,8 @@ const scr = { circuit: qs.get('circuit')||LS('adtv_circuit',''), screen: qs.get(
 const VIRTUAL_PLAYER = qs.get('playerType')==='virtual' && /^(?:xtore-)?virtual-[a-z0-9-]+$/.test(scr.screen);
 if(VIRTUAL_PLAYER){scr.machine='';scr.name=qs.get('name')||scr.screen;}
 const HOME_PREVIEW = VIRTUAL_PLAYER && scr.screen==='virtual-portada-admira-tv' && qs.get('previo')==='1';
+let homeAudioOn=false;
+function homeAudioAllowed(el){ return HOME_PREVIEW && homeAudioOn && el===mediaEl; }
 if(qs.get('machine')) save('adtv_machine', scr.machine);
 // Si el equipo se registró/abrió sin circuito pero sí con screen ('<id>-mupi'),
 // derivamos el circuito del screen. Sin esto, un equipo sin circuit no recibe
@@ -1031,10 +1048,12 @@ function freshBadge(txt){
   b.style.display=txt?'block':'none'; b.textContent=txt||'';
 }
 function applyAudio(){
-  if(window.__ADTV_PREVIO) muted=true;   // #8073: el previo público no suena
+  if(window.__ADTV_PREVIO) muted=!homeAudioAllowed(mediaEl);
   if(mediaEl&&'muted'in mediaEl){ mediaEl.muted=muted; mediaEl.volume=volume; }
   $('mute').textContent=(muted||volume===0)?'🔇':(volume<0.5?'🔉':'🔊'); $('vol').value=volume;
-  save('adtv_muted',muted?'1':'0'); save('adtv_vol',String(volume));
+  if(!window.__ADTV_PREVIO || !HOME_PREVIEW){
+    save('adtv_muted',muted?'1':'0'); save('adtv_vol',String(volume));
+  }
   try{ localInfoAudioPaint(); }catch(_){}
   try{ localInfoRemoteRender(); }catch(_){}
   pushAudioStateSoon();
@@ -3139,6 +3158,7 @@ async function play(i, forced){
     if(coffeeTransitions.freeze())coffeeTransitions.attach();
   }
   if(xtoreMusicEnabled())xtoreMusicRelease();
+  if(HOME_PREVIEW && mediaEl){ mediaEl.muted=true; mediaEl.pause(); }
   clearTimeout(timer); stopBar(); bar.style.width='0'; mediaEl=null; usesAdv=false;
   paused=false; document.body.classList.remove('paused'); $('pause').textContent='⏸';
   let it;
@@ -3281,6 +3301,10 @@ async function play(i, forced){
     else v.play().then(()=>tap.classList.remove('show')).catch(()=>{
       // autoarranque bloqueado → reintenta en mute (señalética: nunca un botón de play al público)
       if(paused)return;
+      if(HOME_PREVIEW){
+        if(v!==mediaEl || _tok!==_playTok)return;
+        if(homeAudioOn) setHomeSound(false);
+      }
       try{ v.muted=true; v.play().then(()=>tap.classList.remove('show')).catch(()=>tap.classList.add('show')); }catch(_){ tap.classList.add('show'); }
     });
     if(syncOn) timer=setTimeout(next,syncRemainingMs());
@@ -3381,6 +3405,95 @@ async function play(i, forced){
 }
 // antes de cada nuevo contenido, revisa si hay novedades en stock (nuevas
 // importaciones o tags/categorías editados) — con throttle para no saturar.
+// Gestos de portada. La superficie es estable aunque el vídeo cambie bajo el puntero.
+let homeHintTimer;
+function homeHint(symbol){
+  const panel=$('home-gestures');
+  if(!panel)return;
+  $('home-feedback').textContent=symbol;
+  panel.setAttribute('data-hint',symbol);
+  clearTimeout(homeHintTimer);
+  homeHintTimer=setTimeout(()=>panel.removeAttribute('data-hint'),650);
+}
+function setHomeSound(on){
+  if(!HOME_PREVIEW)return;
+  homeAudioOn=on;
+  if(on && !volume)volume=0.6;
+  applyAudio();
+  $('home-feedback').setAttribute('aria-label',on?'Audio activado':'Audio silenciado');
+  homeHint(on?'🔊':'🔇');
+  const current=mediaEl;
+  if(on && current && !paused){
+    current.play().catch(()=>{
+      if(mediaEl===current && homeAudioOn) setHomeSound(false);
+    });
+  }
+}
+function bindHomeGestures(){
+  const panel=document.createElement('div');
+  panel.id='home-gestures';
+  panel.setAttribute('role','group');
+  panel.setAttribute('aria-label','#admira.tv. Doble clic o tecla M para activar o silenciar el audio.');
+  function half(label,key){
+    const button=document.createElement('button');
+    button.type='button';
+    button.setAttribute('aria-label',label);
+    button.setAttribute('aria-keyshortcuts',key+' M');
+    panel.appendChild(button);
+    return button;
+  }
+  const left=half('Vídeo anterior','ArrowLeft');
+  half('Vídeo siguiente','ArrowRight');
+  const hint=document.createElement('span');
+  hint.id='home-feedback';
+  hint.setAttribute('role','status');
+  panel.appendChild(hint);
+  // El kiosco mantiene #wrap por encima del body, incluso en modo limpio.
+  $('wrap').appendChild(panel);
+
+  let pending=null;
+  function cancel(){
+    if(pending) clearTimeout(pending.timer);
+    pending=null;
+  }
+  function change(step){
+    if(!playlist.length)return;
+    homeHint(step>0?'▶':'◀');
+    play(cur+step);
+  }
+  function sound(){
+    cancel();
+    setHomeSound(!homeAudioOn);
+  }
+  panel.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey)return;
+    e.stopPropagation();
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+      e.preventDefault();cancel();change(e.key==='ArrowRight'?1:-1);
+    }else if(e.key.toLowerCase()==='m' && !e.repeat && e.isTrusted){
+      e.preventDefault();sound();
+    }
+    // Espacio e Intro generan el clic accesible del propio botón.
+  });
+  panel.addEventListener('click',e=>{
+    if(!e.isTrusted||e.button!==0)return;
+    const step=e.target===left?-1:1;
+    if(e.detail===0){cancel();change(step);return;}
+    // Un doble clic nativo genera dos click antes de dblclick. En móvil el
+    // segundo toque puede volver a traer detail=1, por eso medimos la distancia.
+    if(pending){
+      const close=Math.hypot(e.clientX-pending.x,e.clientY-pending.y)<=36;
+      if(e.detail===2 || close){sound();return;}
+      const first=pending.step;
+      cancel();change(first);
+    }else if(e.detail===2){sound();return;}
+    pending={step,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+      pending=null;change(step);
+    },400)};
+  });
+  panel.addEventListener('dblclick',e=>e.preventDefault());
+  window.addEventListener('pagehide',cancel);
+}
 function next(){ if(paused||directOn) return; if(kioskReloadIfDue()) return; if(finishForcedTagPlayback()) return; if(PREVIEW.on){ play(cur+1); return; }
   // NOVEDAD AL AIRE: mientras dure su turno la pieza nueva se repite sola; al
   // agotarse, freshEnd() deja cur EN ella para que el loop siga por la siguiente
@@ -5717,6 +5830,7 @@ if(PREVIEW.on){
   (async()=>{
   await pairingReady;
   if(HOME_PREVIEW){
+    bindHomeGestures();
     // Sin parrilla compartida, prioridades de hardware ni descarga del Stock general.
     loadDefaultDraft();
     setInterval(loadDefaultDraft,30000);
