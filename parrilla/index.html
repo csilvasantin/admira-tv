@@ -417,7 +417,7 @@
     enlazaPortadaPreview();
     function render(){
       const ro=!!readOnlyReason();renderFollow();
-      if(!items.length){$('rundown').innerHTML='<div class="pl-empty" style="min-height:130px;display:grid;place-items:center;text-align:center"><span>'+(readOnlyReason()==='loading'?'<b>Cargando la playlist Por defecto…</b>':'<b>Por defecto está vacía.</b><br>Abre «Añadir contenidos» y elige piezas a mano o mediante tags.')+'</span></div>';current=0;['removeCurrent','prevBtn','playBtn','openPreviewBtn','nextBtn'].forEach(id=>$(id).disabled=true);updateBalance();preview();return}
+      if(!items.length){$('rundown').innerHTML='<div class="pl-empty" style="min-height:130px;display:grid;place-items:center;text-align:center"><span>'+(readOnlyReason()==='loading'?'<b>Cargando la playlist Por defecto…</b>':syntheticDraft?.tagOnly?'<b>Sin vídeos en la portada.</b>':'<b>Por defecto está vacía.</b><br>Abre «Añadir contenidos» y elige piezas a mano o mediante tags.')+'</span></div>';current=0;['removeCurrent','prevBtn','playBtn','openPreviewBtn','nextBtn'].forEach(id=>$(id).disabled=true);updateBalance();preview();return}
       ['removeCurrent','prevBtn','playBtn','openPreviewBtn','nextBtn'].forEach(id=>$(id).disabled=false);$('removeCurrent').disabled=ro;
       $('rundown').innerHTML=items.map((it,i)=>{const live=liveByPosition[i],title=resolvedTitle(i),sub=live&&live.stockId?('Pixeria #'+(live.num||live.stockId)+' · #'+live.sourceTag):it.sub,asset=live&&live.asset||it.asset,type=pieceType(it,live),cover=type==='video'?portadaDe(it,live):'',thumb=type==='video'?'<video data-slot-video data-src="'+esc(asset)+'"'+(cover?' poster="'+esc(cover)+'"':'')+' muted playsinline preload="metadata"></video>'+(cover?portadaImg(cover):'')+'<span class="slot-thumb-play">▶</span>':'<img data-slot-image src="'+esc(asset)+'" alt="">',titleControl=editingTitle===i&&!ro?'<input class="slot-title-input" data-title-index="'+i+'" value="'+esc(title)+'" maxlength="120" aria-label="Editar título del contenido '+(i+1)+'">':'<span class="slot-title-row"><strong>'+esc(title)+'</strong>'+(ro?'':'<button class="slot-title-edit" type="button" data-edit-title="'+i+'" title="Editar título" aria-label="Editar título de '+esc(title)+'">✎</button>')+'</span>';return '<div class="slot'+(live&&live.stockId?' live-pixeria':'')+(i===current?' selected':'')+(ro?' ro':'')+'" draggable="'+(ro?'false':'true')+'" data-id="'+esc(it.id)+'" data-index="'+i+'" data-lane="'+it.lane+'"><svg class="slot-progress" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect class="slot-progress-track" x="1.5" y="1.5" width="97" height="97" rx="3" pathLength="100"></rect><rect class="slot-progress-value" x="1.5" y="1.5" width="97" height="97" rx="3" pathLength="100"></rect></svg><span class="grip" aria-hidden="true">⠿</span><span class="num">'+(i+1)+'</span><button class="slot-thumb" type="button" data-preview-index="'+i+'" aria-label="Abrir previo de '+esc(title)+'">'+thumb+'</button><span class="slot-copy">'+titleControl+'<small>'+esc(sub)+'</small></span><span class="lane">'+(it.lane==='municipal'?'Ayuntamiento':'Publicidad')+'</span><label class="duration">'+(ro?'<span class="dur-ro">'+esc(it.seconds)+'</span>':'<input type="number" min="'+MIN_SECS+'" max="'+MAX_SECS+'" step="1" value="'+it.seconds+'" data-duration="'+esc(it.id)+'" aria-label="Duración de '+esc(title)+'">')+' s</label><span class="moves">'+(ro?'':'<button type="button" data-move="'+esc(it.id)+'|-1" aria-label="Subir">▲</button><button type="button" data-move="'+esc(it.id)+'|1" aria-label="Bajar">▼</button>')+'</span></div>'}).join('');
       hydrateSlotThumbs();bindDrag();updateBalance();current=Math.min(current,items.length-1);preview();syncSlotProgress();if(editingTitle>=0)requestAnimationFrame(()=>{const input=document.querySelector('[data-title-index="'+editingTitle+'"]');if(input){input.focus();input.select()}});
@@ -460,7 +460,22 @@
     let syntheticDraft=null,remoteFor='',draftName=PLAYLIST_NAME;
     function readOnlyReason(){if(!DEFAULT_MODE)return'';if(remoteFor!==activeScreenId)return'loading';return syntheticDraft?'following':''}
     function originOf(d,html){const b=x=>html?'<b>'+esc(x)+'</b>':x,vivas=((d&&d.origin&&d.origin.live)||(d&&d.live)||[]).map(p=>b('«'+(p.name||p.id)+'»')),h=+(d&&d.origin&&d.origin.hashtag)||0,parts=[];if(vivas.length)parts.push('sigue '+(vivas.length>1?'las playlists vivas ':'la playlist viva ')+vivas.join(' y '));if(h)parts.push('recibe '+b(h+' pieza'+(h===1?'':'s'))+' dirigida'+(h===1?'':'s')+' por #hashtag');return parts.join(' y ')||'sigue reglas automáticas'}
-    function renderFollow(){const box=$('followNote'),following=readOnlyReason()==='following';if(box){box.hidden=!following;if(following)$('followText').innerHTML='Esta pantalla '+originOf(syntheticDraft,true)+'.<small>La lista se compone sola en cada consulta del player: aquí se ve, no se edita. «Fijar a mano» la guarda como lista manual y deja de seguir esas reglas.</small>'}const name=$('draftName');if(name)name.textContent=DEFAULT_MODE&&remoteFor===activeScreenId?' · '+(following?'automática':draftName):'';if(DEFAULT_MODE&&$('plCreate'))$('plCreate').textContent=following?'Fijar a mano y añadir':'Añadir a Por defecto'}
+    function renderFollow(){
+      const box=$('followNote'),following=readOnlyReason()==='following';
+      const tagOnly=following&&syntheticDraft.tagOnly===true;
+      if(DEFAULT_MODE){
+        for(const id of ['pinManual','saveBtn','assignBtn']) $(id).hidden=tagOnly;
+        $('plOpen').disabled=tagOnly;
+        if(tagOnly){
+          $('plPanel').hidden=true;
+          $('plOpen').setAttribute('aria-expanded','false');
+          box.hidden=false;
+          $('draftName').textContent=' · '+syntheticDraft.name;
+          $('followText').innerHTML='La portada emite los vídeos con <b>'+esc(syntheticDraft.name)+'</b>. Añade o quita la etiqueta en el <a href="https://admira.studio/stock?type=video" target="_blank" rel="noopener noreferrer">Stock de Admira Studio</a> para cambiar la emisión.';
+          return;
+        }
+      }
+      if(box){box.hidden=!following;if(following)$('followText').innerHTML='Esta pantalla '+originOf(syntheticDraft,true)+'.<small>La lista se compone sola en cada consulta del player: aquí se ve, no se edita. «Fijar a mano» la guarda como lista manual y deja de seguir esas reglas.</small>'}const name=$('draftName');if(name)name.textContent=DEFAULT_MODE&&remoteFor===activeScreenId?' · '+(following?'automática':draftName):'';if(DEFAULT_MODE&&$('plCreate'))$('plCreate').textContent=following?'Fijar a mano y añadir':'Añadir a Por defecto'}
     function gridKey(){try{return localStorage.getItem('grid_key')||''}catch(_){return''}}
     function two(n){return String(n).padStart(2,'0')}
     function metaKey(screen){return screen+'|'+PLAYLIST_ID}
@@ -484,6 +499,7 @@
     // guarda con la rev de lo guardado (0 si nada) y desde ese momento la pantalla deja de seguirlas.
     async function pinManual(extra){
       const d=syntheticDraft;if(!d||readOnlyReason()!=='following')return true;
+      if(d.tagOnly)return false;
       const screen=activeScreen(),base=JSON.parse(JSON.stringify(d.items||[])),ya=new Set(base.map(it=>it.stockId||it.id)),add=(extra||[]).filter(it=>!ya.has(it.stockId||it.id)).map(it=>JSON.parse(JSON.stringify(it)));
       if(base.length+add.length>PL_MAX_PIEZAS){feedback('Por defecto admite '+PL_MAX_PIEZAS+' piezas por pantalla y serían '+(base.length+add.length)+'. Afina con otro tag o elige a mano.',false);return false}
       if(!confirm('Fijar a mano la playlist «Por defecto» de '+screen.name+'\n\nAhora esta pantalla '+originOf(d,false)+': la lista se compone sola y lo que gana o pierde el tag entra o sale sin tocar nada.\n\nAl fijarla se guardan estas '+base.length+' piezas'+(add.length?' y las '+add.length+' que añades':'')+' como lista manual, y la pantalla DEJA de seguir esas reglas. Para que vuelva a seguirlas, deja la lista vacía.'))return false;

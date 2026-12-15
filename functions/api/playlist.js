@@ -238,15 +238,41 @@ async function fleetIdentities(env, seen, waitUntil, circuits = [], withFacts = 
   for (const e of out.values()) e.tags = applyCircuits(e.tags, circuits);
   return { screens: [...out.values()].sort((a, b) => a.screen.localeCompare(b.screen)), projects: projects.map(p => ({ id: String(p.id), name: String(p.name || p.id) })), xpaces };
 }
+// La portada pública solo admite vídeos etiquetados expresamente en Stock.
+// La parrilla conserva las duraciones de las piezas ya programadas, nunca
+// autoriza por sí sola el contenido ni aporta URLs a la emisión pública.
+const HOME_SCREEN = "virtual-portada-admira-tv";
+const HOME_TAG = "admira.tv";
+function homePlaylist(stock, saved) {
+  const name = "#" + HOME_TAG;
+  const tagged = stock.filter(p => /^https:\/\/stock\.admira\.store\/stock\//i.test(p?.url) && Array.isArray(p?.tags) &&
+    p.tags.some(t => String(t).trim().replace(/^#/, "").toLowerCase() === HOME_TAG));
+  const items = resolveContent({ type: "video", all: [HOME_TAG], any: [], none: [],
+    limit: 200, matchOrientation: false, seconds: 10 }, tagged, {}, Date.now(), name);
+  const durations = new Map(saved.items.map(i => [i.stockId, i.seconds]));
+  for (const item of items) item.seconds = durations.get(item.stockId) || item.seconds;
+  return { screen: HOME_SCREEN, playlist: "default", name, items, rev: saved.rev,
+    synthetic: true, tagOnly: true, managedEmpty: !items.length, liveRev: liveRev(items),
+    origin: { live: [{ id: HOME_SCREEN, name }] } };
+}
+
 // Lectura de integración del Stock: identidad compacta, listas guardadas y piezas
 // efectivas. Reutiliza el mismo resolver que emite el player, sin registrar lecturas.
 export async function stockPlaylistSnapshot(env, waitUntil) {
   const live = await readLive(env), seen = await knownScreens(env);
   const fleet = await fleetIdentities(env, seen, waitUntil, live.circuits, true), stock = await loadStock();
+  if (!fleet.screens.some(s => s.screen === HOME_SCREEN)) {
+    const facts = {screen: HOME_SCREEN, circuit: "portada-admira-tv", project: "admiranext"};
+    fleet.screens.push({screen: HOME_SCREEN, name: "Portada de Admira.tv", facts, tags: deduceScreenTags(facts)});
+  }
   const sites = [...new Set(fleet.screens.map(s=>s.facts.xpace).filter(Boolean))];
   const records = new Map(await Promise.all(sites.slice(0,40).map(async id=>[id,await xpaceFicha(id)])));
   const playlists = [];
   for (let i=0;i<fleet.screens.length;i+=20) await Promise.all(fleet.screens.slice(i,i+20).map(async s=>{
+    if (s.screen === HOME_SCREEN) {
+      playlists.push(homePlaylist(stock, await readDraft(env, HOME_SCREEN)));
+      return;
+    }
     const f = s.facts, record = records.get(f.xpace);
     if (record) { const full=completeFacts(f,{xpaceRecord:record,xpaceIndex:{[s.screen]:{x:f.xpace,i:f.iot}},projects:[]});Object.assign(f,full);f.devices=Array.isArray(record.iot)?record.iot:[];f.xpaceAddress=String(record.addr||"");f.xpaceName=String(record.name||""); }
     f.destinationIds=fleet.screens.map(x=>x.screen);
@@ -307,6 +333,7 @@ async function adminGet(request, env, q, cors, waitUntil) {
 export async function onRequestGet(context){
   const result=await getDraft(context), query=new URL(context.request.url).searchParams;
   if(query.get('effective')!=='1'||!result.ok||!query.get('screen'))return result;
+  if (playlistScreen(query.get('screen')) === HOME_SCREEN) return result;
   const doc=await result.json();
   if(!doc.draft)return Response.json(doc,{headers:result.headers});
   const {priorityState}=await import('./_import-priority.js');
@@ -334,6 +361,13 @@ async function getDraft({ request, env, waitUntil,legacyOnly=false }) {
   // Public virtual playlists are also read by Xtore on www/localhost through
   // its bounded parent bridge. Never enable cross-origin credentialed writes.
   if (/^(?:xtore-)?virtual-[a-z0-9-]+$/.test(screen)) {
+    if (screen === HOME_SCREEN) {
+      const headers = authHeaders({ 'Access-Control-Allow-Origin': '*' });
+      const [stock, saved] = await Promise.all([loadStock(), readDraft(env, screen, legacyOnly)]);
+      // Si falla el índice, el canal conserva la última emisión válida y reintenta.
+      if (!stock.length) return Response.json({ ok: false, error: "stock_unavailable" }, { status: 503, headers });
+      return Response.json({ ok: true, draft: homePlaylist(stock, saved), auto: [] }, { headers });
+    }
     const draft = await readDraft(env, screen,legacyOnly);
     return Response.json({ ok: true, draft: { ...draft,screen, playlist: 'default', items: draft.items, rev: draft.rev },auto:[] }, {
       headers: authHeaders({ 'Access-Control-Allow-Origin': '*' }),
@@ -455,6 +489,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (!env.ACCESS) return json({ ok: false, error: "storage_unavailable" }, 503, cors);
   const screen = playlistScreen(body && body.screen);
   if (!screen || !Array.isArray(body && body.items) || body.items.length > 200) return json({ ok: false, error: "invalid_playlist" }, 400, cors);
+  if (screen === HOME_SCREEN) return json({ ok: false, error: "playlist_managed_by_tag", tag: HOME_TAG }, 422, cors);
   const items = body.items.map(cleanItem).filter(Boolean);
   if (items.length !== body.items.length) return json({ ok: false, error: "invalid_item" }, 400, cors);
   if(scopedScreenCandidate(screen)&&!env.PROGRAMACION_DB)return json({ok:false,error:'programacion_unavailable'},503,cors);

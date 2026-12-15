@@ -661,6 +661,7 @@ const scr = { circuit: qs.get('circuit')||LS('adtv_circuit',''), screen: qs.get(
 // A virtual player's host browser is not a dedicated physical fleet machine.
 const VIRTUAL_PLAYER = qs.get('playerType')==='virtual' && /^(?:xtore-)?virtual-[a-z0-9-]+$/.test(scr.screen);
 if(VIRTUAL_PLAYER){scr.machine='';scr.name=qs.get('name')||scr.screen;}
+const HOME_PREVIEW = VIRTUAL_PLAYER && scr.screen==='virtual-portada-admira-tv' && qs.get('previo')==='1';
 if(qs.get('machine')) save('adtv_machine', scr.machine);
 // Si el equipo se registró/abrió sin circuito pero sí con screen ('<id>-mupi'),
 // derivamos el circuito del screen. Sin esto, un equipo sin circuit no recibe
@@ -2483,7 +2484,9 @@ async function loadDefaultDraft(){
     let raw=d&&d.draft&&Array.isArray(d.draft.items)?d.draft.items:[];
     // Piezas dirigidas a esta pantalla por hashtag (su nombre único o el de su centro): se añaden a lo que tenga.
     if(d&&Array.isArray(d.auto)&&d.auto.length){const ya=new Set(raw.map(it=>String(it.stockId||it.id||'')));raw=raw.concat(d.auto.filter(it=>!ya.has(String(it.stockId||it.id||''))));}
-    DEFAULT_DRAFT.managedEmpty=d?.draft?.managedEmpty===true;
+    if(HOME_PREVIEW) raw=raw.filter(it=>it?.assetType==='video' && it.asset &&
+      Array.isArray(it.tags) && it.tags.some(t=>canonicalPlayTag(t)==='admira.tv'));
+    DEFAULT_DRAFT.managedEmpty=d?.draft?.managedEmpty===true || (HOME_PREVIEW && !raw.length);
     DEFAULT_DRAFT.name=String(d?.draft?.name||d?.draft?.playlist?.name||'').slice(0,80);
     DEFAULT_DRAFT.music=d?.draft?.managed===true&&d?.draft?.channelKind==='music';
     if(DEFAULT_DRAFT.managedEmpty)raw=[];
@@ -3511,7 +3514,7 @@ function rebuild(restart){
     // La API admite item:null: presencia viva sin una emisión ni standby inventados.
     _nowItem=null;_postNow(null);
     if(!_nowKeep)_nowKeep=setInterval(()=>{if(_nowItem){_nowItem.ts=Date.now();_postNow(_nowItem);}else if(DEFAULT_DRAFT.managedEmpty)_postNow(null);},60000);
-    stage.innerHTML='<div class="empty">Playlist vacía · añade contenidos desde el mando de este establecimiento</div>';nowEl.textContent='Playlist vacía';
+    stage.innerHTML=HOME_PREVIEW?'<div class="empty">#admira.tv · Sin vídeos en antena</div>':'<div class="empty">Playlist vacía · añade contenidos desde el mando de este establecimiento</div>';nowEl.textContent='Playlist vacía';
     try{renderChan();renderRail();signagePlaylistPush();}catch(_){}return;
   }
   if(xtoreMusicEnabled()){xtoreMusicRebuild();return;}
@@ -3698,7 +3701,9 @@ function xtoreCatalogItems(items){
   if(items.length&&!valid.length)throw new Error('No valid catalogue items');
   return valid;
 }
-async function loadFeed(showStatus){ _lastFeed=Date.now(); const _t0=Date.now();
+async function loadFeed(showStatus){
+  if(HOME_PREVIEW) return; // La portada solo lee la selección del servidor.
+  _lastFeed=Date.now(); const _t0=Date.now();
   if(XTORE_PARENT){if(_xtoreFeedBusy)return;_xtoreFeedBusy=true;clearTimeout(_xtoreFeedRetry);}
   if(showStatus) setStockStatus('checking');                  // 🟡 revisando stock
   try{
@@ -5711,6 +5716,13 @@ if(PREVIEW.on){
 } else {
   (async()=>{
   await pairingReady;
+  if(HOME_PREVIEW){
+    // Sin parrilla compartida, prioridades de hardware ni descarga del Stock general.
+    loadDefaultDraft();
+    setInterval(loadDefaultDraft,30000);
+    window.addEventListener('online',loadDefaultDraft);
+    return;
+  }
   if(xtoreMusicEnabled()){
     document.documentElement.classList.add('xtore-music');
     tap.setAttribute('role','button');tap.tabIndex=0;tap.addEventListener('keydown',xtoreMusicKeydown);
