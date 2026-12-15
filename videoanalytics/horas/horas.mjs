@@ -176,3 +176,10 @@ $('volcar').addEventListener('click',async()=>{
   finally{b.disabled=false;}
 });
 loadVolcado();setInterval(()=>{if(!document.hidden)loadVolcado();},60000);
+
+// «Poner todo en marcha» desde la demo Win95 de Zapatillas (Carlos, 15-12-2026): con ?volcar=1 se pulsa
+// «Volcar a Xperiencia» una sola vez, en cuanto están los recuentos del día, con la misma sesión de administrador.
+if(new URLSearchParams(location.search).get('volcar')==='1'){
+  const esperar=setInterval(()=>{if(!ultimo)return;clearInterval(esperar);const u=new URL(location.href);u.searchParams.delete('volcar');history.replaceState(null,'',u);$('volcar').click();},250);
+  setTimeout(()=>clearInterval(esperar),20000);
+}
