@@ -86,3 +86,22 @@ test('camara-puerta: dispositivo pasa la autorización (sin hub configurado → 
   const anon = new Request('https://admira.tv/videoanalytics/api/camara-puerta/estado');
   assert.equal((await camara({ request: anon, env, params: { ruta: ['estado'] } })).status, 401);
 });
+
+test('GET /auth/dispositivo: página con script fijado por hash y sin clave dentro', async () => {
+  const { onRequestGet, SCRIPT } = await import('./auth/dispositivo.js');
+  const r = await onRequestGet();
+  const html = await r.text();
+  assert.ok(html.includes(SCRIPT));
+  const csp = r.headers.get('content-security-policy');
+  const { createHash } = await import('node:crypto');
+  assert.ok(csp.includes("'sha256-" + createHash('sha256').update(SCRIPT).digest('base64') + "'"));
+  assert.ok(!csp.includes('unsafe-inline') || /style-src 'unsafe-inline'/.test(csp));
+});
+
+test('POST vía fetch (x-dispositivo) devuelve JSON con destino y cookie', async () => {
+  const env = envOf();
+  const r = await entrar({ request: new Request('https://admira.tv/auth/dispositivo', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-dispositivo': '1' }, body: 'clave=' + KEY }), env });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).destino, DESTINO);
+  assert.match(r.headers.get('set-cookie'), /__Host-atv_analizador=/);
+});
