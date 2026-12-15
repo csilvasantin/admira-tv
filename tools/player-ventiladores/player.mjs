@@ -284,7 +284,7 @@ server.listen(cfg.healthPort, '127.0.0.1');
 // Cada ventilador recibe siempre el fotograma más reciente, a como mucho cfg.fps. Si la página no cambia (imagen fija,
 // o el negro de un ventilador que espera turno en secuencia), se reenvía el último cada cfg.mantenerMs: sin señal, la
 // pantalla TL LCD se suelta del streaming y enseña lo que tiene guardado (el logo de Lian Li y los vídeos de L-Connect).
-// Visto en PC-COCINA el 6-nov-2026: con el reenvío antiguo (cada 2 s y solo al llegar un fotograma) había huecos de 3-5 s.
+// Visto en AdmiraNeXT05 el 6-nov-2026: con el reenvío antiguo (cada 2 s y solo al llegar un fotograma) había huecos de 3-5 s.
 function pump(fan) {
   if (fan.busy || stopping) return;
   const now = Date.now(), gap = 1000 / cfg.fps;
@@ -317,7 +317,7 @@ async function userAgent(cdp) {
 
 // Un Chrome por player, cada uno con su perfil. En headless solo pinta la ventana activa de
 // cada navegador: con 7 ventanas en un mismo Chrome, el screencast de las 6 de detrás se callaba.
-// Número del ventilador encima del vídeo (config «numeros»: true · PC-COCINA, 6-nov-2026). Solo en los players
+// Número del ventilador encima del vídeo (config «numeros»: true · AdmiraNeXT05, 6-nov-2026). Solo en los players
 // del canal con un único ventilador (modo independiente): en repetir la misma imagen va a los 7, y las páginas
 // de escena (extender, sincro, identificar) las pinta escena.html, que en identificar ya enseña el número.
 function numeroEncima(n) {
@@ -367,7 +367,7 @@ setInterval(() => {
   }).catch(e => { eq.origen = String(e.message || e); }).finally(() => { eq.sondeando = false; });
 }, 40).unref();
 
-// Perfil ocupado (6-nov-2026 en PC-COCINA): si un arranque fallido deja un Chrome vivo con el perfil de un player,
+// Perfil ocupado (6-nov-2026 en AdmiraNeXT05): si un arranque fallido deja un Chrome vivo con el perfil de un player,
 // el Chrome nuevo le pasa los argumentos y sale sin abrir DevTools, y el player se reiniciaba en bucle. Se abre
 // entonces con un perfil de respaldo; el Chrome que lo tenía no se toca.
 async function abrirChrome(p) {

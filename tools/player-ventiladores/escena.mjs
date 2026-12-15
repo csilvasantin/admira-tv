@@ -8,7 +8,7 @@
 //  · extender       — una pieza estirada sobre los 7 como un mural (extend, adaptar, adapt)
 //  · sincro         — la pieza pasa de un ventilador al siguiente sin perder el hilo (sync, relevo)
 //  · secuencia      — la pieza entera en un ventilador, luego entera en el siguiente, del 1 al 7, y vuelta a
-//                     empezar; solo se enciende el que la tiene (sequence, secuencial · PC-COCINA, 6-nov-2026)
+//                     empezar; solo se enciende el que la tiene (sequence, secuencial · AdmiraNeXT05, 6-nov-2026)
 const ALIAS_MODO = {
   secuencia: 'secuencia', sequence: 'secuencia', secuencial: 'secuencia', sequential: 'secuencia', cadena: 'secuencia', chain: 'secuencia',
   independiente: 'independiente', independent: 'independiente', autonomo: 'independiente', 'autónomo': 'independiente', autonomous: 'independiente',
@@ -115,7 +115,7 @@ export function mismoContenido(a, b) {
   return clave(a) === clave(b);
 }
 
-// Audio (PC-COCINA, 6-nov-2026): como mucho suena un ventilador, para que no se oigan siete pistas a la vez.
+// Audio (AdmiraNeXT05, 6-nov-2026): como mucho suena un ventilador, para que no se oigan siete pistas a la vez.
 //  · ventilador: el que suena (1..fans); 0 = ninguno. En repetir hay un solo canal: cualquier número = con sonido.
 //  · salida: nombre del dispositivo de salida de Windows (el que enseña Chrome); vacío = el predeterminado del PC.
 //  · volumen: 0–1.
@@ -203,7 +203,7 @@ function luzSimple(raw = {}, base = {}) {
   return { efecto, brillo, velocidad: entero(raw.velocidad ?? raw.speed, 0, 4, base.velocidad ?? 2), colores };
 }
 
-// Otras luces de la caja (PC-COCINA, 6-nov-2026): los dos cables Strimer Plus (el de la gráfica y el de 24 pines
+// Otras luces de la caja (AdmiraNeXT05, 6-nov-2026): los dos cables Strimer Plus (el de la gráfica y el de 24 pines
 // de la placa), los ventiladores de arriba (los del radiador, sin pantalla) y la bomba de la AIO Galahad II Trinity,
 // y la memoria. Como los ventiladores, sin luz propia siguen a la general.
 const ALIAS_DISPOSITIVO = {

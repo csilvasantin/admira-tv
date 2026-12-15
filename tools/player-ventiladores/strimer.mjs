@@ -1,6 +1,6 @@
 // Strimer Plus de Lian Li (USB 0CF2:A200): los cables RGB de la gráfica y del conector de 24 pines de la placa.
 // Órdenes por informe de característica 0xE0 y colores por informe de salida, con 40 ms entre órdenes.
-// 12 puertos en 2 canales. En PC-COCINA (comprobado con la webcam el 6-nov-2026): puertos 0-5 = canal 1 = cable de
+// 12 puertos en 2 canales. En AdmiraNeXT05 (comprobado con la webcam el 6-nov-2026): puertos 0-5 = canal 1 = cable de
 // 24 pines de la placa; puertos 6-11 = canal 2 = cable de la gráfica.
 // Referencia: sgtaziz/lian-li-linux (MIT), crates/lianli-devices/src/strimer_plus.rs.
 import { createRequire } from 'node:module';

@@ -86,7 +86,7 @@ test('solo se emiten JPEG completos', () => {
 });
 
 test('audio: solo suena el ventilador elegido, con muted=0 en el canal o audio=1 en la escena', () => {
-  const cfg = mergeConfig({ machine: 'PC-COCINA' }), fans = [{ n: 1 }, { n: 2 }, { n: 3 }];
+  const cfg = mergeConfig({ machine: 'AdmiraNeXT05' }), fans = [{ n: 1 }, { n: 2 }, { n: 3 }];
   const ind = planEscena(normalizarEscena({ modo: 'independiente', audio: { ventilador: 2, volumen: 0.5 } }, 3), fans, cfg);
   assert.deepEqual(ind.map(p => p.audio), [false, true, false]);
   assert.deepEqual(ind.map(p => new URL(p.url).searchParams.get('muted')), ['1', '0', '1']);
@@ -100,7 +100,7 @@ test('audio: solo suena el ventilador elegido, con muted=0 en el canal o audio=1
   assert.ok(mudo.every(p => !p.audio && new URL(p.url).searchParams.get('muted') === '1'), 'sin audio, todo callado como antes');
 });
 
-test('numeración: el puerto 2 de PC-COCINA sube desde el suelo (5 junto al 4, 7 arriba)', () => {
+test('numeración: el puerto 2 de AdmiraNeXT05 sube desde el suelo (5 junto al 4, 7 arriba)', () => {
   const fans = [[0, 0], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]].map(([port, index], i) => ({ port, index, n: i + 1 }));
   const r = renumerar(fans, { '2:0': 7, '2:2': 5 });
   assert.equal(r.aplicada, true);
