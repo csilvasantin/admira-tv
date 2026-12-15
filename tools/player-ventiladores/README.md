@@ -75,6 +75,25 @@ Strimer: informe 0xE0; por puerto, `[E0, 0x10|puerto, modo, velocidad, dir, bril
 [sgtaziz/lian-li-linux](https://github.com/sgtaziz/lian-li-linux) (MIT). Los canales de PC-COCINA se comprobaron
 con la webcam apagando uno cada vez. El informe trae `dispositivos` (`conectado`, `via` y `motivo` si no).
 
+**Ecualizador** (AdmiraNeXT05, 1-dic-2026): `{"dispositivos":{"grafica":{"efecto":"ecualizador"},"placa":{"efecto":"ecualizador"}}}`
+(también `eq`, `equalizer`, `vumetro`, `vu`). Solo existe en los dos cables Strimer; en otra luz el efecto se ignora. Cada
+cable hace de vúmetro del sonido de la pieza: una banda de frecuencia por tira (6 bandas, 50 Hz–10 kHz en logarítmico),
+verde, ámbar y rojo según la altura. El cable queda en `fijo` a oscuras y las barras van por informe de salida
+(`Strimer.barras()`), siempre con los últimos niveles (sin cola); sin niveles durante 1,5 s, bajan a cero.
+De dónde sale el sonido:
+- Modos de `escena.html` (extender, sincro, secuencia…): analiza una sola página, la que suena o, si no suena ninguna,
+  la del primer ventilador de `orden`, y manda sus bandas a `POST /niveles` unas 25 veces por segundo. El vídeo pasa
+  por WebAudio: el elemento va sin silenciar y la ganancia decide si se oye (volumen) o no (0).
+- Modos del canal (repetir, independiente): el vídeo lo pinta admira.tv, así que se inyecta `window.__admiraEq()` en su
+  página y el puente la consulta por DevTools cada 40 ms en el player que suena (o el primero). Solo con vídeos del mismo
+  origen (`blob:`, la pieza en disco) o con CORS: con uno ajeno WebAudio daría silencio.
+
+En `/estado` (y en la nube) el informe trae `ecualizador` (`cables`, `fan`, `haceMs`, `niveles`, `recibidos`, `pintados`,
+`error`, `origen`). `POST /prueba-strimer` `{"clave":"grafica","espera":40,"imagenes":60}` mide cuánto tarda cada imagen
+de 6 tiras (`msPorImagen`, `porSegundo`). Sin Strimer no hace nada. Para elegirlo desde el gemelo, el
+Worker tiene que desplegarse con esta `escena.mjs`: con una anterior, la nube lo convierte en la luz general.
+Comprobado en AdmiraNeXT05 el 2-dic-2026: unas 23 pinturas por segundo en los dos cables.
+
 Galahad II Trinity: informe 0x01 de 64 bytes `[0x01, orden, 0, 0, 0, longitud, datos…]`; radiador `0x85` con 20 bytes (modo,
 brillo 0–4, velocidad 0–4, 4 colores RGB, dirección, apagado, origen 0 = la propia AIO, sin sincro con la bomba, 24 LED) y
 bomba `0x83` con 19 (los mismos con el ámbito delante, 2 = los dos aros). El saludo `0x81` da las RPM del radiador y de la

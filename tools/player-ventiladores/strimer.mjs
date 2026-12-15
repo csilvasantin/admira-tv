@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { cargaStrimer } from './escena.mjs';
 
 const HID = createRequire(import.meta.url)('node-hid');
-const VID = 0x0cf2, PID = 0xa200, ID = 0xe0, ESPERA = 40;
+const VID = 0x0cf2, PID = 0xa200, ID = 0xe0, ESPERA = 40, LEDS = 27;
 export const PUERTOS_STRIMER = { placa: [0, 1, 2, 3, 4, 5], grafica: [6, 7, 8, 9, 10, 11] };
 const TODOS = 0x0fff;   // todos los modos que usamos son «individuales»: se activan los 12 puertos
 const dormir = ms => new Promise(r => setTimeout(r, ms));
@@ -34,6 +34,27 @@ export class Strimer {
       if (c.colores.length) await this.salida([ID, 0x30 | p, ...c.colores]);
     }
     await this.caracteristica([ID, 0x20 | 0x0c, TODOS >> 8, TODOS & 0xff]);
+  }
+  // Ecualizador (AdmiraNeXT05, 1-dic-2026): una barra por tira. `niveles` = un valor 0..1 por puerto del cable; se
+  // encienden los primeros LED de cada tira (sin `color`: verde, ámbar y rojo según la altura, como un vúmetro). Solo manda colores (informe de salida): el modo fijo se pone antes con luz().
+  barras(clave, niveles, color = null, espera = ESPERA, activar = false) {
+    const p = this.cola.then(async () => {
+      const puertos = PUERTOS_STRIMER[clave];
+      if (!puertos) throw new Error(`cable desconocido: ${clave}`);
+      for (let i = 0; i < puertos.length; i++) {
+        const n = Math.round(Math.max(0, Math.min(1, Number(niveles[i]) || 0)) * LEDS);
+        const datos = [];
+        for (let k = 0; k < LEDS; k++) {
+          const c = k >= n ? [0, 0, 0] : color || (k < LEDS * 0.6 ? [0, 255, 60] : k < LEDS * 0.85 ? [255, 170, 0] : [255, 0, 0]);
+          datos.push(c[0], c[2], c[1]);
+        }
+        await this.dev.write([ID, 0x30 | puertos[i], ...datos]);
+        if (espera) await dormir(espera);
+      }
+      if (activar) { await this.dev.sendFeatureReport([ID, 0x20 | 0x0c, TODOS >> 8, TODOS & 0xff]); if (espera) await dormir(espera); }
+    });
+    this.cola = p.catch(() => {});
+    return p;
   }
   async caracteristica(bytes) { await this.dev.sendFeatureReport(bytes); await dormir(ESPERA); }
   async salida(bytes) { await this.dev.write(bytes); await dormir(ESPERA); }

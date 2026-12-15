@@ -217,6 +217,17 @@ export const DISPOSITIVOS_LUZ = ['grafica', 'placa', 'superiores', 'bomba', 'mem
 export const dispositivoCanonico = d => ALIAS_DISPOSITIVO[String(d ?? '').toLowerCase().replace(/[\s_-]/g, '')] || null;
 
 // { efecto, color|colores, brillo, velocidad, ventiladores: { "3": {…} }, dispositivos: { grafica: {…} }, sigueVideo }
+// Ecualizador (AdmiraNeXT05, 1-dic-2026): los cables Strimer hacen de vúmetro del sonido de la pieza, una banda de
+// frecuencia por tira. Solo existe en los dos cables; en cualquier otra luz el efecto se ignora.
+export const CABLES_ECUALIZADOR = ['grafica', 'placa'];
+export const BANDAS_ECUALIZADOR = 6;
+const esEcualizador = e => ['ecualizador', 'equalizer', 'eq', 'vumetro', 'vúmetro', 'vu'].includes(String(e ?? '').toLowerCase().trim());
+export const cablesEcualizador = luz => CABLES_ECUALIZADOR.filter(c => luz?.dispositivos?.[c]?.efecto === 'ecualizador');
+// Niveles que manda la página: BANDAS_ECUALIZADOR valores 0..1 (lo que falte o no sea número, 0).
+export const nivelesEcualizador = raw => Array.from({ length: BANDAS_ECUALIZADOR }, (_, i) => {
+  const v = Number(Array.isArray(raw) ? raw[i] : 0);
+  return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
+});
 export function normalizarLuz(raw = {}) {
   const general = luzSimple(raw);
   const ventiladores = Object.fromEntries(Object.entries(raw.ventiladores || {})
@@ -224,7 +235,10 @@ export function normalizarLuz(raw = {}) {
   const dispositivos = {};
   for (const [k, v] of Object.entries(raw.dispositivos || {})) {
     const c = dispositivoCanonico(k);
-    if (c && v && typeof v === 'object') dispositivos[c] = luzSimple(v, general);
+    if (c && v && typeof v === 'object') {
+      dispositivos[c] = luzSimple(v, general);
+      if (CABLES_ECUALIZADOR.includes(c) && esEcualizador(v.efecto ?? v.modo ?? v.mode)) dispositivos[c].efecto = 'ecualizador';
+    }
   }
   return { ...general, ventiladores, dispositivos, sigueVideo: !!raw.sigueVideo, revision: Number(raw.revision) || 0 };
 }

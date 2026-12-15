@@ -51,6 +51,40 @@ const conAudio = qs.get('audio') === '1', volumen = Math.max(0, Math.min(1, Numb
 const lienzo = document.getElementById('lienzo');
 const ajusteCss = { cubrir: 'cover', estirar: 'fill', contener: 'contain' };
 let pulsos = 0;
+// Ecualizador: una sola página analiza el sonido de la primera pieza (la que suena; si no suena ninguna, la del primer
+// ventilador de «orden») y manda sus 6 bandas al puente, que las pinta en los cables Strimer. El vídeo pasa por
+// WebAudio: el elemento va sin silenciar y es la ganancia la que decide si se oye (volumen) o no (0).
+const BORDES_EQ = [50, 121, 292, 707, 1710, 4135, 10000];   // Hz, 6 bandas repartidas en logarítmico
+let eqAudio = null, eqEnviando = false;
+const eqAnaliza = () => !!estado?.ecualizador && ((estado.escena.audio?.ventilador > 0) ? conAudio : fan === (estado.escena.orden?.[0] ?? 1));
+function eqEnganchar(el) {
+  if (!el || el.tagName !== 'VIDEO' || el._eq) return;
+  try {
+    if (!eqAudio) {
+      const ctx = new AudioContext(), an = ctx.createAnalyser(), g = ctx.createGain();
+      an.fftSize = 2048; an.smoothingTimeConstant = 0.55; an.minDecibels = -85; an.maxDecibels = -20;
+      g.gain.value = conAudio ? volumen : 0;
+      an.connect(g); g.connect(ctx.destination);
+      eqAudio = { ctx, an, datos: new Uint8Array(an.frequencyBinCount) };
+    }
+    eqAudio.ctx.createMediaElementSource(el).connect(eqAudio.an);
+    el._eq = true; el.muted = false; el.volume = 1;
+  } catch { el._eq = true; }
+}
+setInterval(() => {
+  if (!eqAudio || eqEnviando || !estado || !eqAnaliza()) return;
+  if (eqAudio.ctx.state === 'suspended') eqAudio.ctx.resume().catch(() => {});
+  const { an, datos, ctx } = eqAudio, hz = ctx.sampleRate / an.fftSize;
+  an.getByteFrequencyData(datos);
+  const n = BORDES_EQ.slice(0, -1).map((desde, i) => {
+    const a = Math.max(1, Math.round(desde / hz)), b = Math.max(a + 1, Math.round(BORDES_EQ[i + 1] / hz));
+    let suma = 0; for (let k = a; k < b; k++) suma += datos[k];
+    return Math.round(suma / (b - a) / 255 * 100) / 100;
+  });
+  eqEnviando = true;
+  fetch('/niveles', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n, fan }) })
+    .catch(() => {}).finally(() => { eqEnviando = false; });
+}, 40);
 let estado = null;                 // { escena, medios: { id: { url, tipo } } }
 const elementos = new Map();       // id de pieza → <video>/<img>
 
@@ -99,6 +133,7 @@ function pintar() {
       informarDuracion(escena.piezas[0], el.duration);
     }
   }
+  if (eqAnaliza() && escena.piezas?.[0]) eqEnganchar(elemento(escena.piezas[0]));
   const a = asignacion(escena, fan, Date.now());
   const numero = document.getElementById('numero');
   if (a.tipo === 'numero') {
@@ -137,7 +172,7 @@ function pintar() {
     const on = el === visible;
     el.classList.toggle('on', on);
     if (turno && el.tagName === 'VIDEO' && id === escena.piezas[0]) {
-      if (on || conAudio) alinear(el, turno.t);
+      if (on || conAudio || el._eq) alinear(el, turno.t);
       else { if (!el.paused) el.pause(); if (el.currentTime > 0.05) el.currentTime = 0; }
       continue;
     }
