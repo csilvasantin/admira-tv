@@ -389,7 +389,23 @@
   #home-gestures[data-hint] span{ opacity:1; }
   #home-gestures[data-hint="▶"] span{ left:75%; }
   #home-gestures[data-hint="◀"] span{ left:25%; }
-  @media(prefers-reduced-motion:reduce){ #home-gestures span{ transition:none; } }
+  #home-transport{ position:absolute; inset:auto 0 0; z-index:10001; color:white; display:flex; align-items:center;
+    padding:32px clamp(4px,1.8vw,22px) max(6px,env(safe-area-inset-bottom)); gap:clamp(4px,1vw,14px);
+    background:linear-gradient(transparent,rgba(0,0,0,.84)); opacity:0; pointer-events:none; transition:opacity .18s; }
+  #home-transport[data-visible],#home-transport:has(:focus-visible){ opacity:1; pointer-events:auto; }
+  #home-transport button{ display:grid; place-items:center; background:none; color:inherit; border:0; padding:0;
+    width:42px; height:42px; flex:none; cursor:pointer; border-radius:50%; }
+  #home-transport button:hover{ color:#3df08a; background:#ffffff18; }
+  #home-transport :focus-visible{ outline:2px solid #3df08a; outline-offset:1px; }
+  #home-transport svg{ width:23px; height:23px; fill:currentColor; }
+  #home-transport input{ appearance:none; -webkit-appearance:none; padding:0; margin:0; flex:1; min-width:0; height:36px;
+    background:linear-gradient(to right,#3df08a var(--progress,0%),#ffffff70 var(--progress,0%)) center/100% 4px no-repeat;
+    accent-color:#3df08a; cursor:pointer; }
+  #home-transport input::-webkit-slider-thumb{ -webkit-appearance:none; width:13px; height:13px; border-radius:50%; background:white; }
+  #home-transport input::-moz-range-thumb{ width:13px; height:13px; border-radius:50%; background:white; border:0; }
+  #home-transport span{ white-space:nowrap; font:600 13px system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+  @media(max-width:340px){ #home-transport span{ display:none; } }
+  @media(prefers-reduced-motion:reduce){ #home-gestures span,#home-transport{ transition:none; } }
   #seg{ position:absolute; z-index:8; top:0; right:0; bottom:0; width:min(88%,320px); transform:translateX(101%); transition:transform .25s ease;
     background:rgba(5,9,14,.97); border-left:1px solid rgba(125,184,255,.25); padding:18px 18px 30px; display:flex; flex-direction:column; gap:11px; overflow:auto; }
   #seg.open{ transform:none; }
@@ -3169,6 +3185,7 @@ async function play(i, forced){
     cur=((i%playlist.length)+playlist.length)%playlist.length;
     it=playlist[cur];
   }
+  if(HOME_PREVIEW)publishHomePosition();
   if(xtoreMusicEnabled())_xtoreMusicItem=it;
   if(typeof localInfoRepeatSelect==='function')localInfoRepeatSelect(it);
   // ── PSEUDO-STREAMING ESTRICTO (r43): se emite lo que está EN DISCO, no online ──────
@@ -3406,6 +3423,116 @@ async function play(i, forced){
 // antes de cada nuevo contenido, revisa si hay novedades en stock (nuevas
 // importaciones o tags/categorías editados) — con throttle para no saturar.
 // Gestos de portada. La superficie es estable aunque el vídeo cambie bajo el puntero.
+function publishHomePosition(){
+  if(window.parent===window)return;
+  window.parent.postMessage({source:'admira-tv-canal',event:'home-position',
+    current:playlist.length?cur+1:0,total:playlist.length},new URL(location.href).origin);
+}
+
+function bindHomeTransport(){
+  const wrap=$('wrap'), strip=document.createElement('div');
+  strip.id='home-transport';
+  strip.setAttribute('role','group');
+  strip.setAttribute('aria-label','Reproducción de #admira.tv');
+  strip.innerHTML='<button type="button" aria-label="Reproducir"><svg aria-hidden="true" viewBox="0 0 24 24"><path/></svg></button>'+
+    '<input type="range" min="0" max="0" value="0" step="0.1" aria-label="Progreso del vídeo">'+
+    '<span></span>'+
+    '<button type="button" aria-label="Pantalla completa"><svg aria-hidden="true" viewBox="0 0 24 24"><path/></svg></button>';
+  wrap.appendChild(strip);
+  const [toggle,full]=strip.querySelectorAll('button');
+  const seek=strip.querySelector('input'), clock=strip.querySelector('span');
+  function icon(button,label,path){
+    if(button.title===label)return;
+    button.title=label;
+    button.setAttribute('aria-label',label);
+    button.querySelector('path').setAttribute('d',path);
+  }
+  function time(t){
+    const hours=Math.floor(t/3600), mins=Math.floor(t/60)%60;
+    const two=n=>String(n).padStart(2,'0');
+    return (hours?hours+':'+two(mins):mins)+':'+two(Math.floor(t)%60);
+  }
+  function update(){
+    const video=mediaEl;
+    const duration=Number.isFinite(video?.duration)&&video.duration>0?video.duration:0;
+    const current=Math.min(duration,Math.max(0,video?.currentTime||0));
+    toggle.disabled=!video;
+    if(!video||video.paused||paused)icon(toggle,'Reproducir','M7 4v16l13-8z');
+    else icon(toggle,'Pausar','M5 4h5v16H5z M14 4h5v16h-5z');
+    seek.disabled=!duration;
+    seek.max=String(duration);
+    seek.value=String(current);
+    seek.style.setProperty('--progress',(duration?100*current/duration:0)+'%');
+    const text=time(current)+' / '+(duration?time(duration):'–:––');
+    if(clock.textContent!==text){
+      clock.textContent=text;
+      seek.setAttribute('aria-valuetext',text);
+    }
+  }
+  stage.addEventListener('home-empty',update);
+  // Los eventos multimedia no burbujean. La captura sigue al vídeo que sustituye al anterior.
+  for(const name of ['loadedmetadata','durationchange','timeupdate','play','pause','seeked','emptied','ended']){
+    stage.addEventListener(name,e=>{if(e.target===mediaEl)update();},true);
+  }
+  toggle.addEventListener('click',()=>{
+    if(!mediaEl)return;
+    setPaused(!mediaEl.paused && !paused,{transient:true});
+    update();
+  });
+  seek.addEventListener('input',()=>{
+    if(!mediaEl||seek.disabled)return;
+    mediaEl.currentTime=Number(seek.value);
+    update();
+  });
+  let expanded=false;
+  const parentOrigin=new URL(location.href).origin;
+  function refreshFull(){
+    if(expanded)icon(full,'Salir de pantalla completa','M3 8h5V3h2v7H3z M14 3h2v5h5v2h-7z M3 14h7v7H8v-5H3z M14 14h7v2h-5v5h-2z');
+    else icon(full,'Pantalla completa','M3 3h7v2H5v5H3z M14 3h7v7h-2V5h-5z M3 14h2v5h5v2H3z M19 14h2v7h-7v-2h5z');
+  }
+  function expand(enable){
+    window.parent.postMessage({source:'admira-tv-canal',event:'home-expand',expanded:enable},parentOrigin);
+  }
+  full.addEventListener('click',()=>expand(!expanded));
+  window.addEventListener('message',e=>{
+    if(e.source!==window.parent||e.origin!==parentOrigin||e.data?.source!=='admira-tv-home'||typeof e.data.expanded!=='boolean')return;
+    expanded=e.data.expanded;
+    refreshFull();
+  });
+  window.addEventListener('keydown',e=>{if(e.key==='Escape' && expanded)expand(false);},true);
+  strip.addEventListener('keydown',e=>e.stopPropagation());
+  strip.addEventListener('dblclick',e=>e.preventDefault());
+
+  // Sobre el contenedor estable, no sobre las mitades: cruzar el centro no reinicia la espera.
+  let wait, touchTimer;
+  function hide(){
+    clearTimeout(wait);
+    clearTimeout(touchTimer);
+    strip.removeAttribute('data-visible');
+  }
+  function show(){
+    update();
+    strip.setAttribute('data-visible','');
+  }
+  function enter(e){
+    if(e?.pointerType==='touch')return;
+    clearTimeout(wait);
+    wait=setTimeout(show,5000);
+  }
+  wrap.addEventListener('pointerenter',enter);
+  wrap.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')hide();});
+  wrap.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='touch')return;
+    clearTimeout(touchTimer);
+    show();
+    touchTimer=setTimeout(hide,5000);
+  });
+  window.addEventListener('pagehide',hide);
+  if(wrap.matches(':hover'))enter();
+  refreshFull();
+  update();
+}
+
 let homeHintTimer;
 function homeHint(symbol){
   const panel=$('home-gestures');
@@ -3459,6 +3586,7 @@ function bindHomeGestures(){
   function change(step){
     if(!playlist.length)return;
     homeHint(step>0?'▶':'◀');
+    if(paused)setPaused(false,{transient:true});
     play(cur+step);
   }
   function sound(){
@@ -3624,6 +3752,12 @@ function rebuild(restart){
   }
   if(DEFAULT_DRAFT.managedEmpty){
     ++_playTok;clearTimeout(timer);stopBar();usesAdv=false;xtoreMusicRelease();playlist=[];cur=-1;
+    if(HOME_PREVIEW){
+      if(mediaEl){ mediaEl.pause(); mediaEl=null; }
+      paused=false;
+      stage.dispatchEvent(new Event('home-empty'));
+      publishHomePosition();
+    }
     // La API admite item:null: presencia viva sin una emisión ni standby inventados.
     _nowItem=null;_postNow(null);
     if(!_nowKeep)_nowKeep=setInterval(()=>{if(_nowItem){_nowItem.ts=Date.now();_postNow(_nowItem);}else if(DEFAULT_DRAFT.managedEmpty)_postNow(null);},60000);
@@ -3687,7 +3821,10 @@ function rebuild(restart){
     $('segCount').textContent=playlist.length+' en Por defecto';
     setLive('POR DEFECTO · '+playlist.length+' en loop',true);renderChan();renderRail();
     try{signagePlaylistPush()}catch(_){}try{schedulePrecache()}catch(_){}
-    if(restart||cur<0||!stage.querySelector('video,img,audio'))play(cur>=0?cur:0);
+    if(restart||cur<0||!stage.querySelector('video,img,audio')){
+      if(HOME_PREVIEW && paused)paused=false;
+      play(cur>=0?cur:0);
+    }else if(HOME_PREVIEW)publishHomePosition(); // Cambió el orden o el total, sigue la misma pieza.
     return;
   }
   // ── CORTAFUEGOS: una pantalla sin parrilla no emite «todo» ──────────────────
@@ -5831,6 +5968,7 @@ if(PREVIEW.on){
   await pairingReady;
   if(HOME_PREVIEW){
     bindHomeGestures();
+    bindHomeTransport();
     // Sin parrilla compartida, prioridades de hardware ni descarga del Stock general.
     loadDefaultDraft();
     setInterval(loadDefaultDraft,30000);
