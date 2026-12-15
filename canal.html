@@ -36,7 +36,10 @@
   var virtual=/^(?:xtore-)?virtual-[a-z0-9-]+$/.test(q.get('screen')||'');
   var alta=false; try{ alta=!!localStorage.getItem(LSK); }catch(_){}
   var forzado=q.get('previo')==='1';
-  if(!forzado && (nativo || virtual || q.get('rundown') || alta)) return;
+  // Verticales kiosco (15-dic-2026): el Electron vertical del 01 y el Chrome kiosco del 05 abren canal.html?embed=mupi&screen=admiranextNN-b
+  // sin UA de player nativo; quedaban en previo y nunca leian su cola /locations/cmd (Stream Deck). Son pantallas fisicas de la sala.
+  var kioskoVertical=q.get('embed')==='mupi' && /^admiranext0[0-9]-b$/.test(q.get('screen')||'');
+  if(!forzado && (nativo || virtual || q.get('rundown') || alta || kioskoVertical)) return;
   window.__ADTV_PREVIO=true;
   document.documentElement.setAttribute('data-previo','1');
   // Nada se escribe a nombre de una pantalla y no se escucha al mando: se contesta en local, sin red.
