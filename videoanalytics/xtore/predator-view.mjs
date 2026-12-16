@@ -16,6 +16,37 @@ function drawGrid(context, width, height, phase = 0, offset = 0) {
   context.stroke();
 }
 
+// Fondo y siluetas sintéticas del Modo Depredador, reutilizables por otras vistas (ventanas de modos).
+export function paintPredatorBackground(context, width, height) {
+  context.fillStyle = '#091522';
+  context.fillRect(0, 0, width, height);
+  context.strokeStyle = '#173044';
+  drawGrid(context, width, height);
+}
+
+export function paintPredatorPeople(context, canvas, predictions, frameWidth, frameHeight, roi, capturedAt) {
+  const [left, top, regionWidth, regionHeight] = roi;
+  const {width, height} = canvas;
+  const phase = capturedAt / 160;
+  const profile = new Path2D(PROFILE);
+  for (const {class: category, bbox} of predictions || []) {
+    if (category !== 'person' || !bbox?.every(Number.isFinite)) continue;
+    const [x, y, w, h] = bbox;
+    if (!(w > 0 && h > 0)) continue;
+    context.save();
+    const transform = context.getTransform();
+    context.translate((left + x / frameWidth * regionWidth) * width, (top + y / frameHeight * regionHeight) * height);
+    context.scale(w / frameWidth * regionWidth * width, h / frameHeight * regionHeight * height);
+    context.clip(profile);
+    context.setTransform(transform);
+    context.fillStyle = 'rgba(89, 217, 240, .22)';
+    context.fillRect(0, 0, width, height);
+    context.strokeStyle = 'rgba(89, 217, 240, .50)';
+    drawGrid(context, width, height, phase, 8);
+    context.restore();
+  }
+}
+
 // The renderer accepts boxes only. Every pixel is painted from synthetic shapes.
 export function installPredatorView({button, canvas, stage, onToggle}) {
   const context = canvas.getContext('2d');
@@ -28,10 +59,7 @@ export function installPredatorView({button, canvas, stage, onToggle}) {
     if (!enabled) return;
     if (canvas.width !== 960) canvas.width = 960;
     if (canvas.height !== 540) canvas.height = 540;
-    context.fillStyle = '#091522';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.strokeStyle = '#173044';
-    drawGrid(context, canvas.width, canvas.height);
+    paintPredatorBackground(context, canvas.width, canvas.height);
   }
 
   function setEnabled(value) {
@@ -49,26 +77,7 @@ export function installPredatorView({button, canvas, stage, onToggle}) {
   function update(predictions, frameWidth, frameHeight, roi, capturedAt) {
     if (!enabled) return;
     reset();
-    const [left, top, regionWidth, regionHeight] = roi;
-    const {width, height} = canvas;
-    const phase = capturedAt / 160;
-    profile ??= new Path2D(PROFILE);
-    for (const {class: category, bbox} of predictions) {
-      if (category !== 'person' || !bbox?.every(Number.isFinite)) continue;
-      const [x, y, w, h] = bbox;
-      if (!(w > 0 && h > 0)) continue;
-      context.save();
-      const transform = context.getTransform();
-      context.translate((left + x / frameWidth * regionWidth) * width, (top + y / frameHeight * regionHeight) * height);
-      context.scale(w / frameWidth * regionWidth * width, h / frameHeight * regionHeight * height);
-      context.clip(profile);
-      context.setTransform(transform);
-      context.fillStyle = 'rgba(89, 217, 240, .22)';
-      context.fillRect(0, 0, width, height);
-      context.strokeStyle = 'rgba(89, 217, 240, .50)';
-      drawGrid(context, width, height, phase, 8);
-      context.restore();
-    }
+    paintPredatorPeople(context, canvas, predictions, frameWidth, frameHeight, roi, capturedAt);
     timer = setTimeout(reset, 1500);
   }
 
