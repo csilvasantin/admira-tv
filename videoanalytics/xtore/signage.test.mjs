@@ -81,3 +81,17 @@ test('pausing analysis returns to the general loop without closing the bridge or
   f.bridge.neutral();f.ack();const count=f.sent.length;f.tick(6000);
   assert.equal(f.sent.length,count);assert.equal(f.bridge.closed,false);assert.equal(f.states.at(-1).kind,'none');f.bridge.stop();
 });
+
+// Sincro Mupi virtual <-> Philips07 (16-dic-2026): following the bus can never stop the player.
+test('followed bus orders never arm the watchdog and a rejection does not fail the bridge',()=>{
+  const sent=[],timers=[],states=[];let failed=null;
+  const target={postMessage:m=>sent.push(m)};
+  const b=new SignageBridge({target,id:(()=>{let i=0;return()=>'r'+(++i);})(),setTimer:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimer:()=>{},
+    onFailure:m=>{failed=m;},onState:s=>states.push(s),relay:()=>{throw new Error('must not relay');}});
+  b.ready=true;
+  b.follow('person');
+  assert.equal(sent.at(-1).command,'admiratv audiencia persona');
+  assert.equal(timers.length,0);
+  b.receive({origin:'null',source:target,data:{source:'admira-tv-canal',requestId:sent.at(-1).requestId,ok:false}});
+  assert.equal(failed,null);assert.equal(b.closed,false);assert.equal(states.at(-1).type,'follow-rejected');
+});

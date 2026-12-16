@@ -74,3 +74,33 @@ test('CORS: Win95 en admira.live puede preflight el relé; un origen ajeno no re
   assert.equal(unauth.status, 401);
   assert.equal(unauth.headers.get('access-control-allow-origin'), 'https://www.admira.live');
 });
+
+// Sincro Mupi virtual ↔ Philips07 (16-dic-2026): el dispositivo analizador 24/7 del 04 publica la categoría.
+async function sha(text) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join(''); }
+async function deviceEnv({ expired = false } = {}) {
+  const key = 'd'.repeat(40);
+  const huella = (await sha('admira-tv/analizador/huella/v1|' + key)).slice(0, 32);
+  const token = 'T'.repeat(43);
+  return { token, env: {
+    XTORE_ANALIZADOR_KEY: key, XTORE_AUDIENCE_FLEET_KEY: 'k'.repeat(40), XTORE_AUDIENCE_TOPICS: 'sex,age_band',
+    ACCESS: { async get(k) { return k === 'admira-tv:auth:dispositivo:' + token ? JSON.stringify({ dispositivo: 'xtore-analizador', huella, expiresAt: Date.now() + (expired ? -1 : 60000) }) : null; } },
+    VIRTUAL_PLAYERS: { getByName() { return { async readPlayer() { return { screen: 'xtore-virtual-zapatillas', mode: 'conditional' }; } }; } },
+  } };
+}
+test('el dispositivo analizador publica solo la categoría de su pantalla, mismo origen y sin topics', async () => {
+  const { token, env } = await deviceEnv();
+  const cookie = { Cookie: '__Host-atv_analizador=' + token };
+  let calls = [];
+  let r = await onRequestPost({ env, request: req({ screen: 'xtore-virtual-zapatillas', kind: 'car' }, cookie), fetchImpl: bus(calls) });
+  assert.equal(r.status, 200); assert.equal(calls.length, 1);
+  const sent = JSON.parse(calls[0].init.body); assert.equal(sent.source, 'xtore-analizador'); assert.equal(sent.sex, 'u');
+  calls = []; r = await onRequestPost({ env, request: req({ screen: 'xtore-virtual-zapatillas', kind: 'person', sex: 'f' }, cookie), fetchImpl: bus(calls) });
+  assert.equal(r.status, 400); assert.equal(calls.length, 0);
+  calls = []; r = await onRequestPost({ env, request: req({ screen: 'xtore-virtual-otra-pantalla', kind: 'car' }, cookie), fetchImpl: bus(calls) });
+  assert.equal(r.status, 403); assert.equal(calls.length, 0);
+  calls = []; r = await onRequestPost({ env, request: req({ screen: 'xtore-virtual-zapatillas', kind: 'car' }, { ...cookie, Origin: 'https://www.admira.live' }), fetchImpl: bus(calls) });
+  assert.equal(r.status, 403); assert.equal(calls.length, 0);
+  const caducado = await deviceEnv({ expired: true });
+  calls = []; r = await onRequestPost({ env: caducado.env, request: req({ screen: 'xtore-virtual-zapatillas', kind: 'car' }, { Cookie: '__Host-atv_analizador=' + caducado.token }), fetchImpl: bus(calls) });
+  assert.equal(r.status, 401); assert.equal(calls.length, 0);
+});
