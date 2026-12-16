@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { modoCanonico, normalizarEscena, asignacion, normalizarLuz, cargaLuz, luzDe, colorRgb, efectoCanonico, luzDispositivo, cargaStrimer, dispositivoCanonico, cargaGalahad, mismoContenido, inquilinoEn,
-  cablesEcualizador, nivelesEcualizador, BANDAS_ECUALIZADOR } from './escena.mjs';
+  cablesEcualizador, nivelesEcualizador, BANDAS_ECUALIZADOR, listaLocal, piezasLocales, siguienteEnLista } from './escena.mjs';
 
 test('los modos se entienden en castellano y en inglés', () => {
   for (const [dicho, modo] of [['sincro', 'sincro'], ['sync', 'sincro'], ['Repeat', 'repetir'], ['repetir', 'repetir'],
@@ -55,9 +55,37 @@ test('identificar: cada pantalla enseña su propio número, sin piezas', () => {
   assert.deepEqual(asignacion(e, 5, 0), { tipo: 'numero', fan: 5 });
 });
 
-test('independiente y repetir los pinta el canal', () => {
+test('independiente y repetir sin piezas fijadas los pinta el canal (su playlist)', () => {
   assert.equal(asignacion(normalizarEscena({ modo: 'repeat' }), 3).tipo, 'canal');
   assert.equal(asignacion(normalizarEscena({ modo: 'independiente' }), 3).tipo, 'canal');
+});
+
+test('pseudostreaming: independiente y repetir con piezas se pintan desde disco, cada ventilador con su lista', () => {
+  // La escena de «Consejero Jobs» (16-dic-2026): el retrato en V1 y una pieza por ventilador; V2 con dos.
+  const jobs = normalizarEscena({ modo: 'independiente', ids: { 1: ['retrato'], 2: ['stanford', 'mit'], 3: ['air'] } });
+  assert.deepEqual(asignacion(jobs, 1), { tipo: 'lista', piezas: ['retrato'] });
+  assert.deepEqual(asignacion(jobs, 2), { tipo: 'lista', piezas: ['stanford', 'mit'] });
+  assert.equal(asignacion(jobs, 4).tipo, 'canal', 'un ventilador sin piezas sigue con el canal');
+  assert.deepEqual(listaLocal(jobs, 3), ['air']);
+  assert.equal(listaLocal(jobs, 7), null);
+  assert.deepEqual(piezasLocales(jobs), ['retrato', 'stanford', 'mit', 'air'], 'lo que se baja antes de cambiar, sin repetir');
+  const rep = normalizarEscena({ modo: 'repetir', piezas: ['clip'] });
+  assert.deepEqual(asignacion(rep, 5), { tipo: 'lista', piezas: ['clip'] });
+  assert.deepEqual(piezasLocales(rep), ['clip']);
+  assert.deepEqual(piezasLocales(normalizarEscena({ modo: 'sincro', piezas: ['a', 'b'] })), ['a', 'b'], 'sincro baja sus piezas como siempre');
+  assert.deepEqual(piezasLocales(normalizarEscena({ modo: 'identificar' })), []);
+});
+
+test('pseudostreaming: la lista avanza en bucle y salta lo que aún no está en disco (sin internet)', () => {
+  const l = ['a', 'b', 'c'];
+  assert.equal(siguienteEnLista(l, null), 'a', 'sin pieza actual, la primera');
+  assert.equal(siguienteEnLista(l, 'a'), 'b');
+  assert.equal(siguienteEnLista(l, 'c'), 'a', 'al acabar la última, vuelta a empezar');
+  const enDisco = id => id !== 'b';
+  assert.equal(siguienteEnLista(l, 'a', enDisco), 'c', 'la que falta se salta');
+  assert.equal(siguienteEnLista(l, 'c', id => id === 'c'), 'c', 'con una sola en disco, ella misma en bucle');
+  assert.equal(siguienteEnLista(l, 'a', () => false), null, 'sin ninguna en disco, negro');
+  assert.equal(siguienteEnLista([], null), null);
 });
 
 test('luz: efectos en castellano/inglés, brillo 0–4 o porcentaje y color por ventilador', () => {

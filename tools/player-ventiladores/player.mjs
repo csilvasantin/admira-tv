@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SIDE, isJpeg, mergeConfig, planEscena, escenaDeConfig, renumerar } from './core.mjs';
-import { normalizarEscena, normalizarLuz, luzDe, luzDispositivo, mismoContenido, cablesEcualizador, nivelesEcualizador } from './escena.mjs';
+import { normalizarEscena, normalizarLuz, luzDe, luzDispositivo, mismoContenido, cablesEcualizador, nivelesEcualizador, piezasLocales } from './escena.mjs';
 import { launchChrome, Cdp, openPlayerPage } from './cdp.mjs';
 import { Medios } from './medios.mjs';
 import { cerrarChromesHuerfanos, esFalloDeDevTools } from './huerfanos.mjs';
@@ -64,16 +64,28 @@ async function aplicarYa(nuevo, origen) {
     if (!escena.epoch) escena.epoch = Date.now();
     // Secuencia: la duración la mide la página de escena (POST /duracion); si es la misma pieza se conserva.
     if (escena.modo === 'secuencia' && !escena.duracion && estado?.escena?.piezas?.[0] === escena.piezas[0]) escena.duracion = estado.escena.duracion || 0;
-    await Promise.all(escena.piezas.map(id => medios.asegurar(id)));   // sin hueco negro al cambiar
   }
+  await bajarAntes(piezasLocales(escena), escena.modo);   // pseudostreaming: sin hueco negro al cambiar
   estado = { escena, luz, revision: Number(nuevo.revision) || Date.now(), origen, at: Date.now() };
   await fs.mkdir(datos, { recursive: true });
   await fs.writeFile(estadoPath, JSON.stringify(estado, null, 2));
-  log('escena', { origen, modo: escena.modo, piezas: escena.piezas, luz: luz?.efecto ?? null, revision: estado.revision });
+  log('escena', { origen, modo: escena.modo, piezas: piezasLocales(escena), luz: luz?.efecto ?? null, revision: estado.revision });
   if (health.state === 'emitting') await sincronizarPlayers();
   luzAplicada.clear();
   await aplicarLuz();
   return estado;
+}
+
+// Pseudostreaming (Carlos, 16-dic-2026): todo lo que va a sonar se baja entero ANTES de cambiar de escena; mientras,
+// sigue la anterior. Sin internet vale lo que ya está en disco: si falta alguna pieza se cambia con las que hay y la que
+// falta se salta hasta que se pueda bajar (escena.json lo reintenta). Sin ninguna en disco, se queda la escena anterior.
+async function bajarAntes(ids, modo) {
+  if (!ids.length) return;
+  const r = await Promise.allSettled(ids.map(id => medios.asegurar(id)));
+  const faltan = ids.filter((id, i) => r[i].status === 'rejected');
+  if (!faltan.length) return;
+  log('medios_faltan', { modo, faltan, error: String(r.find(x => x.status === 'rejected').reason?.message || '') });
+  if (faltan.length === ids.length) throw new Error(`ninguna pieza en disco ni se pudo bajar (${faltan.join(', ')})`);
 }
 
 // ── HTTP local (127.0.0.1): salud, API de escena/luz y lo que necesitan las páginas de escena ──
@@ -88,6 +100,7 @@ function informe() {
   return {
     maquina: cfg.machine, version: cfg.userAgentToken, at: Date.now(), dryRun, state: health.state,
     escena: estado?.escena, luz: estado?.luz, revision: estado?.revision ?? 0, origen: estado?.origen,
+    medios: { bajando: [...medios.bajando.keys()], enDisco: medios.info.size },
     ecualizador: { cables: cablesEcualizador(estado?.luz), fan: eq.fan, haceMs: eq.at ? Date.now() - eq.at : null, niveles: eq.niveles, recibidos: eq.recibidos, pintados: eq.pintados, error: eq.error || undefined, origen: eq.origen || undefined },
     players: players.map(p => ({ screen: p.screen, fans: p.fans, fps: p.fps, frames: p.frames })),
     fans: (fans.length ? fans : players.flatMap(p => p.fans.map(n => ({ n })))).map(f => ({
@@ -215,7 +228,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(await fs.readFile(path.join(directory, url.pathname.slice(1))));
     }
     if (url.pathname === '/escena.json') {
-      const piezas = estado?.escena?.piezas ?? [];
+      const piezas = piezasLocales(estado?.escena);
       const lista = await Promise.all(piezas.map(async id => [id, await medios.asegurar(id).catch(() => null)]));
       return json(res, { escena: estado?.escena, medios: Object.fromEntries(lista.filter(([, m]) => m)),
         figuras: estado?.escena?.modo === 'inquilinos' ? Object.fromEntries([...figuras.keys()].map(id => [id, '/figura/' + id])) : {},
@@ -522,6 +535,9 @@ async function claveNube() {
   return (await fs.readFile(fichero, 'utf8')).trim();
 }
 let nubeOcupada = false;
+// La escena nueva del gemelo se aplica sin esperar a que se bajen sus piezas: el informe y las miniaturas siguen cada
+// 3 s (con la escena anterior) mientras se descarga. Si no se pudo (sin red y nada en disco), se reintenta a los 30 s.
+const nubeAplicando = { revision: 0, reintentoDesde: 0 };
 async function tickNube() {
   if (!cfg.nube?.api || !estado || nubeOcupada) return;
   nubeOcupada = true;
@@ -537,7 +553,13 @@ async function tickNube() {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const d = await r.json();
     nube = { activa: true, ok: true, at: Date.now(), error: '' };
-    if (d.deseado && Number(d.deseado.revision) > (estado.revision || 0)) await aplicar(d.deseado, 'gemelo');
+    const rev = Number(d.deseado?.revision) || 0;
+    if (rev > (estado.revision || 0) && rev !== nubeAplicando.revision && Date.now() >= nubeAplicando.reintentoDesde) {
+      nubeAplicando.revision = rev;
+      aplicar(d.deseado, 'gemelo')
+        .then(() => { nubeAplicando.reintentoDesde = 0; }, () => { nubeAplicando.reintentoDesde = Date.now() + 30000; })
+        .finally(() => { nubeAplicando.revision = 0; });
+    }
   } catch (e) {
     if (nube.ok !== false) log('nube_error', { error: String(e.message || e) });
     nube = { ...nube, activa: true, ok: false, error: String(e.message || e) };

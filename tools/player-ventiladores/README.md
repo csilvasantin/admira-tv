@@ -20,8 +20,8 @@ suelta del streaming y enseña lo que tiene guardado (el logo de Lian Li y los v
 
 | Modo (`escena.modo`) | También | Qué pinta | Pantalla(s) en admira.tv |
 |---|---|---|---|
-| `independiente` | independent, autónomo | un canal de admira.tv por ventilador, con sus piezas por `?ids=` | `supercomputer-ventilador-1` … `-7` |
-| `repetir` | repeat, espejo | un solo canal cuyos fotogramas van a los 7 | `supercomputer-ventiladores` |
+| `independiente` | independent, autónomo | con piezas en `ids`, cada ventilador su lista **desde disco** (pseudostreaming); sin piezas, un canal de admira.tv por ventilador con su playlist | `supercomputer-ventilador-1` … `-7` (solo sin piezas) |
+| `repetir` | repeat, espejo | con `piezas`, la lista desde disco en los 7; sin piezas, un solo canal cuyos fotogramas van a los 7 | `supercomputer-ventiladores` |
 | `extender` | extend, adaptar, adapt, estirar | una pieza estirada sobre los 7 como un mural (`ajuste` cubrir/estirar/contener, `columnas`, `orden`) | — |
 | `sincro` | sync, relevo | la pieza pasa de un ventilador al siguiente cada `paso` s sin reiniciarse; varias piezas = carrusel | — |
 | `secuencia` | sequence, secuencial, sequential, cadena, chain | la pieza **entera** en el ventilador 1, luego entera en el 2… hasta el último de `orden`, y vuelta a empezar; los demás en negro. Solo usa la primera pieza | — |
@@ -41,6 +41,17 @@ Ejemplo: `{"modo":"secuencia","pieza":"<id>","cada":10}`.
 Disposición física (confirmada el 4-nov-2026 con `identificar` y una foto): vista desde la ventana
 principal, 1-2-3 en columna en el panel de cristal de la derecha (delante, 1 arriba, pantallas hacia dentro),
 4-5-6 en el suelo (4 detrás a la izquierda, 6 delante a la derecha) y 7 trasero arriba a la izquierda.
+
+**Pseudostreaming y sin internet** (Carlos, 16-dic-2026: «es muy importante que todo sea pseudostreaming, es decir que se
+descargue antes de reproducirlo en los ventiladores, y que si no hay internet funcione igual»). Independiente y repetir con
+piezas fijadas, que es lo que mandan las demos de Win95 (Entreno, Consejo, «Consejero Jobs»…), ya no tiran del canal en
+directo: `escena.html` pinta la lista de cada ventilador desde `%LOCALAPPDATA%\AdmiraVentiladores\medios` (cada vídeo hasta
+el final y el siguiente, una imagen 10 s, una sola pieza en bucle). Al llegar una escena, el puente baja **todas** sus
+piezas antes de cambiar y, mientras, sigue la anterior; el informe y las miniaturas siguen llegando al gemelo durante la
+descarga (`informe.medios.bajando`). Sin internet vale lo que ya está en disco: el puente arranca con la última escena
+(`estado.json`) y sus piezas; si falta alguna se cambia con las que hay y la que falta se salta (log `medios_faltan`) hasta
+que se pueda bajar; si no hay ninguna, se queda la escena anterior y se reintenta a los 30 s. Sin piezas fijadas (la
+playlist del propio canal) sigue el canal de admira.tv, que necesita red.
 
 Identificar, como extender, sincro y secuencia, lo pinta `escena.html`. Independiente y repetir usan el canal publicado **tal cual** (contrato `mcp/player-contract.md`:
 `embed=mupi&clean=1&fit=screen`, `screen`, `circuit`, `machine`, `muted=1`), con su censo, mando y
