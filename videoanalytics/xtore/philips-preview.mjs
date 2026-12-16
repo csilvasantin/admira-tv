@@ -16,7 +16,7 @@ const stage = document.getElementById('stage');
 const view = document.getElementById('mupi-directo');
 const signage = document.getElementById('signage');
 let session;
-let virtualOn = true;
+let virtualOn = false;
 let realOn = false;
 
 const store = () => { try { return window.localStorage; } catch { return null; } };
@@ -159,15 +159,14 @@ window.xtorePlayers = {
   get real() { return realOn; },
 };
 
-// Estado inicial: URL antigua «ambas» > guardado > Player Virtual encendido.
+// Estado inicial (Carlos, 16-12-2026, t221u): los dos players arrancan apagados en cada carga hasta que se pulsan.
+// Apagar Player Virtual solo oculta su ventana (display:none): el Mupi sigue sincronizado y el relé al bus no cambia.
+// Sin cámara, el Mupi ocupa la escena como player y se sigue viendo. ?vista=ambas (enlaces antiguos) enciende los dos.
 let initial = null;
 try {
   const params = new URLSearchParams(globalThis.location?.search || '');
   const vista = (params.get('vista') || params.get('mupi') || '').toLowerCase();
   if (['ambas', 'both', 'ver-ambas'].includes(vista) || params.get('ambas') === '1') initial = {virtual: true, real: true};
 } catch {}
-if (!initial) {
-  try { const saved = JSON.parse(store()?.getItem(KEY) || 'null'); if (saved && typeof saved === 'object') initial = {virtual: saved.virtual !== false, real: saved.real === true}; } catch {}
-}
-if (initial) { virtualOn = initial.virtual !== false; realOn = initial.real === true; }
+virtualOn = initial ? true : false; realOn = initial ? true : false;
 apply({persist: false});

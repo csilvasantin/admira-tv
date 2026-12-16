@@ -77,12 +77,17 @@ test('un día anterior devuelve las 24 horas; fechas inválidas o futuras dan 40
   assert.equal((await get(env, '?fecha=14-12-2026')).status, 400);
 });
 
-test('el botón «Pasos por horas» va junto a Modo Depredador y abre una ventana aparte', () => {
+test('«Audiencia» sustituye a «Restaurar ventanas» y abre los pasos por horas; «Real 2 Sim» ocupa el sitio de «Pasos por horas»', () => {
   const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
-  assert.match(read('../../../videoanalytics/xtore/index.html'), /id="predator-toggle"[^\n]+Modo Depredador<\/button>\s+<button id="horas-open"/);
-  assert.match(read('../../../videoanalytics/xtore/index.html'), /horas-boton\.mjs/);
+  const html = read('../../../videoanalytics/xtore/index.html');
+  assert.match(html, /Modo invisible<\/button>\s+<button id="real2sim-send"[^\n]+Real 2 Sim<\/button>\s+<button id="audiencia-open"[^\n]+Audiencia<\/button>/);
+  assert.doesNotMatch(html, /Pasos por horas<\/button>|id="horas-open"/);
+  assert.match(html, /horas-boton\.mjs/);
+  assert.match(html, /real2sim-boton\.mjs/);
   const boton = read('../../../videoanalytics/xtore/horas-boton.mjs');
+  assert.match(boton, /getElementById\('audiencia-open'\)/);
   assert.match(boton, /window\.open\('\/videoanalytics\/horas\/', 'videoanalytics-horas', rasgos/);
   assert.match(boton, /popup=yes/);
   assert.doesNotMatch(boton, /location\.(href|assign)/);
+  assert.doesNotMatch(read('../../../videoanalytics/xtore/ventanas-modos.mjs'), /Restaurar ventanas'/);
 });

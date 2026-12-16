@@ -127,8 +127,9 @@ html.af-on .workspace{display:block}.workspace .viewer{position:relative;top:aut
 .ventana-cerrada{display:none!important}
 #stage .ventana-activa > figcaption{display:none}
 #stage.mupi-comparacion #signage.ventana-activa::after{display:none}
-#ventanas-restaurar{font-size:12px}
-#ventanas-restaurar[data-cerradas]:not([data-cerradas="0"]){border-color:#52e8a4;color:#52e8a4}
+#real2sim-send{border-color:#d4af37;color:#f5d061}
+#real2sim-send.enviando{background:linear-gradient(90deg,#b8860b,#ffd700,#b8860b);color:#1a1200}
+#real2sim-status a{color:#f5d061}
 .ventana-gestionada:not(.ventana-activa) > .ventana-barra,.ventana-gestionada:not(.ventana-activa) > .ventana-asa{display:none}
 #mupi-directo.ventana-activa{pointer-events:auto}
 /* Sin cámara, el player ocupa toda la escena: las ventanas de modos esperan a que haya vídeo para no taparlo. */

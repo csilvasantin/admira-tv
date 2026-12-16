@@ -1,0 +1,75 @@
+import {accessFor, authHeaders, readSession} from '../../_auth-session.js';
+
+// «Real 2 Sim» (Carlos, 16-12-2026, t220u): el botón de Xtore manda el objetivo que el Modo Depredador acaba de
+// cazar al simulador de PortAventuraNeXT, donde entra por la carretera en dorado y aparca en P. Admira con la
+// cartela «Real Client».
+// Solo viaja la CATEGORÍA y atributos aproximados no identificativos (color, franja de antigüedad, tipo de bici,
+// actitud). Nunca la matrícula ni su año exacto, ni sexo, edad, caras, imágenes, cajas ni identificadores de pista.
+// POST: sesión de administrador de admira.tv desde el mismo origen (igual que «Volcar»). Como mucho 1 cada 3 s.
+// GET público (lo lee el servidor de PortAventuraNeXT): solo los envíos de los últimos 15 minutos.
+const KINDS=new Set(['car','motorcycle','bicycle','person']);
+const COLORES=new Set(['blanco','negro','gris','rojo','naranja','amarillo','verde','azul','marron']);
+const ANTIGUEDAD=new Set(['nuevo','medio','antiguo']);
+const TIPO=new Set(['electrica','clasica']);
+const ACTITUD=new Set(['distraido','prisa']);
+const CAMPOS=new Set(['kind','color','antiguedad','tipo','actitud']);
+export const VENTANA_MS=15*60*1000;
+const MIN_ENTRE_MS=3000;
+const json=(data,status=200)=>Response.json(data,{status,headers:{...authHeaders(),'Cache-Control':'no-store'}});
+
+async function ready(db){
+  await db.prepare('CREATE TABLE IF NOT EXISTS xtore_real2sim (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, color TEXT, antiguedad TEXT, tipo TEXT, actitud TEXT, ts INTEGER NOT NULL)').run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS xtore_real2sim_ts ON xtore_real2sim (ts)').run();
+}
+export function limpiar(body){
+  if(!body||typeof body!=='object'||Array.isArray(body))return null;
+  if(Object.keys(body).some(k=>!CAMPOS.has(k)))return null;
+  if(!KINDS.has(body.kind))return null;
+  const v=(k,set)=>body[k]==null?null:set.has(body[k])?body[k]:undefined;
+  const vehiculo=body.kind==='car'||body.kind==='motorcycle';
+  const out={kind:body.kind,
+    color:vehiculo?v('color',COLORES):null,
+    antiguedad:vehiculo?v('antiguedad',ANTIGUEDAD):null,
+    tipo:body.kind==='bicycle'?v('tipo',TIPO):null,
+    actitud:body.kind==='person'?v('actitud',ACTITUD):null};
+  if(Object.values(out).some(x=>x===undefined))return null;
+  return out;
+}
+const shape=r=>({id:Number(r.id),kind:r.kind,color:r.color||null,antiguedad:r.antiguedad||null,tipo:r.tipo||null,actitud:r.actitud||null,ts:new Date(Number(r.ts)).toISOString()});
+
+export async function onRequestGet({env}){
+  const db=env.VIDEO_ANALYTICS_DB;
+  if(!db)return json({ok:false},503);
+  try{
+    await ready(db);
+    const desde=Date.now()-VENTANA_MS;
+    const rows=(await db.prepare('SELECT * FROM xtore_real2sim WHERE ts >= ? ORDER BY ts ASC, id ASC LIMIT 20').bind(desde).all()).results||[];
+    return json({ok:true,ventanaMin:15,envios:rows.map(shape)});
+  }catch{return json({ok:false},503);}
+}
+
+export async function onRequestPost({request,env}){
+  try{
+    const origin=new URL(request.url).origin;
+    if(request.headers.get('content-type')?.split(';')[0]!=='application/json'||request.headers.get('origin')!==origin)return json({ok:false,error:'origin_or_type'},403);
+    const session=await readSession(request,env);
+    if(!session)return json({ok:false,error:'unauthorized'},401);
+    if(!(await accessFor(env,session.email,'admira-tv',true)).allowed)return json({ok:false,error:'forbidden'},403);
+    const db=env.VIDEO_ANALYTICS_DB;
+    if(!db)return json({ok:false},503);
+    let body;try{body=await request.json();}catch{return json({ok:false,error:'invalid_body'},400);}
+    const e=limpiar(body);
+    if(!e)return json({ok:false,error:'solo_categoria_y_atributos'},400);
+    await ready(db);
+    const now=Date.now();
+    const ultimo=(await db.prepare('SELECT ts FROM xtore_real2sim ORDER BY ts DESC LIMIT 1').all()).results?.[0];
+    if(ultimo&&now-Number(ultimo.ts)<MIN_ENTRE_MS)return json({ok:false,error:'demasiado_seguido'},429);
+    await db.prepare('INSERT INTO xtore_real2sim (kind, color, antiguedad, tipo, actitud, ts) VALUES (?, ?, ?, ?, ?, ?)').bind(e.kind,e.color,e.antiguedad,e.tipo,e.actitud,now).run();
+    await db.prepare('DELETE FROM xtore_real2sim WHERE ts < ?').bind(now-24*3600*1000).run();
+    const row=(await db.prepare('SELECT * FROM xtore_real2sim ORDER BY ts DESC, id DESC LIMIT 1').all()).results?.[0];
+    return json({ok:true,envio:shape(row)});
+  }catch{
+    console.error(JSON.stringify({event:'xtore_real2sim_unavailable'}));
+    return json({ok:false,error:'real2sim_unavailable'},503);
+  }
+}

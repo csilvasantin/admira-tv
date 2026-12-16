@@ -14,9 +14,10 @@
   <script src="/admira-nav.js?v=03.12.2026.r4.1353" data-active="apps" data-title="Xtore · Preparar demo" defer></script>
   <script src="/admira-frame.js?v=03.12.2026.r4.1353" defer></script>
   <script type="module" src="./xtore.mjs?v=24x7-1"></script>
-  <script type="module" src="./philips-preview.mjs?v=6"></script>
-  <script type="module" src="./horas-boton.mjs?v=2"></script>
-  <script type="module" src="./ventanas-modos.mjs?v=4"></script>
+  <script type="module" src="./philips-preview.mjs?v=7"></script>
+  <script type="module" src="./horas-boton.mjs?v=3"></script>
+  <script type="module" src="./real2sim-boton.mjs?v=1"></script>
+  <script type="module" src="./ventanas-modos.mjs?v=5"></script>
 </head>
 <body>
   <main id="admskip-target">
@@ -35,7 +36,9 @@
         <button id="mupi-both" type="button" aria-pressed="false" hidden>Ver ambas</button>
         <button id="predator-toggle" type="button" aria-pressed="false">Modo Depredador</button>
         <button id="invisible-toggle" type="button" aria-pressed="false" title="Las personas se vuelven transparentes: se ve el fondo a través de ellas">Modo invisible</button>
-        <button id="horas-open" type="button" title="Abre los pasos por horas en una ventana aparte">Pasos por horas</button>
+        <button id="real2sim-send" type="button" title="Envía el objetivo cazado por el Modo Depredador al parque de PortAventuraNeXT: entra en dorado por la carretera y aparca en P. Admira como «Real Client»">Real 2 Sim</button>
+        <button id="audiencia-open" type="button" title="Abre la audiencia (pasos por horas) en una ventana aparte">Audiencia</button>
+        <span id="real2sim-status" class="small" role="status"></span>
         <span id="mupi-status" class="small" role="status"></span>
       </div>
       <div class="demo-recovery"><button id="demo-start-analysis" hidden>Iniciar análisis</button><button id="demo-review" hidden>Marcar Puerta Cam</button><button id="demo-retry-detector" hidden>Reintentar detector</button><button id="demo-retry-player">Reanudar player</button></div>
