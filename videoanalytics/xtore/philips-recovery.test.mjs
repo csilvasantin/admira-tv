@@ -22,7 +22,8 @@ function fixture(){
   };
   vm.runInNewContext(section('function applySeg(next,','// Reporta un')+
     section('function recoverPhilips07(','return { start, stop, tick,')+
-    section('function audienceRemoteLane(','function audienceRemoteStart('),c);
+    section('function audienceRemoteLane(','function audienceRemoteStart(')+
+    section('function xtoreRuleKinds(','function xtoreMusicPrepareStart('),c);
   c.window.XPLCanal={recoverPhilips07:c.recoverPhilips07};
   return {c,timers,plays};
 }
@@ -58,4 +59,22 @@ test('stalled poll renews once and late neutral cannot cancel the newer sample',
   release({ok:true,json:async()=>({...sample,fresh:false})});await first;
   assert.equal(c.AUD_REMOTE.kind,'person');assert.equal(plays.length,1);
   assert.equal(timers.size,1);assert.equal(timers.get(c.audienceRemotePoll),500);
+});
+
+// Sincro Mupi virtual <-> Philips07 (16-dic-2026): return-to-loop lands right after the label's server expiry.
+test('a fresh analyser label schedules the next poll just after its server expiry',()=>{
+  const {c}=fixture();const t=Date.parse('2026-12-16T09:00:00.000Z');
+  const d={...sample,ttl_ms:2000,label:{...sample.label,ts:new Date(t).toISOString()},server_ts:new Date(t+1800).toISOString()};
+  const now=performance.now();
+  const delay=c.xtoreNextPollDelay({d,sent:now-40,received:now},500);
+  assert.ok(delay>=250&&delay<=290,String(delay));
+  assert.equal(c.xtoreNextPollDelay({d:{...d,server_ts:new Date(t+500).toISOString()},sent:now-40,received:now},500),500);
+  assert.equal(c.xtoreNextPollDelay({d:{...d,fresh:false},sent:now-40,received:now},500),500);
+  assert.equal(c.xtoreNextPollDelay({d:{...d,label:{...d.label,source:'otro'}},sent:now-40,received:now},500),500);
+});
+test('a new rule asset is clocked by its rule kind',()=>{
+  const {c}=fixture();
+  c.window.AdmiraPlayerPairing.rules={rules:[{enabled:true,kind:'car',assets:['nuevo-coche']},{enabled:false,kind:'person',assets:['nuevo-coche']}]};
+  assert.deepEqual([...c.xtoreRuleKinds('nuevo-coche')],['car']);
+  assert.equal(c.xtoreRuleKinds('otra'),null);
 });
