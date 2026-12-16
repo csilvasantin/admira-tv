@@ -7,7 +7,9 @@ Gemelo digital: **https://www.admira.store/supercomputer/** (con sesión; guía 
 METAHUMAN (Windows) lleva 7 ventiladores **Lian Li UNI FAN TL LCD**, cada uno con una
 pantalla redonda de 400×400 (USB `04FC:7393`, una interfaz HID por ventilador) y un anillo RGB,
 colgando del controlador UNI FAN TL (`0416:7372`): 3 en el puerto 0, 3 en el 1 y 1 en el 2.
-Numeración: ventilador 1 = puerto 0, primero de la cadena; el 7 es el del puerto 2.
+Numeración (`numeracion` en `config.json`, Carlos 16-dic-2026): la misma que AdmiraNeXT05 por posición en la caja. El 1,
+donde va el consejero, es el solitario de arriba (puerto 2); 2-3-4 son los del suelo (puerto 1), y 5-6-7 la columna que
+sube desde el suelo (puerto 0, cuya cadena va de arriba abajo). Sin `numeracion` el 1 caería arriba de la columna.
 
 ## Cómo funciona
 
@@ -194,7 +196,9 @@ API local (solo `127.0.0.1:4749`):
 `"numeracion": {"2:0": 7, "2:2": 5}` (AdmiraNeXT05, 6-nov-2026): número lógico por `puerto:posición` (`renumerar` en `core.mjs`).
 Sin ella, el número es el orden de la cadena (puerto y posición). En AdmiraNeXT05 la cadena del puerto 2 va de arriba abajo
 y la columna tiene que subir desde el suelo (el 5 junto al 4, luego el 6 y el 7 arriba), para que la secuencia y el relevo
-no salten del 4 al 7. Solo se aplica si el resultado es 1..N sin repetir (si no, `numeracion_error` en el log). La luz y
+no salten del 4 al 7. En METAHUMAN (AdmiraNeXT01, 16-dic-2026) el solitario cuelga del puerto 2 y la columna del 0:
+`{"2:0": 1, "1:0": 2, "1:1": 3, "1:2": 4, "0:2": 5, "0:1": 6, "0:0": 7}`, para que cada número caiga en el mismo sitio
+que en el 05. Solo se aplica si el resultado es 1..N sin repetir (si no, `numeracion_error` en el log). La luz y
 las RPM siguen yendo por puerto y posición. Ojo: editar `config.json` cuenta como revisión nueva y su escena gana a la del
 gemelo al arrancar.
 
