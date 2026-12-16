@@ -1,11 +1,14 @@
 import {accessFor, authHeaders, readSession} from '../../_auth-session.js';
+import {readDeviceSession} from '../../_dispositivo-analizador.js';
 
 // «Real 2 Sim» (Carlos, 16-12-2026, t220u): el botón de Xtore manda el objetivo que el Modo Depredador acaba de
 // cazar al simulador de PortAventuraNeXT, donde entra por la carretera en dorado y aparca en P. Admira con la
 // cartela «Real Client».
 // Solo viaja la CATEGORÍA y atributos aproximados no identificativos (color, franja de antigüedad, tipo de bici,
 // actitud). Nunca la matrícula ni su año exacto, ni sexo, edad, caras, imágenes, cajas ni identificadores de pista.
-// POST: sesión de administrador de admira.tv desde el mismo origen (igual que «Volcar»). Como mucho 1 cada 3 s.
+// POST: sesión de administrador de admira.tv desde el mismo origen (igual que «Volcar»), o la credencial propia del
+// dispositivo analizador de Xtore (cookie HttpOnly __Host-atv_analizador, la del Chrome 24/7 con ?dispositivo=1), para que el
+// quiosco envíe aunque la sesión de persona haya caducado (Carlos, 16-12-2026, t228u). Como mucho 1 cada 3 s.
 // GET público (lo lee el servidor de PortAventuraNeXT): solo los envíos de los últimos 15 minutos.
 const KINDS=new Set(['car','motorcycle','bicycle','person']);
 const COLORES=new Set(['blanco','negro','gris','rojo','naranja','amarillo','verde','azul','marron']);
@@ -53,8 +56,9 @@ export async function onRequestPost({request,env}){
     const origin=new URL(request.url).origin;
     if(request.headers.get('content-type')?.split(';')[0]!=='application/json'||request.headers.get('origin')!==origin)return json({ok:false,error:'origin_or_type'},403);
     const session=await readSession(request,env);
-    if(!session)return json({ok:false,error:'unauthorized'},401);
-    if(!(await accessFor(env,session.email,'admira-tv',true)).allowed)return json({ok:false,error:'forbidden'},403);
+    const device=session?null:await readDeviceSession(request,env);
+    if(!session&&!device)return json({ok:false,error:'unauthorized'},401);
+    if(!device&&!(await accessFor(env,session.email,'admira-tv',true)).allowed)return json({ok:false,error:'forbidden'},403);
     const db=env.VIDEO_ANALYTICS_DB;
     if(!db)return json({ok:false},503);
     let body;try{body=await request.json();}catch{return json({ok:false,error:'invalid_body'},400);}
