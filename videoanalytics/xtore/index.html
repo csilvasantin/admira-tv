@@ -9,14 +9,14 @@
   <meta name="admiranext-agent" content="OraculoMacMini">
   <title>Xtore · Analítica de vídeo · Admira.tv</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./xtore.css?v=ventanas-1">
+  <link rel="stylesheet" href="./xtore.css?v=players-2">
   <link rel="stylesheet" href="/admira-frame.css?v=03.12.2026.r4.1353">
   <script src="/admira-nav.js?v=03.12.2026.r4.1353" data-active="apps" data-title="Xtore · Preparar demo" defer></script>
   <script src="/admira-frame.js?v=03.12.2026.r4.1353" defer></script>
   <script type="module" src="./xtore.mjs?v=24x7-1"></script>
-  <script type="module" src="./philips-preview.mjs?v=5"></script>
+  <script type="module" src="./philips-preview.mjs?v=6"></script>
   <script type="module" src="./horas-boton.mjs?v=2"></script>
-  <script type="module" src="./ventanas-modos.mjs?v=1"></script>
+  <script type="module" src="./ventanas-modos.mjs?v=2"></script>
 </head>
 <body>
   <main id="admskip-target">
@@ -30,9 +30,9 @@
       <p id="demo-next" role="status">Abre Puerta Cam y comparte esa pestaña.</p>
       <p id="demo-open-status" class="small">El detector se prepara al entrar. Para conectar Puerta Cam, abre Digital Twin con Preparar demo y elige su pestaña al compartir.</p>
       <div class="demo-actions" role="group" aria-label="Vista del mupi">
-        <button id="mupi-virtual" type="button" aria-pressed="true">Solo virtual</button>
-        <button id="mupi-philips" type="button" aria-pressed="false">Solo Philips07</button>
-        <button id="mupi-both" type="button" aria-pressed="false">Ver ambas</button>
+        <button id="mupi-virtual" type="button" aria-pressed="true" title="Encendido: muestra el Mupi virtual. Apagado: lo oculta">Player Virtual</button>
+        <button id="mupi-philips" type="button" aria-pressed="false" title="Encendido: muestra la Philips07 por Ojos Remotos. Apagado: la oculta">Player Real</button>
+        <button id="mupi-both" type="button" aria-pressed="false" hidden>Ver ambas</button>
         <button id="predator-toggle" type="button" aria-pressed="false">Modo Depredador</button>
         <button id="invisible-toggle" type="button" aria-pressed="false" title="Las personas se vuelven transparentes: se ve el fondo a través de ellas">Modo invisible</button>
         <button id="horas-open" type="button" title="Abre los pasos por horas en una ventana aparte">Pasos por horas</button>

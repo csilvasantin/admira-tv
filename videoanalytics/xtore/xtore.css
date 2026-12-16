@@ -133,3 +133,20 @@ html.af-on .workspace{display:block}.workspace .viewer{position:relative;top:aut
 #mupi-directo.ventana-activa{pointer-events:auto}
 /* Sin cámara, el player ocupa toda la escena: las ventanas de modos esperan a que haya vídeo para no taparlo. */
 #stage:has(#signage.standalone) .ventana-modo{display:none}
+
+/* Player Virtual / Player Real como interruptores independientes (Carlos, 16-12-2026). */
+#mupi-both[hidden]{display:none!important}
+#stage.player-virtual-off:not(:has(#signage.standalone)) #signage{display:none!important}
+#stage.players-uno #signage.ventana-activa,#stage.mupi-fisico #mupi-directo.ventana-activa{
+  aspect-ratio:16/9;
+}
+#stage.players-uno #signage.ventana-activa{border-radius:8px;overflow:hidden}
+#stage.players-uno #signage.ventana-activa::after{
+  content:"Mupi virtual";position:absolute;top:6px;left:6px;padding:3px 6px;border-radius:4px;background:#081018e8;color:#fff;font-size:clamp(8px,1vw,12px);pointer-events:none;
+}
+#stage.players-uno #signage.ventana-activa::after{display:none}
+#stage.mupi-fisico #mupi-directo{left:auto;right:clamp(4px,1vw,12px)}
+#stage.player-virtual-off #signage.standalone{display:block}
+.ventana-objetivo{display:inline-flex;align-items:center;gap:4px;margin-left:auto;margin-right:4px;padding:2px 5px;border-radius:4px;background:#081018e8;color:#fff;font-size:clamp(8px,1vw,12px);cursor:default;pointer-events:auto}
+.ventana-objetivo select{background:#0d1a26;color:#fff;border:1px solid #3b5566;border-radius:4px;font:inherit;padding:1px 3px;max-width:90px}
+#ventana-depredador .ventana-nota{color:#ffd2c8}

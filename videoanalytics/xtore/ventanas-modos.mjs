@@ -7,6 +7,7 @@
 // no cambian la vista principal. Las cuatro ventanas se mueven por su barra de título, se redimensionan
 // por la esquina (manteniendo 16:9) y se cierran con ×. Posición y tamaño se guardan en localStorage.
 import {paintPredatorBackground, paintPredatorPeople} from './predator-view.mjs';
+// v2 (16-12-2026): interruptores Player Virtual / Player Real y de las ventanas de modos; Depredador térmico con objetivo, mirilla y sonido.
 
 const KEY = 'xtore-ventanas-modos-v1';
 const MARGIN = 0.008;
@@ -44,9 +45,11 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   const st = key => (state[key] ||= {});
 
   let zTop = 6;
-  const comparison = () => stage.classList.contains('mupi-comparacion');
-  // La ventana del Mupi virtual solo se gestiona en «Ver ambas»: fuera de ahí conserva su colocación calibrada.
-  const managed = d => d.key !== 'mupi' || comparison();
+  const signage = $('signage');
+  // El Mupi virtual es ventana siempre que haya cámara (también con solo un player encendido);
+  // sin cámara ocupa toda la escena como player y no se gestiona.
+  const managed = d => d.key !== 'mupi' || !signage?.classList.contains('standalone');
+  const players = () => globalThis.xtorePlayers;
 
   function addChrome(d) {
     const el = d.el;
@@ -131,7 +134,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   function bindDrag(d, bar) {
     let drag = null;
     bar.addEventListener('pointerdown', e => {
-      if (!managed(d) || e.target.closest('.ventana-cerrar') || (e.button !== undefined && e.button !== 0)) return;
+      if (!managed(d) || e.target.closest('.ventana-cerrar, .ventana-objetivo') || (e.button !== undefined && e.button !== 0)) return;
       e.preventDefault(); e.stopPropagation();
       const r = currentRect(d);
       drag = {id: e.pointerId, sx: e.clientX, sy: e.clientY, r};
@@ -175,19 +178,26 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   }
 
   function closeWindow(key) {
-    st(key).closed = true; save(); applyAll(); updateRestore();
+    if (key === 'mupi' || key === 'ojos') {
+      // Cerrar la ventana apaga su interruptor Player Virtual / Player Real.
+      document.dispatchEvent(new CustomEvent('xtore-ventana-cerrada', {detail: key}));
+      updateRestore();
+      return;
+    }
+    st(key).closed = true; save(); applyAll(); updateRestore(); syncModeButtons();
   }
   function openWindow(key) {
     const s = st(key);
     if (!s.closed) return false;
-    s.closed = false; save(); applyAll(); updateRestore();
+    s.closed = false; save(); applyAll(); updateRestore(); syncModeButtons();
     const d = defs.find(x => x.key === key); if (d) d.el.style.zIndex = String(++zTop);
     return true;
   }
   function restoreAll() {
     state = {}; save();
+    document.dispatchEvent(new CustomEvent('xtore-ventanas-restaurar'));
     for (const d of defs) { clearInline(d.el); d.el.classList.remove('ventana-cerrada'); }
-    applyAll(); updateRestore();
+    applyAll(); updateRestore(); syncModeButtons();
   }
 
   // Control «Restaurar ventanas» junto a los botones de vista.
@@ -198,23 +208,43 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   anchor?.parentElement?.insertBefore(restore, anchor.nextSibling);
   restore.addEventListener('click', restoreAll);
   function updateRestore() {
-    const closed = defs.filter(d => st(d.key).closed).length;
+    const pl = players();
+    const closed = defs.filter(d => d.key === 'mupi' ? (pl && !pl.virtual) : d.key === 'ojos' ? (pl && !pl.real) : st(d.key).closed).length;
     restore.dataset.cerradas = String(closed);
     restore.textContent = closed ? 'Restaurar ventanas (' + closed + ')' : 'Restaurar ventanas';
   }
 
   for (const d of defs) addChrome(d);
 
-  // Los botones existentes vuelven a abrir su ventana si estaba cerrada (sin cambiar su función habitual).
-  $('invisible-toggle')?.addEventListener('click', () => openWindow('invisible'));
-  $('predator-toggle')?.addEventListener('click', () => openWindow('depredador'));
-  for (const id of ['mupi-virtual', 'mupi-both']) $(id)?.addEventListener('click', () => openWindow('mupi'));
-  for (const id of ['mupi-philips', 'mupi-both']) $(id)?.addEventListener('click', () => openWindow('ojos'));
+  // «Modo Depredador» y «Modo invisible» son interruptores de su ventana (Carlos, 16-12-2026):
+  // encendido = ventana visible; apagado = ventana cerrada. Ya no cambian la vista principal.
+  function syncModeButtons() {
+    for (const [id, key] of [['invisible-toggle', 'invisible'], ['predator-toggle', 'depredador']]) {
+      $(id)?.setAttribute('aria-pressed', String(!st(key).closed));
+    }
+    updateRestore();
+  }
+  for (const [id, key] of [['invisible-toggle', 'invisible'], ['predator-toggle', 'depredador']]) {
+    const b = $(id);
+    if (!b) continue;
+    b.disabled = false;
+    b.addEventListener('click', e => {
+      e.stopImmediatePropagation();
+      if (st(key).closed) openWindow(key); else closeWindow(key);
+    }, true);
+    // El estado «deshabilitado» lo decidía el modo principal; la ventana no lo necesita.
+    new MutationObserver(() => { if (b.disabled) b.disabled = false; }).observe(b, {attributes: true, attributeFilter: ['disabled']});
+  }
+  document.addEventListener('xtore-players-change', () => updateRestore());
 
   new MutationObserver(applyAll).observe(stage, {attributes: true, attributeFilter: ['class']});
   if (typeof ResizeObserver === 'function') new ResizeObserver(applyAll).observe(stage);
   globalThis.addEventListener?.('resize', applyAll);
-  applyAll(); updateRestore();
+  // Ventanas cerradas con la versión anterior: pasan a interruptor apagado.
+  if (st('mupi').closed) { st('mupi').closed = false; players()?.set({virtual: false}); }
+  if (st('ojos').closed) { st('ojos').closed = false; players()?.set({real: false}); }
+  save();
+  applyAll(); updateRestore(); syncModeButtons();
 
   // ---- Pintado de los dos modos, desde el mismo vídeo y las mismas detecciones ----
   let lastPred = null; // {predictions, width, height, roi, at, wall}
@@ -258,17 +288,188 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     }
   }
 
+  // ---- Modo Depredador mejorado (Carlos, 16-12-2026): vista térmica de la cámara en directo,
+  // desplegable «Objetivo» (persona, coche, bici, moto), mirilla sobre el objetivo y sonido de «cazado». ----
+  const TARGETS = {person: 'Persona', car: 'Coche', bicycle: 'Bici', motorcycle: 'Moto'};
+  const TARGET_KEY = 'xtore-depredador-objetivo-v1';
+  let target = 'person';
+  try { const saved = storage?.getItem(TARGET_KEY); if (saved && TARGETS[saved]) target = saved; } catch {}
+  const objetivo = document.createElement('label');
+  objetivo.className = 'ventana-objetivo';
+  objetivo.title = 'Objetivo del Depredador: pone la mirilla y suena «cazado» cuando lo detecta';
+  const objetivoText = document.createElement('span'); objetivoText.textContent = 'Objetivo:';
+  const select = document.createElement('select');
+  select.id = 'depredador-objetivo'; select.setAttribute('aria-label', 'Objetivo del Depredador');
+  for (const [value, label] of Object.entries(TARGETS)) { const o = document.createElement('option'); o.value = value; o.textContent = label; select.append(o); }
+  select.value = target;
+  objetivo.append(objetivoText, select);
+  const predBar = predatorWin.fig.querySelector(':scope > .ventana-barra');
+  predBar?.insertBefore(objetivo, predBar.querySelector('.ventana-cerrar'));
+  for (const ev of ['pointerdown', 'click']) objetivo.addEventListener(ev, e => e.stopPropagation());
+  select.addEventListener('change', () => { target = TARGETS[select.value] ? select.value : 'person'; try { storage?.setItem(TARGET_KEY, target); } catch {} unlockAudio(); locks.clear(); });
+
+  // Sonido «cazado»: sintetizado con WebAudio (sin ficheros). Respeta «Sonido habilitado» del player.
+  let audioCtx = null;
+  function unlockAudio() {
+    try {
+      const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (!AC) return;
+      audioCtx ||= new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    } catch {}
+  }
+  document.addEventListener('pointerdown', unlockAudio, {capture: true, passive: true});
+  document.addEventListener('keydown', unlockAudio, {capture: true, passive: true});
+  const soundEnabled = () => !!$('demo-check-audio')?.classList.contains('ready');
+  let lastSoundAt = -Infinity;
+  function playCazado() {
+    if (!soundEnabled() || !audioCtx || audioCtx.state !== 'running') return false;
+    const t0 = audioCtx.currentTime;
+    const out = audioCtx.createGain(); out.gain.value = 0.0001; out.connect(audioCtx.destination);
+    // Tres chasquidos secos de fijación de objetivo y un tono grave descendente.
+    for (let i = 0; i < 3; i++) {
+      const t = t0 + i * 0.09;
+      const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      osc.type = 'square'; osc.frequency.setValueAtTime(1800 - i * 300, t);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+      osc.connect(g); g.connect(out); osc.start(t); osc.stop(t + 0.07);
+    }
+    const low = audioCtx.createOscillator(); const lg = audioCtx.createGain();
+    low.type = 'sawtooth'; low.frequency.setValueAtTime(420, t0 + 0.28); low.frequency.exponentialRampToValueAtTime(90, t0 + 0.75);
+    lg.gain.setValueAtTime(0.0001, t0 + 0.28); lg.gain.exponentialRampToValueAtTime(0.3, t0 + 0.31); lg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.8);
+    low.connect(lg); lg.connect(out); low.start(t0 + 0.28); low.stop(t0 + 0.82);
+    out.gain.setValueAtTime(1, t0);
+    globalThis.xtoreCazadoCount = (globalThis.xtoreCazadoCount || 0) + 1;
+    return true;
+  }
+
+  // Seguimiento sencillo por solape para dar un id estable a cada objeto (un sonido por objeto nuevo).
+  let nextLockId = 1;
+  let locks = new Map(); // id -> {class, bbox, seen}
+  const iou = (a, b) => {
+    const x0 = Math.max(a[0], b[0]), y0 = Math.max(a[1], b[1]), x1 = Math.min(a[0] + a[2], b[0] + b[2]), y1 = Math.min(a[1] + a[3], b[1] + b[3]);
+    const inter = Math.max(0, x1 - x0) * Math.max(0, y1 - y0), uni = a[2] * a[3] + b[2] * b[3] - inter;
+    return uni > 0 ? inter / uni : 0;
+  };
+  let acquired = []; // objetivos actuales normalizados a la escena [x, y, w, h]
+  let acquiredAt = 0;
+
+  function updateTargets(predictions, tracks, width, height, roi) {
+    const now = Date.now();
+    const source = (tracks && tracks.length ? tracks : predictions || []).filter(p => p && Array.isArray(p.bbox) && p.bbox.every(Number.isFinite) && p.bbox[2] > 0 && p.bbox[3] > 0);
+    const used = new Set();
+    const current = [];
+    for (const p of source) {
+      let bestId = null, best = 0.2;
+      for (const [id, l] of locks) { if (used.has(id) || l.class !== p.class) continue; const v = iou(l.bbox, p.bbox); if (v > best) { best = v; bestId = id; } }
+      const id = p.trackId != null ? 't' + p.trackId : (bestId ?? 'n' + nextLockId++);
+      used.add(id);
+      const prev = locks.get(id);
+      locks.set(id, {class: p.class, bbox: [...p.bbox], seen: now, born: prev?.born ?? now, sounded: prev?.sounded ?? false});
+      current.push({id, ...locks.get(id)});
+    }
+    for (const [id, l] of locks) if (now - l.seen > 2500) locks.delete(id);
+    const [left, top, rw, rh] = roi;
+    const norm = b => [left + b[0] / width * rw, top + b[1] / height * rh, b[2] / width * rw, b[3] / height * rh];
+    acquired = current.filter(c => c.class === target).map(c => ({id: c.id, box: norm(c.bbox)}));
+    acquiredAt = now;
+    // Otros objetos: siluetas atenuadas.
+    others = current.filter(c => c.class !== target && c.class === 'person').map(c => ({class: c.class, bbox: c.bbox}));
+    othersPred = {width, height, roi};
+    // Sonido una vez por objeto nuevo del objetivo, con espera mínima entre sonidos.
+    for (const c of current) {
+      if (c.class !== target) continue;
+      const l = locks.get(c.id);
+      if (l && !l.sounded) {
+        l.sounded = true;
+        if (now - lastSoundAt > 2500) { if (playCazado()) lastSoundAt = now; else lastSoundAt = now; }
+      }
+    }
+  }
+  let others = [], othersPred = null;
+
+  // Vista térmica: la cámara en falso color (frío azul → rojo → amarillo → blanco).
+  const thermal = document.createElement('canvas');
+  const palette = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255; let r, g, b;
+    if (t < 0.25) { const u = t / 0.25; r = 10 + 20 * u; g = 10 + 20 * u; b = 60 + 140 * u; }
+    else if (t < 0.5) { const u = (t - 0.25) / 0.25; r = 30 + 170 * u; g = 30; b = 200 - 80 * u; }
+    else if (t < 0.75) { const u = (t - 0.5) / 0.25; r = 200 + 55 * u; g = 30 + 150 * u; b = 120 - 110 * u; }
+    else { const u = (t - 0.75) / 0.25; r = 255; g = 180 + 75 * u; b = 10 + 200 * u; }
+    palette.set([r, g, b], i * 3);
+  }
+  function drawThermal(c, src, W, H) {
+    const tw = Math.min(480, W), th = Math.max(1, Math.round(tw * H / W));
+    if (thermal.width !== tw || thermal.height !== th) { thermal.width = tw; thermal.height = th; }
+    const tc = thermal.getContext('2d', {willReadFrequently: true});
+    tc.drawImage(src, 0, 0, tw, th);
+    const img = tc.getImageData(0, 0, tw, th), d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const y = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) * 3;
+      d[i] = palette[y]; d[i + 1] = palette[y + 1]; d[i + 2] = palette[y + 2];
+    }
+    tc.putImageData(img, 0, 0);
+    c.drawImage(thermal, 0, 0, W, H);
+  }
+
+  function drawReticle(c, box, W, H, time, locked) {
+    const [x, y, w, h] = box;
+    const cx = (x + w / 2) * W, cy = (y + h / 2) * H;
+    const size = Math.max(Math.max(w * W, h * H) * 0.75, Math.min(W, H) * 0.09);
+    const pulse = 1 + 0.06 * Math.sin(time / 140);
+    const R = size * pulse;
+    c.save();
+    c.lineWidth = Math.max(1.5, W / 320);
+    c.strokeStyle = locked ? 'rgba(255,60,40,.95)' : 'rgba(255,120,80,.7)';
+    c.shadowColor = 'rgba(255,40,20,.8)'; c.shadowBlur = W / 120;
+    // Aro exterior con marcas y aspas
+    c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.arc(cx, cy, R * 0.55, 0, Math.PI * 2); c.stroke();
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 2 + time / 1500;
+      c.beginPath(); c.moveTo(cx + Math.cos(a) * R * 0.7, cy + Math.sin(a) * R * 0.7); c.lineTo(cx + Math.cos(a) * R * 1.35, cy + Math.sin(a) * R * 1.35); c.stroke();
+    }
+    // Tres puntos rojos en triángulo, girando despacio (mirilla del Depredador)
+    const rot = time / 900;
+    c.fillStyle = '#ff2a1a';
+    for (let k = 0; k < 3; k++) {
+      const a = rot + k * Math.PI * 2 / 3 - Math.PI / 2;
+      c.beginPath(); c.arc(cx + Math.cos(a) * R * 0.32, cy + Math.sin(a) * R * 0.32, Math.max(2, W / 160), 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+  }
+
   function renderPredator() {
     const {fig, canvas, note} = predatorWin;
     if (!visible(fig)) return;
     sizeCanvas(canvas);
     const c = canvas.getContext('2d');
-    paintPredatorBackground(c, canvas.width, canvas.height);
-    const live = lastPred && Date.now() - lastPred.wall < 1500;
-    if (live) paintPredatorPeople(c, canvas, lastPred.predictions, lastPred.width, lastPred.height, lastPred.roi, lastPred.at);
-    const noSource = !scene || scene.readyState < 2;
-    note.textContent = noSource ? 'Esperando Puerta Cam' : live ? '' : 'Esperando análisis';
-    note.hidden = !note.textContent;
+    const W = canvas.width, H = canvas.height;
+    const src = sourceFor();
+    const ready = src && (src === scene ? scene.readyState >= 2 && scene.videoWidth : true);
+    paintPredatorBackground(c, W, H);
+    if (ready) {
+      try { drawThermal(c, src, W, H); } catch { /* fotograma no legible: queda la rejilla */ }
+      c.save(); c.globalAlpha = 0.28; c.strokeStyle = '#9fe8ff';
+      c.restore();
+    }
+    const live = lastPred && Date.now() - lastPred.wall < 2000;
+    if (live && othersPred) {
+      c.save(); c.globalAlpha = 0.45;
+      paintPredatorPeople(c, canvas, others, othersPred.width, othersPred.height, othersPred.roi, lastPred.at);
+      c.restore();
+    }
+    const t = performance.now();
+    const fresh = Date.now() - acquiredAt < 1500;
+    if (fresh) for (const a of acquired) drawReticle(c, a.box, W, H, t, true);
+    // Rejilla tenue encima
+    let text = '';
+    if (!ready) text = 'Esperando Puerta Cam';
+    else if (!live) text = 'Buscando ' + TARGETS[target].toLowerCase() + ' · esperando análisis';
+    else if (!fresh || !acquired.length) text = 'Buscando ' + TARGETS[target].toLowerCase() + '…';
+    else text = 'Cazado: ' + TARGETS[target].toLowerCase() + (acquired.length > 1 ? ' ×' + acquired.length : '');
+    note.textContent = text; note.hidden = !text;
   }
 
   let raf = 0, lastInvisibleAt = 0;
@@ -278,12 +479,13 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     raf = globalThis.requestAnimationFrame(tick);
   }
   if (typeof globalThis.requestAnimationFrame === 'function') raf = globalThis.requestAnimationFrame(tick);
-  const predatorTimer = globalThis.setInterval(renderPredator, 250);
+  const predatorTimer = globalThis.setInterval(renderPredator, 80); // mirilla animada
 
   return {
     // Llamado por el bucle de análisis con las detecciones del fotograma (sin inferencia extra).
-    detections(predictions, width, height, roi, at) {
+    detections(predictions, width, height, roi, at, tracks) {
       lastPred = {predictions: (predictions || []).map(p => ({class: p.class, bbox: p.bbox})), width, height, roi: [...roi], at, wall: Date.now()};
+      try { updateTargets(predictions, tracks, width, height, roi); } catch {}
       renderPredator();
     },
     openWindow, closeWindow, restoreAll,
