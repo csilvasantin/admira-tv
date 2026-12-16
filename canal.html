@@ -6448,7 +6448,7 @@ async function flushCmdAckOutbox(){
 }
 async function executeQueuedCommand(c){
   const raw=String(c&&c.cmd||''), cmd=raw.replace(/^\//,'').split(/\s+/)[0].toLowerCase();
-  if(cmd.startsWith('playat-')) return scheduleStockPlayback(cmd);
+  if(cmd.startsWith('playat-')){ muroClear(); return scheduleStockPlayback(cmd); }   // playat sale antes del borrado de abajo: también quita el muro
   if(cmd.startsWith('muralat-')) return scheduleMuroPlayback(cmd);
   if(/^(?:playat-|loop\d+|play\d*|generico|volver-generico)/.test(cmd)) muroClear();
   if(cancelsScheduledStock(cmd)) cancelScheduledStock();
