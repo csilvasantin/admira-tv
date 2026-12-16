@@ -360,6 +360,11 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     return uni > 0 ? inter / uni : 0;
   };
   let lastCaught = null; // último objetivo cazado (Real 2 Sim)
+  let cazaSeq = 0; // Real 2 Sim automático (t224u): un número por presa nueva
+  // El seguidor a veces pierde una pista y la vuelve a crear con otro id: la misma presa no se vuelve a anunciar si aparece
+  // en el mismo sitio (solape) poco después. Además, una misma pista no se anuncia dos veces en 90 s.
+  const cazasRecientes = []; // {id, kind, bbox, at}
+  const cazaAnunciada = new Map(); // id -> at
   let acquired = []; // objetivos actuales normalizados a la escena [x, y, w, h]
   let acquiredAt = 0;
 
@@ -403,7 +408,22 @@ function installVentanasModos({document = globalThis.document, storage = globalT
       const best = acquired.reduce((x, y) => (y.box[2] * y.box[3] > x.box[2] * x.box[3] ? y : x));
       const a = best.attrs || {};
       // Real 2 Sim: solo categoría y atributos aproximados; el año de la matrícula se reduce a su franja.
-      lastCaught = {kind: target, at: now, attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}};
+      lastCaught = {kind: target, at: now, id: best.id, attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}};
+    }
+    // Real 2 Sim automático (Carlos, 16-12-2026, t224u): cada presa NUEVA del Depredador (primera vez que esta pista queda
+    // cazada, igual que su sonido) avisa una sola vez. Quien la envía es real2sim-boton.mjs si el interruptor está encendido.
+    if (live) for (const c of acquired) {
+      const l = locks.get(c.id);
+      if (!l || l.real2sim) continue;
+      l.real2sim = true;
+      if (!live || st('depredador').closed) continue; // solo con el Modo Depredador encendido
+      while (cazasRecientes.length && now - cazasRecientes[0].at > 15000) cazasRecientes.shift();
+      const repetida = (cazaAnunciada.has(c.id) && now - cazaAnunciada.get(c.id) < 90000)
+        || cazasRecientes.some(r => r.kind === target && iou(r.bbox, l.bbox) > 0.25);
+      cazasRecientes.push({id: c.id, kind: target, bbox: [...l.bbox], at: now});
+      cazaAnunciada.set(c.id, now);
+      for (const [id, at] of cazaAnunciada) if (now - at > 90000) cazaAnunciada.delete(id);
+      if (!repetida) document.dispatchEvent(new CustomEvent('xtore-depredador-cazado', {detail: {n: ++cazaSeq, kind: target, id: c.id}}));
     }
     if (live) scheduleEstimates(now);
     // Otros objetos: siluetas atenuadas.
@@ -980,9 +1000,15 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     // Real 2 Sim (t220u): el objetivo cazado en los últimos 30 s con el Modo Depredador encendido, o null.
     cazado(maxAge = 30000) {
       if (st('depredador').closed || !lastCaught || Date.now() - lastCaught.at > maxAge) return null;
-      return {kind: lastCaught.kind, at: lastCaught.at, attrs: {...lastCaught.attrs}};
+      return {kind: lastCaught.kind, at: lastCaught.at, id: lastCaught.id, attrs: {...lastCaught.attrs}};
     },
     depredadorEncendido: () => !st('depredador').closed,
+    // Real 2 Sim automático: los atributos actuales de la presa con este id (solo categoría y atributos aproximados).
+    cazadoDe(id) {
+      const c = candidates.find(x => x.id === id) || acquired.find(x => x.id === id);
+      if (c) { const a = c.attrs || {}; return {kind: target, attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}}; }
+      return lastCaught && lastCaught.id === id ? {kind: lastCaught.kind, attrs: {...lastCaught.attrs}} : null;
+    },
     destroy() { if (raf) globalThis.cancelAnimationFrame(raf); globalThis.clearInterval(predatorTimer); },
   };
 }
