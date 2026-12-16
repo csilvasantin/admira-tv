@@ -732,6 +732,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   function enterFull(d) {
     const el = d.el;
     if (isFull(el)) return;
+    lastFull = d;
     el.classList.add('ventana-pantalla-completa');
     const req = el.requestFullscreen || el.webkitRequestFullscreen;
     if (req) {
@@ -745,13 +746,44 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   }
   function exitFull() {
     if (document.fullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen)?.call(document); }
-    if (fallbackFull) { fallbackFull.classList.remove('ventana-pantalla-completa', 'ventana-pantalla-completa-fija'); fallbackFull = null; applyAll(); }
+    if (fallbackFull) { fallbackFull.classList.remove('ventana-pantalla-completa', 'ventana-pantalla-completa-fija'); fallbackFull = null; restoreAfterFull(); }
+  }
+  // Salida de pantalla completa (Carlos, 16-12-2026, t223u): «al volver de pantalla completa de depredador desaparece
+  // la ventana y no se puede volver a seleccionar». Si la ventana se cerraba (× de su barra) mientras estaba a pantalla
+  // completa, el navegador la dejaba como elemento a pantalla completa pero oculta (display:none): la página parecía
+  // normal, pero esa capa invisible se quedaba con todos los clics y no se podía pulsar su botón para recuperarla.
+  // Ahora, al cerrarse u ocultarse la ventana a pantalla completa, se sale de pantalla completa; y al salir, la ventana
+  // recupera su posición, tamaño y orden guardados.
+  let lastFull = null; // última ventana que estuvo a pantalla completa
+  function fullNow() {
+    const fs = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fs) return defs.find(d => d.el === fs) || null;
+    return fallbackFull ? defs.find(d => d.el === fallbackFull) || null : null;
+  }
+  const isHiddenNow = d => d.el.classList.contains('ventana-cerrada') || d.el.hidden || getComputedStyle(d.el).display === 'none';
+  function restoreAfterFull() {
+    applyAll();
+    const d = lastFull;
+    if (d && !isHiddenNow(d)) {
+      d.el.style.zIndex = String(++zTop);
+      // Si quedó fuera de la vista (desplazamiento de la página), se trae a la vista.
+      const r = d.el.getBoundingClientRect(), vh = globalThis.innerHeight || 0;
+      if (vh && (r.bottom <= 0 || r.top >= vh)) d.el.scrollIntoView?.({block: 'nearest', inline: 'nearest'});
+    }
+    sizeAllSoon();
+  }
+  function leaveIfFullHidden() {
+    const d = fullNow();
+    if (d && isHiddenNow(d)) exitFull();
   }
   const onFsChange = () => {
-    for (const d of defs) if (document.fullscreenElement !== d.el && d.el !== fallbackFull) d.el.classList.remove('ventana-pantalla-completa');
-    // Al salir, la ventana recupera su posición y tamaño guardados.
-    applyAll();
-    sizeAllSoon();
+    const fs = document.fullscreenElement || document.webkitFullscreenElement;
+    const entered = defs.find(d => d.el === fs);
+    if (entered) lastFull = entered;
+    for (const d of defs) if (fs !== d.el && d.el !== fallbackFull) d.el.classList.remove('ventana-pantalla-completa');
+    // Al salir, la ventana recupera su posición y tamaño guardados (Esc, doble clic o salida propia del navegador).
+    if (!fs) restoreAfterFull(); else { applyAll(); sizeAllSoon(); }
+    leaveIfFullHidden();
   };
   function sizeAllSoon() { globalThis.requestAnimationFrame?.(() => { renderInvisible(); renderPredator(); }); }
   document.addEventListener('fullscreenchange', onFsChange);
@@ -984,6 +1016,9 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   }
   const scheduleOverlap = () => { if (!overlapRaf) overlapRaf = (globalThis.requestAnimationFrame || setTimeout)(checkNewlyShown); };
   for (const d of defs) new MutationObserver(scheduleOverlap).observe(d.el, {attributes: true, attributeFilter: ['hidden', 'class']});
+  // Una ventana a pantalla completa que se cierra u oculta no puede seguir siendo el elemento a pantalla completa.
+  for (const d of defs) new MutationObserver(leaveIfFullHidden).observe(d.el, {attributes: true, attributeFilter: ['hidden', 'class']});
+  new MutationObserver(leaveIfFullHidden).observe(stage, {attributes: true, attributeFilter: ['class']});
   new MutationObserver(scheduleOverlap).observe(stage, {attributes: true, attributeFilter: ['class']});
   document.addEventListener('xtore-players-change', scheduleOverlap);
   scheduleOverlap();
