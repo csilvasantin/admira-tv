@@ -43,7 +43,8 @@ la CSP sin `unsafe-eval`. Verificar con las cabeceras reales, no solo http.serve
 
 Clases automáticas: person (gris), car (marrón), motorcycle (verde), bicycle (ámbar).
 Patinete (violeta) es registro manual explícito; COCO no tiene esa clase.
-No clasifica sexo, género, edad, identidad o atención. No se presenta como Astra
+El análisis y los recuentos no clasifican sexo, género, edad, identidad o atención (excepción opcional
+abajo, «Modo Depredador · filtros avanzados»). No se presenta como Astra
 ni como un modelo de precisión ya validada. Los bordes rosa/azul requerirían otro
 productor evaluado: no se inventan atributos para cumplir la paleta.
 
@@ -667,3 +668,23 @@ entre las 09:00 y las 21:00 (hora de Madrid). Pausar o desconectar manualmente
 desactiva los intentos automáticos hasta recargar. La primera vez, marca Puerta
 Cam y pulsa **Iniciar análisis**. En los siguientes arranques se reutiliza el
 encuadre compatible guardado en el perfil.
+
+
+## Modo Depredador · filtros avanzados (16-dic-2026, petición de Carlos)
+
+Ventana seleccionada con un clic + H = opciones avanzadas (sin ventana seleccionada, H sigue siendo
+«ocultar personas»). En el Depredador, los filtros afinan el objetivo y la mirilla solo se fija en lo que
+los cumple; cada presa lleva una etiqueta «≈» con lo estimado. Todo es estimación local en este navegador,
+sobre recortes de la escena ya visible, sin segundo analizador y sin enviar ni guardar nada:
+
+- Persona · sexo y edad: face-api 1.7.15 (vendor/face-api, MIT) sobre el tfjs 4.22.0 de la página, solo si
+  se filtra por sexo/edad o se activa la casilla. Sin cara visible = «sin dato». No entra en recuentos,
+  historial, bus ni players.
+- Persona · actitud: velocidad de la caja (alturas/s): con prisa ≥ 1,0; distraído ≤ 0,25 (lento o parado).
+  No detecta la cabeza baja.
+- Coche/moto · color: tono dominante de la carrocería. Antigüedad: tesseract.js 5 (vendor/tesseract,
+  Apache-2.0; núcleo e idioma desde jsDelivr, sin caché) localiza la placa y lee 0000 BBB solo para convertir
+  las letras en año aproximado (tabla de series por año desde 2000). El texto de la matrícula nunca se
+  guarda, envía, registra ni muestra. Modelo: sin clasificador ligero, siempre «sin dato».
+- Bici · eléctrica/clásica: heurística por velocidad (≥ 3 anchos/s = eléctrica).
+- CSP: se añaden wasm-unsafe-eval, el núcleo de tesseract.js-core@5.1.1 y el idioma eng de jsDelivr.

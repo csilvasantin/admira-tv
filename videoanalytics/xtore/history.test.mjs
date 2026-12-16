@@ -110,7 +110,7 @@ test('calendar days use Madrid consistently, including DST and midnight',()=>{
 });
 test('Xtore CSP permits its own private API while retaining strict scripts and opaque player',()=>{
   const headers=readFileSync(new URL('../../_headers',import.meta.url),'utf8').split('/videoanalytics/xtore/*')[1];
-  assert.match(headers,/connect-src 'self'/);assert.doesNotMatch(headers,/unsafe-eval/);
+  assert.match(headers,/connect-src 'self'/);assert.doesNotMatch(headers,/(^|[^-])'unsafe-eval'/);
 });
 
 test('paired history exposes only saved buckets, original read time and explicit unsaved state',async()=>{

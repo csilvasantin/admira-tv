@@ -7,6 +7,8 @@
 // no cambian la vista principal. Las cuatro ventanas se mueven por su barra de título, se redimensionan
 // por la esquina (manteniendo 16:9) y se cierran con ×. Posición y tamaño se guardan en localStorage.
 import {paintPredatorBackground, paintPredatorPeople} from './predator-view.mjs';
+import {FILTERS, matches, describe, dominantColor, speedOf, attitudeFromSpeed, bikeTypeFromSpeed, ageBand} from './depredador-atributos.mjs';
+import {estimateFace, estimatePlateYear, modelState} from './depredador-modelos.mjs';
 // v2 (16-12-2026): interruptores Player Virtual / Player Real y de las ventanas de modos; Depredador térmico con objetivo, mirilla y sonido.
 
 const KEY = 'xtore-ventanas-modos-v1';
@@ -43,6 +45,15 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   try { state = JSON.parse(storage?.getItem(KEY) || '{}') || {}; } catch { state = {}; }
   const save = () => { try { storage?.setItem(KEY, JSON.stringify(state)); } catch {} };
   const st = key => (state[key] ||= {});
+  // Opciones avanzadas (menú oculto con H por ventana; Carlos, 16-12-2026, t218u).
+  const ADV_KEY = 'xtore-ventanas-avanzado-v1';
+  let adv = {};
+  try { adv = JSON.parse(storage?.getItem(ADV_KEY) || '{}') || {}; } catch { adv = {}; }
+  adv.filters = adv.filters && typeof adv.filters === 'object' ? adv.filters : {};
+  for (const k of ['person', 'car', 'motorcycle', 'bicycle']) adv.filters[k] = adv.filters[k] && typeof adv.filters[k] === 'object' ? adv.filters[k] : {};
+  if (!Number.isFinite(adv.intensity)) adv.intensity = 1;
+  if (typeof adv.labels !== 'boolean') adv.labels = true;
+  const saveAdv = () => { try { storage?.setItem(ADV_KEY, JSON.stringify(adv)); } catch {} };
 
   let zTop = 6;
   const signage = $('signage');
@@ -283,7 +294,9 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     if (fresh && clean && clean.width > 1 && clean.height > 1 && roiBox) {
       const sw = stage.clientWidth, sh = stage.clientHeight;
       if (sw && sh && roiBox.offsetWidth && roiBox.offsetHeight) {
+        c.save(); c.globalAlpha = Math.min(1, Math.max(0, adv.intensity));
         c.drawImage(clean, roiBox.offsetLeft / sw * W, roiBox.offsetTop / sh * H, roiBox.offsetWidth / sw * W, roiBox.offsetHeight / sh * H);
+        c.restore();
       }
     }
   }
@@ -306,7 +319,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   const predBar = predatorWin.fig.querySelector(':scope > .ventana-barra');
   predBar?.insertBefore(objetivo, predBar.querySelector('.ventana-cerrar'));
   for (const ev of ['pointerdown', 'click']) objetivo.addEventListener(ev, e => e.stopPropagation());
-  select.addEventListener('change', () => { target = TARGETS[select.value] ? select.value : 'person'; try { storage?.setItem(TARGET_KEY, target); } catch {} unlockAudio(); locks.clear(); });
+  select.addEventListener('change', () => { target = TARGETS[select.value] ? select.value : 'person'; try { storage?.setItem(TARGET_KEY, target); } catch {} unlockAudio(); retarget(); });
 
   // Sonido «cazado»: sintetizado con WebAudio (sin ficheros). Respeta «Sonido habilitado» del player.
   let audioCtx = null;
@@ -354,7 +367,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   let acquired = []; // objetivos actuales normalizados a la escena [x, y, w, h]
   let acquiredAt = 0;
 
-  function updateTargets(predictions, tracks, width, height, roi) {
+  function updateTargets(predictions, tracks, width, height, roi, live = true) {
     const now = Date.now();
     // Las pistas confirmadas mandan (id estable); si el detector ve el objetivo elegido y la pista
     // todavía no lo confirma o lo clasifica como otra cosa (moto ↔ bici), se usa la detección directa.
@@ -382,14 +395,20 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     for (const [id, l] of locks) if (now - l.seen > 2500) locks.delete(id);
     const [left, top, rw, rh] = roi;
     const norm = b => [left + b[0] / width * rw, top + b[1] / height * rh, b[2] / width * rw, b[3] / height * rh];
-    acquired = current.filter(c => c.class === target).map(c => ({id: c.id, box: norm(c.bbox)}));
+    const filters = adv.filters[target] || {};
+    candidates = current.filter(c => c.class === target).map(c => {
+      const box = norm(c.bbox);
+      const a = trackAttributes(c.id, box, now, live);
+      return {id: c.id, box, attrs: a, match: matches(target, a, filters)};
+    });
+    acquired = candidates.filter(c => c.match);
     acquiredAt = now;
+    if (live) scheduleEstimates(now);
     // Otros objetos: siluetas atenuadas.
     others = current.filter(c => c.class !== target && c.class === 'person').map(c => ({class: c.class, bbox: c.bbox}));
     othersPred = {width, height, roi};
     // Sonido una vez por objeto nuevo del objetivo, con espera mínima entre sonidos.
-    for (const c of current) {
-      if (c.class !== target) continue;
+    for (const c of acquired) {
       const l = locks.get(c.id);
       if (l && !l.sounded) {
         l.sounded = true;
@@ -397,7 +416,132 @@ function installVentanasModos({document = globalThis.document, storage = globalT
       }
     }
   }
-  let others = [], othersPred = null;
+  let others = [], othersPred = null, candidates = [];
+
+  // ---- Atributos estimados por presa (≈), solo sobre recortes de la escena ya visible ----
+  const attrs = new Map(); // id de pista -> {hist, colorVotes, ...}
+  function trackAttributes(id, box, now, live) {
+    let a = attrs.get(id);
+    if (!a) { a = {hist: [], colorVotes: {}, faceTries: 0, faces: [], plateTries: 0}; attrs.set(id, a); }
+    a.box = box; a.seen = now;
+    if (live) {
+      const last = a.hist[a.hist.length - 1];
+      if (!last || now - last.t >= 60) a.hist.push({t: now, cx: box[0] + box[2] / 2, cy: box[1] + box[3] / 2, w: box[2], h: box[3]});
+      while (a.hist.length && now - a.hist[0].t > 2500) a.hist.shift();
+    }
+    if (target === 'person') a.actitud = attitudeFromSpeed(speedOf(a.hist, 'h'));
+    if (target === 'bicycle') a.tipo = bikeTypeFromSpeed(speedOf(a.hist, 'w'));
+    if ((target === 'car' || target === 'motorcycle') && (!a.colorAt || now - a.colorAt > 700)) {
+      a.colorAt = now;
+      const col = sampleColor(box, target);
+      if (col) { a.colorVotes[col] = (a.colorVotes[col] || 0) + 1; a.color = Object.entries(a.colorVotes).sort((x, y) => y[1] - x[1])[0][0]; }
+    }
+    if (target === 'person') {
+      if (a.faces.length) {
+        const ages = a.faces.map(f => f.age).filter(Number.isFinite);
+        a.age = ages.length ? ages.reduce((x, y) => x + y, 0) / ages.length : null;
+        a.edad = ageBand(a.age);
+        const v = {hombre: 0, mujer: 0}; for (const f of a.faces) if (f.sexo) v[f.sexo]++;
+        a.sexo = v.hombre > v.mujer ? 'hombre' : v.mujer > v.hombre ? 'mujer' : null;
+        a.face = 'ok';
+      } else a.face = wantFace() ? (a.faceTries >= 4 ? 'none' : 'pending') : null;
+    }
+    if (target === 'car' || target === 'motorcycle') a.plate = Number.isFinite(a.year) ? 'ok' : wantPlate() ? (a.plateTries >= 5 ? 'none' : 'pending') : null;
+    return a;
+  }
+  setInterval(() => { const now = Date.now(); for (const [id, a] of attrs) if (now - a.seen > 6000) attrs.delete(id); }, 3000);
+  const wantFace = () => target === 'person' && (adv.faceModel === true || ['sexo', 'edad'].some(k => (adv.filters.person[k] || 'any') !== 'any'));
+  const wantPlate = () => (target === 'car' || target === 'motorcycle') && (adv.plateOcr === true || (adv.filters[target].antiguedad || 'any') !== 'any');
+
+  function cropCanvas(box, rx, ry, rw, rh, minH, maxW) {
+    const src = sourceFor();
+    if (!src) return null;
+    const VW = src.videoWidth || src.width, VH = src.videoHeight || src.height;
+    if (!VW || !VH || (src === scene && scene.readyState < 2)) return null;
+    let x = (box[0] + box[2] * rx) * VW, y = (box[1] + box[3] * ry) * VH, w = box[2] * rw * VW, h = box[3] * rh * VH;
+    const x0 = Math.max(0, x), y0 = Math.max(0, y); w = Math.min(VW, x + w) - x0; h = Math.min(VH, y + h) - y0; x = x0; y = y0;
+    if (!(w >= 6 && h >= 6)) return null;
+    let scale = Math.max(1, minH / h); if (w * scale > maxW) scale = Math.max(maxW / w, 0.1);
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(w * scale)); cv.height = Math.max(1, Math.round(h * scale));
+    const cx = cv.getContext('2d', {willReadFrequently: true});
+    cx.imageSmoothingQuality = 'high';
+    cx.drawImage(src, x, y, w, h, 0, 0, cv.width, cv.height);
+    return cv;
+  }
+  const colorCanvas = document.createElement('canvas'); colorCanvas.width = 32; colorCanvas.height = 16;
+  function sampleColor(box, kind) {
+    try {
+      const src = sourceFor();
+      const VW = src?.videoWidth || src?.width, VH = src?.videoHeight || src?.height;
+      if (!VW || !VH) return null;
+      // Carrocería: franja media del coche (sin cristales ni ruedas); en la moto, el depósito y el carenado.
+      const [rx, ry, rw, rh] = kind === 'car' ? [0.12, 0.42, 0.76, 0.3] : [0.2, 0.25, 0.6, 0.4];
+      const cx = colorCanvas.getContext('2d', {willReadFrequently: true});
+      cx.drawImage(src, (box[0] + box[2] * rx) * VW, (box[1] + box[3] * ry) * VH, Math.max(1, box[2] * rw * VW), Math.max(1, box[3] * rh * VH), 0, 0, 32, 16);
+      return dominantColor(cx.getImageData(0, 0, 32, 16).data);
+    } catch { return null; }
+  }
+  // Una sola estimación a la vez, con pausa entre recortes: la página sigue fluida.
+  let estimating = false, lastEstimateAt = 0;
+  function scheduleEstimates(now) {
+    if (estimating || now - lastEstimateAt < 450 || !visible(predatorWin.fig)) return;
+    let job = null;
+    if (wantFace()) {
+      const c = candidates.find(c => c.attrs.faces.length < 3 && c.attrs.faceTries < 8 && (!c.attrs.faceAt || now - c.attrs.faceAt > 700));
+      if (c) job = async () => {
+        const a = c.attrs; a.faceAt = Date.now(); a.faceTries++;
+        const cv = cropCanvas(a.box, -0.1, 0, 1.2, 0.42, 224, 448);
+        const r = cv ? await estimateFace(cv) : null;
+        if (r) a.faces.push(r);
+      };
+    } else if (wantPlate()) {
+      const c = candidates.find(c => !Number.isFinite(c.attrs.year) && c.attrs.plateTries < 5 && (!c.attrs.plateAt || now - c.attrs.plateAt > 1500));
+      if (c) job = async () => {
+        const a = c.attrs; a.plateAt = Date.now(); a.plateTries++;
+        const cv = target === 'car' ? cropCanvas(a.box, 0.12, 0.5, 0.76, 0.5, 140, 900) : cropCanvas(a.box, 0.15, 0.4, 0.7, 0.6, 140, 700);
+        const year = cv ? await estimatePlateYear(cv) : null;
+        if (Number.isFinite(year)) a.year = year;
+      };
+    }
+    if (!job) return;
+    estimating = true; lastEstimateAt = now;
+    job().catch(() => {}).finally(() => { estimating = false; lastEstimateAt = Date.now(); refreshTargets(); });
+  }
+
+  // Objetivo o filtros cambiados: se reevalúan al momento las últimas detecciones (sin esperar al análisis).
+  let lastRaw = null;
+  function refreshTargets() {
+    if (!lastRaw || Date.now() - lastRaw.wall > 1500) return false;
+    try { updateTargets(lastRaw.predictions, lastRaw.tracks, lastRaw.width, lastRaw.height, lastRaw.roi, false); } catch { return false; }
+    renderPredator();
+    return true;
+  }
+  function retarget() {
+    locks.clear(); acquired = []; candidates = [];
+    buildPredatorPanel?.();
+    refreshTargets();
+  }
+  let buildPredatorPanel = null;
+
+  function drawTag(c, box, W, H, text, strong) {
+    const [bx, by, bw, bh] = box;
+    const fs = Math.max(11, Math.round(W / 62));
+    c.save();
+    c.font = '600 ' + fs + 'px system-ui, sans-serif';
+    const tw = c.measureText(text).width + fs, th = fs * 1.6;
+    let x = bx * W, y = by * H - th - Math.max(4, W / 200);
+    if (y < 2) y = (by + bh) * H + Math.max(4, W / 200);
+    x = Math.min(Math.max(2, x), W - tw - 2);
+    c.fillStyle = strong ? 'rgba(40,6,2,.82)' : 'rgba(8,16,24,.7)';
+    c.strokeStyle = strong ? 'rgba(255,170,40,.95)' : 'rgba(160,190,210,.6)';
+    c.lineWidth = Math.max(1, W / 600);
+    c.beginPath(); c.rect(x, y, tw, th); c.fill(); c.stroke();
+    c.fillStyle = strong ? '#ffe2a8' : '#c8d6df';
+    c.textBaseline = 'middle';
+    c.fillText(text, x + fs / 2, y + th / 2);
+    c.restore();
+  }
 
   // Vista térmica: la cámara en falso color (frío azul → rojo → amarillo → blanco).
   const thermal = document.createElement('canvas');
@@ -499,6 +643,10 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     c.restore();
   }
 
+  function activeFilterText() {
+    const f = adv.filters[target] || {};
+    return (FILTERS[target] || []).map(d => f[d.key] && f[d.key] !== 'any' ? (d.options[f[d.key]] || f[d.key]).toLowerCase() : '').filter(Boolean).join(' · ');
+  }
   function renderPredator() {
     const {fig, canvas, note} = predatorWin;
     if (!visible(fig)) return;
@@ -521,13 +669,28 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     }
     const t = performance.now();
     const fresh = Date.now() - acquiredAt < 1500;
-    if (fresh) for (const a of acquired) { drawOutline(c, a.box, W, H, t, target); drawReticle(c, a.box, W, H, t, true); }
+    if (fresh) {
+      // Del objetivo pero sin cumplir los filtros: caja tenue con lo estimado, sin mirilla.
+      for (const k of candidates) {
+        if (k.match) continue;
+        const [x, y, w, h] = k.box;
+        c.save(); c.setLineDash([6, 5]); c.lineWidth = Math.max(1, W / 500); c.strokeStyle = 'rgba(180,200,215,.55)';
+        c.strokeRect(x * W, y * H, w * W, h * H); c.restore();
+        if (adv.labels) drawTag(c, k.box, W, H, describe(target, k.attrs), false);
+      }
+      for (const a of acquired) {
+        drawOutline(c, a.box, W, H, t, target); drawReticle(c, a.box, W, H, t, true);
+        if (adv.labels) drawTag(c, a.box, W, H, describe(target, a.attrs), true);
+      }
+    }
     // Rejilla tenue encima
     let text = '';
     if (!ready) text = 'Esperando Puerta Cam';
     else if (!live) text = 'Buscando ' + TARGETS[target].toLowerCase() + ' · esperando análisis';
-    else if (!fresh || !acquired.length) text = 'Buscando ' + TARGETS[target].toLowerCase() + '…';
-    else text = 'Cazado: ' + TARGETS[target].toLowerCase() + (acquired.length > 1 ? ' ×' + acquired.length : '');
+    else if (!fresh || !acquired.length) text = 'Buscando ' + TARGETS[target].toLowerCase() + (activeFilterText() ? ' (' + activeFilterText() + ')' : '') + '…';
+    else text = 'Cazado: ' + TARGETS[target].toLowerCase() + (acquired.length > 1 ? ' ×' + acquired.length : '') + (activeFilterText() ? ' · ' + activeFilterText() : '');
+    const ms = target === 'person' && wantFace() ? modelState.face : (target === 'car' || target === 'motorcycle') && wantPlate() ? modelState.ocr : 'off';
+    if (ms === 'loading') text += ' · cargando modelo…'; else if (ms === 'error') text += ' · modelo no disponible: sin dato';
     note.textContent = text; note.hidden = !text;
   }
 
@@ -573,7 +736,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   document.addEventListener('webkitfullscreenchange', onFsChange);
   // Esc sale de pantalla completa (el navegador ya lo hace en la API real; aquí se asegura también).
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && (fallbackFull || document.fullscreenElement)) exitFull(); }, true);
-  const CONTROL = '.ventana-cerrar, .ventana-objetivo, .ventana-asa, select, button, input, a';
+  const CONTROL = '.ventana-cerrar, .ventana-objetivo, .ventana-asa, .ventana-avanzado, select, button, input, a, label';
   for (const d of defs) {
     d.el.addEventListener('dblclick', e => {
       if (!managed(d) || e.target.closest?.(CONTROL)) return;
@@ -605,6 +768,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     if (!d || d.source !== 'admira-tv-canal' || !mupiDef) return;
     if (d.event === 'ventana-dblclick' && managed(mupiDef)) { if (isFull(signage)) exitFull(); else enterFull(mupiDef); }
     else if (d.event === 'ventana-escape' && isFull(signage)) exitFull();
+    else if (d.event === 'ventana-h' && managed(mupiDef)) { select_(mupiDef.key); togglePanel(mupiDef.key); }
   });
   if (signage) {
     hookMupiFrame();
@@ -612,10 +776,201 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     setInterval(hookMupiFrame, 2000);
   }
 
+
+  // ---- Menú oculto por ventana (Carlos, 16-12-2026, t218u): se selecciona la ventana con un clic
+  // y H muestra u oculta sus opciones avanzadas. Sin ventana seleccionada, H sigue siendo «ocultar personas». ----
+  let selectedKey = null;
+  function select_(key) {
+    selectedKey = key;
+    for (const d of defs) d.el.classList.toggle('ventana-seleccionada', d.key === key);
+  }
+  document.addEventListener('pointerdown', e => {
+    const d = defs.find(x => x.el.contains(e.target));
+    select_(d && managed(d) ? d.key : null);
+  }, true);
+  // Clic dentro del iframe del Mupi: la página pierde el foco y el iframe pasa a ser el elemento activo.
+  globalThis.addEventListener?.('blur', () => {
+    setTimeout(() => { const f = signage?.querySelector('iframe'); if (f && document.activeElement === f && mupiDef && managed(mupiDef)) select_(mupiDef.key); }, 0);
+  });
+  const panels = {};
+  function togglePanel(key, force) {
+    const p = panels[key];
+    if (!p) return;
+    p.hidden = force === undefined ? !p.hidden : !force;
+    if (key === 'depredador' && !p.hidden) buildPredatorPanel();
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key?.toLowerCase() !== 'h' || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+    const fsEl = document.fullscreenElement || fallbackFull;
+    const d = defs.find(x => x.el === fsEl) || defs.find(x => x.key === selectedKey);
+    if (!d || !managed(d) || !panels[d.key]) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    togglePanel(d.key);
+  }, true);
+
+  function el(tag, props = {}, ...kids) { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; }
+  function makePanel(d) {
+    const p = el('div', {className: 'ventana-avanzado', hidden: true});
+    p.dataset.ventana = d.key;
+    p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Opciones avanzadas · ' + d.title);
+    p.append(el('div', {className: 'ventana-avanzado-titulo', textContent: 'Opciones avanzadas · H para ocultar'}));
+    const body = el('div', {className: 'ventana-avanzado-cuerpo'});
+    p.append(body);
+    for (const ev of ['pointerdown', 'click', 'dblclick', 'wheel', 'keydown']) p.addEventListener(ev, e => e.stopPropagation());
+    d.el.append(p);
+    panels[d.key] = p;
+    return body;
+  }
+  function checkbox(text, checked, onChange, id) {
+    const input = el('input', {type: 'checkbox', checked: !!checked});
+    if (id) input.id = id;
+    input.addEventListener('change', () => onChange(input.checked));
+    return el('label', {className: 'ventana-avanzado-fila'}, input, el('span', {textContent: ' ' + text}));
+  }
+  const defByKey = k => defs.find(d => d.key === k);
+
+  // Modo invisible: intensidad.
+  if (defByKey('invisible')) {
+    const body = makePanel(defByKey('invisible'));
+    const range = el('input', {type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(adv.intensity * 100)), id: 'invisible-intensidad'});
+    const out = el('output', {textContent: Math.round(adv.intensity * 100) + ' %'});
+    range.addEventListener('input', () => { adv.intensity = Number(range.value) / 100; out.textContent = range.value + ' %'; saveAdv(); renderInvisible(); });
+    body.append(el('label', {className: 'ventana-avanzado-fila'}, el('span', {textContent: 'Intensidad de la invisibilidad '}), out), range,
+      el('p', {className: 'ventana-avanzado-ayuda', textContent: '0 % = se ven las personas · 100 % = fondo limpio completo.'}));
+  }
+
+  // Modo Depredador: filtros del objetivo.
+  if (defByKey('depredador')) {
+    const body = makePanel(defByKey('depredador'));
+    buildPredatorPanel = () => {
+      body.replaceChildren();
+      body.append(el('p', {className: 'ventana-avanzado-sub', textContent: 'Filtros para ' + TARGETS[target].toLowerCase() + ' (≈ estimación local)'}));
+      const f = adv.filters[target];
+      for (const def of FILTERS[target] || []) {
+        const sel = el('select', {id: 'depredador-filtro-' + def.key});
+        sel.append(el('option', {value: 'any', textContent: 'Cualquiera'}));
+        for (const [v, label] of Object.entries(def.options)) sel.append(el('option', {value: v, textContent: label}));
+        if (def.key === 'modelo') { sel.append(el('option', {value: 'sin', textContent: 'Sin clasificador: sin dato', disabled: true})); sel.disabled = true; sel.title = 'No hay un clasificador de modelos ligero; se muestra «modelo sin dato»'; }
+        sel.value = f[def.key] && (def.options[f[def.key]]) ? f[def.key] : 'any';
+        sel.addEventListener('change', () => { f[def.key] = sel.value; saveAdv(); locks.clear(); refreshTargets(); });
+        body.append(el('label', {className: 'ventana-avanzado-fila'}, el('span', {textContent: def.label + ' '}), sel));
+      }
+      if (target === 'person') body.append(checkbox('Estimar sexo y edad aunque no filtre (modelo de caras)', adv.faceModel, v => { adv.faceModel = v; saveAdv(); refreshTargets(); }, 'depredador-caras'));
+      if (target === 'car' || target === 'motorcycle') body.append(checkbox('Leer antigüedad por matrícula aunque no filtre (OCR)', adv.plateOcr, v => { adv.plateOcr = v; saveAdv(); refreshTargets(); }, 'depredador-ocr'));
+      body.append(checkbox('Etiqueta con lo estimado junto al contorno', adv.labels, v => { adv.labels = v; saveAdv(); renderPredator(); }, 'depredador-etiquetas'));
+      const help = {
+        person: 'Sexo y edad: modelo de caras en este navegador; sin cara visible = sin dato. Actitud: con prisa por velocidad al caminar; distraído = lento o parado.',
+        car: 'Color: tono dominante de la carrocería. Antigüedad: año aproximado por las letras de la matrícula (no se guarda ni se muestra). Modelo: sin dato.',
+        motorcycle: 'Color: tono dominante. Antigüedad: año aproximado por la matrícula (no se guarda ni se muestra). Modelo: sin dato.',
+        bicycle: 'Eléctrica o clásica: heurística por velocidad (las eléctricas van más rápido).',
+      }[target];
+      body.append(el('p', {className: 'ventana-avanzado-ayuda', textContent: help + ' Nada sale de este navegador.'}));
+    };
+    buildPredatorPanel();
+  }
+
+  // Player Virtual y Player Real: depuración de sincro.
+  function debugOverlay(d) {
+    const box = el('div', {className: 'ventana-depuracion', hidden: true});
+    d.el.append(box);
+    return box;
+  }
+  const debugLink = () => {
+    const a = el('a', {className: 'ventana-avanzado-enlace', textContent: 'Recargar con tiempos de sincro (?xtoreSyncDebug=1)'});
+    try { const u = new URL(globalThis.location.href); u.searchParams.set('xtoreSyncDebug', '1'); a.href = u.href; } catch {}
+    return a;
+  };
+  let lastSnapAt = 0, snapRes = '';
+  const mupiD = defByKey('mupi'), ojosD = defByKey('ojos');
+  const overlays = {};
+  if (mupiD) {
+    const body = makePanel(mupiD);
+    overlays.mupi = debugOverlay(mupiD);
+    body.append(checkbox('Mostrar depuración de sincro', adv.mupiDebug, v => { adv.mupiDebug = v; saveAdv(); updateDebug(); }, 'mupi-depuracion'), debugLink());
+  }
+  if (ojosD) {
+    const body = makePanel(ojosD);
+    overlays.ojos = debugOverlay(ojosD);
+    ojosD.el.addEventListener('load', e => { if (e.target?.tagName === 'IMG') { lastSnapAt = Date.now(); snapRes = e.target.naturalWidth + '×' + e.target.naturalHeight; } }, true);
+    body.append(checkbox('Mostrar estado de sincro y de Ojos Remotos', adv.ojosDebug, v => { adv.ojosDebug = v; saveAdv(); updateDebug(); }, 'ojos-depuracion'), debugLink());
+  }
+  const txt = id => ($(id)?.textContent || '').trim();
+  function updateDebug() {
+    if (overlays.mupi) {
+      overlays.mupi.hidden = !adv.mupiDebug;
+      if (adv.mupiDebug) overlays.mupi.textContent = [txt('signage-relay') || 'Sincro: sin datos', txt('signage-status'), txt('signage-media'), txt('signage-command'), new Date().toLocaleTimeString('es-ES')].filter(Boolean).join('\n');
+    }
+    if (overlays.ojos) {
+      overlays.ojos.hidden = !adv.ojosDebug;
+      if (adv.ojosDebug) overlays.ojos.textContent = [txt('mupi-status') || 'Philips07', 'Sincro Mupi: ' + (txt('signage-relay') || 'sin datos'), lastSnapAt ? 'Última foto de Ojos Remotos hace ' + ((Date.now() - lastSnapAt) / 1000).toFixed(1) + ' s · ' + snapRes : 'Sin foto de Ojos Remotos aún'].join('\n');
+    }
+  }
+  setInterval(() => { if (adv.mupiDebug || adv.ojosDebug) updateDebug(); }, 500);
+  updateDebug();
+
+  // ---- Sin solapes al abrir (Carlos, 16-12-2026, t219u): si una ventana se enciende y su esquina ya la
+  // ocupa otra ventana visible, pasa a la esquina libre más cercana (o en cascada si no hay ninguna). ----
+  const shownNow = d => managed(d) && !d.el.hidden && !d.el.classList.contains('ventana-cerrada') && d.el.getClientRects().length > 0 &&
+    getComputedStyle(d.el).display !== 'none' && getComputedStyle(d.el).visibility !== 'hidden';
+  const overlapFrac = (a, b, H) => {
+    const ah = a.w * 9 / 16 * stageBox().w / H, bh = b.w * 9 / 16 * stageBox().w / H;
+    const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)), iy = Math.max(0, Math.min(a.y + ah, b.y + bh) - Math.max(a.y, b.y));
+    return ix * iy / Math.min(a.w * ah, b.w * bh);
+  };
+  function cornerRect(corner, w) {
+    const {w: W, h: H} = stageBox();
+    const m = Math.max(4, Math.min(12, W * 0.01)) ;
+    const pw = w * W, ph = pw * 9 / 16;
+    return clampRect({x: (corner[1] === 'l' ? m : W - m - pw) / W, y: (corner[0] === 't' ? m : H - m - ph) / H, w});
+  }
+  function placeWithoutOverlap(d) {
+    const {w: W, h: H} = stageBox();
+    if (!W || !H || document.fullscreenElement === d.el || fallbackFull === d.el) return false;
+    const mine = currentRect(d);
+    const others = defs.filter(o => o !== d && shownNow(o)).map(o => currentRect(o));
+    const busy = r => others.some(o => overlapFrac(r, o, H) > 0.12);
+    if (!busy(mine)) return false;
+    const order = ['tl', 'tr', 'bl', 'br'];
+    const cx = mine.x + mine.w / 2, cy = mine.y + mine.w * 9 / 16 * W / H / 2;
+    const free = order.map(c => ({c, r: cornerRect(c, mine.w)})).filter(o => !busy(o.r))
+      .map(o => ({...o, dist: Math.hypot(o.r.x + o.r.w / 2 - cx, o.r.y + o.r.w * 9 / 16 * W / H / 2 - cy)}));
+    let r;
+    if (free.length) r = free.sort((a, b) => a.dist - b.dist || order.indexOf(a.c) - order.indexOf(b.c))[0].r;
+    else {
+      // Sin esquina libre: cascada desde su esquina con desplazamiento.
+      const base = cornerRect(d.corner, mine.w);
+      for (let k = 1; k <= 8 && !r; k++) {
+        const cand = clampRect({x: base.x + (d.corner[1] === 'l' ? 1 : -1) * 0.04 * k, y: base.y + (d.corner[0] === 't' ? 1 : -1) * 0.06 * k, w: base.w});
+        if (!others.some(o => Math.abs(o.x - cand.x) < 0.02 && Math.abs(o.y - cand.y) < 0.03)) r = cand;
+      }
+      r ||= base;
+    }
+    Object.assign(st(d.key), r, {placed: true, auto: true}); save(); apply(d);
+    d.el.style.zIndex = String(++zTop);
+    return true;
+  }
+  const wasShown = {};
+  let overlapRaf = 0;
+  function checkNewlyShown() {
+    overlapRaf = 0;
+    for (const d of defs) {
+      const now = shownNow(d);
+      if (now && !wasShown[d.key]) placeWithoutOverlap(d);
+      wasShown[d.key] = now;
+    }
+  }
+  const scheduleOverlap = () => { if (!overlapRaf) overlapRaf = (globalThis.requestAnimationFrame || setTimeout)(checkNewlyShown); };
+  for (const d of defs) new MutationObserver(scheduleOverlap).observe(d.el, {attributes: true, attributeFilter: ['hidden', 'class']});
+  new MutationObserver(scheduleOverlap).observe(stage, {attributes: true, attributeFilter: ['class']});
+  document.addEventListener('xtore-players-change', scheduleOverlap);
+  scheduleOverlap();
+
   return {
     // Llamado por el bucle de análisis con las detecciones del fotograma (sin inferencia extra).
     detections(predictions, width, height, roi, at, tracks) {
       lastPred = {predictions: (predictions || []).map(p => ({class: p.class, bbox: p.bbox})), width, height, roi: [...roi], at, wall: Date.now()};
+      lastRaw = {predictions: predictions || [], tracks: tracks || [], width, height, roi: [...roi], wall: Date.now()};
       try { updateTargets(predictions, tracks, width, height, roi); } catch {}
       renderPredator();
     },

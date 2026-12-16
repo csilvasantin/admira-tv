@@ -56,7 +56,8 @@ test('Xtore production policy allows exact native Expert resources while retaini
  for(const asset of ['https://www.admiranext.com/suite/experto.js','https://www.admiranext.com/suite/experto.css'])assert.ok(headers.includes(asset));
  assert.ok(headers.includes('camera=(), microphone=(), geolocation=()'));
  assert.ok(headers.includes("frame-ancestors 'none'"));
- assert.ok(!headers.includes('unsafe-eval'));
+ // Solo se permite compilar WebAssembly (OCR local del Depredador); nunca eval de JavaScript.
+ assert.ok(!/(^|[^-])'unsafe-eval'/.test(headers));
 });
 
 test('camera framing guidance and capture refusal remain visible without opening panels',async()=>{
