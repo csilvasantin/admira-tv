@@ -605,6 +605,7 @@ if(XTORE_PARENT){
   });
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){try{window.parent.postMessage({source:'admira-tv-canal',event:'ventana-escape'},XTORE_PARENT);}catch(_){}}
+    else if((e.key==='h'||e.key==='H')&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target&&e.target.closest&&e.target.closest('input,select,textarea,[contenteditable]'))){try{window.parent.postMessage({source:'admira-tv-canal',event:'ventana-h'},XTORE_PARENT);}catch(_){}}
   },true);
 }
 function xtoreMusicEnabled(){

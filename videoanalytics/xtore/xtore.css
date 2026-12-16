@@ -169,3 +169,18 @@ html.af-on .workspace{display:block}.workspace .viewer{position:relative;top:aut
 #stage .ventana-pantalla-completa:fullscreen img,
 #stage .ventana-pantalla-completa:-webkit-full-screen img{width:100%!important;height:100%!important;object-fit:contain}
 #stage .ventana-pantalla-completa .ventana-asa{display:none}
+
+/* Menú oculto por ventana: clic para seleccionar, H para opciones avanzadas (Carlos, 16-12-2026). */
+#stage .ventana-gestionada.ventana-seleccionada{box-shadow:0 0 0 2px #3df08a8c,0 0 14px #3df08a40!important}
+#stage .ventana-avanzado{position:absolute;top:34px;right:6px;z-index:6;max-width:min(270px,calc(100% - 12px));max-height:calc(100% - 44px);overflow:auto;padding:6px 8px;border:1px solid #3df08a66;border-radius:8px;background:#06101add;color:#e6f0f5;font:11px/1.35 system-ui,sans-serif;pointer-events:auto;cursor:default;box-shadow:0 6px 20px #0008;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#stage .ventana-avanzado[hidden]{display:none}
+#stage .ventana-avanzado-titulo{font:600 10px ui-monospace,monospace;letter-spacing:.5px;color:#3df08a;margin-bottom:6px;text-transform:uppercase}
+#stage .ventana-avanzado-sub{margin:0 0 6px;font-weight:600}
+#stage .ventana-avanzado-fila{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0}
+#stage .ventana-avanzado select{background:#0d1a26;color:#fff;border:1px solid #3b5566;border-radius:4px;font:inherit;padding:1px 3px;max-width:150px}
+#stage .ventana-avanzado input[type=range]{width:100%;margin:2px 0}
+#stage .ventana-avanzado-ayuda{margin:5px 0 0;color:#9fb3bf;font-size:10px}
+#stage .ventana-avanzado-enlace{display:block;margin-top:6px;color:#7fd8ff;font-size:11px}
+#stage .ventana-depuracion{position:absolute;left:6px;bottom:6px;z-index:5;max-width:calc(100% - 12px);padding:4px 7px;border-radius:5px;background:#000c;color:#9ff5c4;font:10px/1.35 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none}
+#stage .ventana-depuracion[hidden]{display:none}
+#stage .ventana-pantalla-completa .ventana-avanzado{top:44px;font-size:15px;max-width:min(420px,calc(100% - 12px))}
