@@ -796,6 +796,7 @@ async function loop(token){
         heartbeat.frame();
         if(assisted)$('analysis-assistance').hidden=true;
       }
+      try{globalThis.xtoreVentanasModos?.detections(predictions,width,height,roi,now);}catch{}
       const events=performance.now()-now<PRESENCE_GRACE?tracker.update(predictions,now,width,height,{person:threshold,car:threshold,motorcycle:threshold,bicycle:bikeThreshold}):[];
       if(events.length){passages.add(events);queueHistory(events,'detector',!capturedPrivately);}
       const directionChanged=directions.update(tracker.visible(now),events,now,directionAxis);
