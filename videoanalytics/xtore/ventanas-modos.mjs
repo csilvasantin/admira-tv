@@ -298,10 +298,12 @@ function installVentanasModos({document = globalThis.document, storage = globalT
 
   // ---- Modo Depredador mejorado (Carlos, 16-12-2026): vista térmica de la cámara en directo,
   // desplegable «Objetivo» (persona, coche, bici, moto), mirilla sobre el objetivo y sonido de «cazado». ----
-  const TARGETS = {person: 'Persona', car: 'Coche', bicycle: 'Bici', motorcycle: 'Moto'};
-  const TARGET_KEY = 'xtore-depredador-objetivo-v1';
-  let target = 'person';
-  try { const saved = storage?.getItem(TARGET_KEY); if (saved && TARGETS[saved]) target = saved; } catch {}
+  const TARGETS = {person: 'Persona', car: 'Coche', bicycle: 'Bici', motorcycle: 'Moto', all: 'Todo'};
+  // Todo (Carlos, 16-12-2026, t226u/t227u): última opción; cualquier persona, coche, moto o bici. Al cargar viene Coche (corrección de Carlos).
+  const esObjetivo = (cls) => target === 'all' ? cls in TARGETS && cls !== 'all' : cls === target;
+  const claseDe = (c) => target === 'all' ? c.class : target;
+  const nombreObjetivo = (c) => (TARGETS[target === 'all' && c ? claseDe(c) : target] || '').toLowerCase();
+  let target = 'car'; // al cargar siempre Coche; la elección vale mientras la página está abierta
   const objetivo = document.createElement('label');
   objetivo.className = 'ventana-objetivo';
   objetivo.title = 'Objetivo del Depredador: pone la mirilla y suena «cazado» cuando lo detecta';
@@ -314,7 +316,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   const predBar = predatorWin.fig.querySelector(':scope > .ventana-barra');
   predBar?.insertBefore(objetivo, predBar.querySelector('.ventana-cerrar'));
   for (const ev of ['pointerdown', 'click']) objetivo.addEventListener(ev, e => e.stopPropagation());
-  select.addEventListener('change', () => { target = TARGETS[select.value] ? select.value : 'person'; try { storage?.setItem(TARGET_KEY, target); } catch {} unlockAudio(); retarget(); });
+  select.addEventListener('change', () => { target = TARGETS[select.value] ? select.value : 'car'; unlockAudio(); retarget(); });
 
   // Sonido «cazado»: sintetizado con WebAudio (sin ficheros). Respeta «Sonido habilitado» del player.
   let audioCtx = null;
@@ -379,8 +381,8 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     const raw = (predictions || []).filter(valid);
     const source = tracked.length ? tracked.slice() : raw.slice();
     if (tracked.length) for (const p of raw) {
-      if (p.class !== target) continue;
-      if (!tracked.some(t => t.class === target && iou(t.bbox, p.bbox) > 0.2)) source.push(p);
+      if (!esObjetivo(p.class)) continue;
+      if (!tracked.some(t => t.class === p.class && iou(t.bbox, p.bbox) > 0.2)) source.push(p);
     }
     const used = new Set();
     const current = [];
@@ -396,11 +398,11 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     for (const [id, l] of locks) if (now - l.seen > 2500) locks.delete(id);
     const [left, top, rw, rh] = roi;
     const norm = b => [left + b[0] / width * rw, top + b[1] / height * rh, b[2] / width * rw, b[3] / height * rh];
-    const filters = adv.filters[target] || {};
-    candidates = current.filter(c => c.class === target).map(c => {
+    candidates = current.filter(c => esObjetivo(c.class)).map(c => {
+      const filters = adv.filters[claseDe(c)] || {};
       const box = norm(c.bbox);
-      const a = trackAttributes(c.id, box, now, live);
-      return {id: c.id, box, attrs: a, match: matches(target, a, filters)};
+      const a = trackAttributes(c.id, box, now, live, claseDe(c));
+      return {id: c.id, class: c.class, box, attrs: a, match: matches(claseDe(c), a, filters)};
     });
     acquired = candidates.filter(c => c.match);
     acquiredAt = now;
@@ -408,7 +410,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
       const best = acquired.reduce((x, y) => (y.box[2] * y.box[3] > x.box[2] * x.box[3] ? y : x));
       const a = best.attrs || {};
       // Real 2 Sim: solo categoría y atributos aproximados; el año de la matrícula se reduce a su franja.
-      lastCaught = {kind: target, at: now, id: best.id, attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}};
+      lastCaught = {kind: claseDe(best), at: now, id: best.id, attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}};
     }
     // Real 2 Sim automático (Carlos, 16-12-2026, t224u): cada presa NUEVA del Depredador (primera vez que esta pista queda
     // cazada, igual que su sonido) avisa una sola vez. Quien la envía es real2sim-boton.mjs si el interruptor está encendido.
@@ -419,15 +421,15 @@ function installVentanasModos({document = globalThis.document, storage = globalT
       if (!live || st('depredador').closed) continue; // solo con el Modo Depredador encendido
       while (cazasRecientes.length && now - cazasRecientes[0].at > 15000) cazasRecientes.shift();
       const repetida = (cazaAnunciada.has(c.id) && now - cazaAnunciada.get(c.id) < 90000)
-        || cazasRecientes.some(r => r.kind === target && iou(r.bbox, l.bbox) > 0.25);
-      cazasRecientes.push({id: c.id, kind: target, bbox: [...l.bbox], at: now});
+        || cazasRecientes.some(r => r.kind === claseDe(c) && iou(r.bbox, l.bbox) > 0.25);
+      cazasRecientes.push({id: c.id, kind: claseDe(c), bbox: [...l.bbox], at: now});
       cazaAnunciada.set(c.id, now);
       for (const [id, at] of cazaAnunciada) if (now - at > 90000) cazaAnunciada.delete(id);
-      if (!repetida) document.dispatchEvent(new CustomEvent('xtore-depredador-cazado', {detail: {n: ++cazaSeq, kind: target, id: c.id}}));
+      if (!repetida) document.dispatchEvent(new CustomEvent('xtore-depredador-cazado', {detail: {n: ++cazaSeq, kind: claseDe(c), id: c.id}}));
     }
     if (live) scheduleEstimates(now);
     // Otros objetos: siluetas atenuadas.
-    others = current.filter(c => c.class !== target && c.class === 'person').map(c => ({class: c.class, bbox: c.bbox}));
+    others = current.filter(c => !esObjetivo(c.class) && c.class === 'person').map(c => ({class: c.class, bbox: c.bbox}));
     othersPred = {width, height, roi};
     // Sonido una vez por objeto nuevo del objetivo, con espera mínima entre sonidos.
     for (const c of acquired) {
@@ -442,7 +444,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
 
   // ---- Atributos estimados por presa (≈), solo sobre recortes de la escena ya visible ----
   const attrs = new Map(); // id de pista -> {hist, colorVotes, ...}
-  function trackAttributes(id, box, now, live) {
+  function trackAttributes(id, box, now, live, kind = target) {
     let a = attrs.get(id);
     if (!a) { a = {hist: [], colorVotes: {}, faceTries: 0, faces: [], plateTries: 0}; attrs.set(id, a); }
     a.box = box; a.seen = now;
@@ -451,14 +453,14 @@ function installVentanasModos({document = globalThis.document, storage = globalT
       if (!last || now - last.t >= 60) a.hist.push({t: now, cx: box[0] + box[2] / 2, cy: box[1] + box[3] / 2, w: box[2], h: box[3]});
       while (a.hist.length && now - a.hist[0].t > 2500) a.hist.shift();
     }
-    if (target === 'person') a.actitud = attitudeFromSpeed(speedOf(a.hist, 'h'));
-    if (target === 'bicycle') a.tipo = bikeTypeFromSpeed(speedOf(a.hist, 'w'));
-    if ((target === 'car' || target === 'motorcycle') && (!a.colorAt || now - a.colorAt > 700)) {
+    if (kind === 'person') a.actitud = attitudeFromSpeed(speedOf(a.hist, 'h'));
+    if (kind === 'bicycle') a.tipo = bikeTypeFromSpeed(speedOf(a.hist, 'w'));
+    if ((kind === 'car' || kind === 'motorcycle') && (!a.colorAt || now - a.colorAt > 700)) {
       a.colorAt = now;
-      const col = sampleColor(box, target);
+      const col = sampleColor(box, kind);
       if (col) { a.colorVotes[col] = (a.colorVotes[col] || 0) + 1; a.color = Object.entries(a.colorVotes).sort((x, y) => y[1] - x[1])[0][0]; }
     }
-    if (target === 'person') {
+    if (kind === 'person') {
       if (a.faces.length) {
         const ages = a.faces.map(f => f.age).filter(Number.isFinite);
         a.age = ages.length ? ages.reduce((x, y) => x + y, 0) / ages.length : null;
@@ -468,12 +470,14 @@ function installVentanasModos({document = globalThis.document, storage = globalT
         a.face = 'ok';
       } else a.face = wantFace() ? (a.faceTries >= 4 ? 'none' : 'pending') : null;
     }
-    if (target === 'car' || target === 'motorcycle') a.plate = Number.isFinite(a.year) ? 'ok' : wantPlate() ? (a.plateTries >= 5 ? 'none' : 'pending') : null;
+    if (kind === 'car' || kind === 'motorcycle') a.plate = Number.isFinite(a.year) ? 'ok' : wantPlate() ? (a.plateTries >= 5 ? 'none' : 'pending') : null;
     return a;
   }
   setInterval(() => { const now = Date.now(); for (const [id, a] of attrs) if (now - a.seen > 6000) attrs.delete(id); }, 3000);
-  const wantFace = () => target === 'person' && (adv.faceModel === true || ['sexo', 'edad'].some(k => (adv.filters.person[k] || 'any') !== 'any'));
-  const wantPlate = () => (target === 'car' || target === 'motorcycle') && (adv.plateOcr === true || (adv.filters[target].antiguedad || 'any') !== 'any');
+  const buscaPersonas = () => target === 'person' || target === 'all';
+  const buscaVehiculos = () => target === 'car' || target === 'motorcycle' || target === 'all';
+  const wantFace = () => buscaPersonas() && (adv.faceModel === true || ['sexo', 'edad'].some(k => (adv.filters.person[k] || 'any') !== 'any'));
+  const wantPlate = () => buscaVehiculos() && (adv.plateOcr === true || (target === 'all' ? ['car', 'motorcycle'] : [target]).some(k => (adv.filters[k].antiguedad || 'any') !== 'any'));
 
   function cropCanvas(box, rx, ry, rw, rh, minH, maxW) {
     const src = sourceFor();
@@ -510,7 +514,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     if (estimating || now - lastEstimateAt < 450 || !visible(predatorWin.fig)) return;
     let job = null;
     if (wantFace()) {
-      const c = candidates.find(c => c.attrs.faces.length < 3 && c.attrs.faceTries < 8 && (!c.attrs.faceAt || now - c.attrs.faceAt > 700));
+      const c = candidates.find(c => claseDe(c) === 'person' && c.attrs.faces.length < 3 && c.attrs.faceTries < 8 && (!c.attrs.faceAt || now - c.attrs.faceAt > 700));
       if (c) job = async () => {
         const a = c.attrs; a.faceAt = Date.now(); a.faceTries++;
         const cv = cropCanvas(a.box, -0.1, 0, 1.2, 0.42, 224, 448);
@@ -518,10 +522,10 @@ function installVentanasModos({document = globalThis.document, storage = globalT
         if (r) a.faces.push(r);
       };
     } else if (wantPlate()) {
-      const c = candidates.find(c => !Number.isFinite(c.attrs.year) && c.attrs.plateTries < 5 && (!c.attrs.plateAt || now - c.attrs.plateAt > 1500));
+      const c = candidates.find(c => (claseDe(c) === 'car' || claseDe(c) === 'motorcycle') && !Number.isFinite(c.attrs.year) && c.attrs.plateTries < 5 && (!c.attrs.plateAt || now - c.attrs.plateAt > 1500));
       if (c) job = async () => {
         const a = c.attrs; a.plateAt = Date.now(); a.plateTries++;
-        const cv = target === 'car' ? cropCanvas(a.box, 0.12, 0.5, 0.76, 0.5, 140, 900) : cropCanvas(a.box, 0.15, 0.4, 0.7, 0.6, 140, 700);
+        const cv = claseDe(c) === 'car' ? cropCanvas(a.box, 0.12, 0.5, 0.76, 0.5, 140, 900) : cropCanvas(a.box, 0.15, 0.4, 0.7, 0.6, 140, 700);
         const year = cv ? await estimatePlateYear(cv) : null;
         if (Number.isFinite(year)) a.year = year;
       };
@@ -665,7 +669,18 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     c.restore();
   }
 
+  const nombreBusqueda = () => target === 'all' ? 'cualquier objetivo' : TARGETS[target].toLowerCase();
+  function nombreCazado() {
+    if (target !== 'all') return TARGETS[target].toLowerCase();
+    const n = {};
+    for (const a of acquired) { const k = TARGETS[claseDe(a)].toLowerCase(); n[k] = (n[k] || 0) + 1; }
+    return Object.entries(n).map(([k, v]) => k + (v > 1 ? ' ×' + v : '')).join(', ');
+  }
   function activeFilterText() {
+    if (target === 'all') return Object.keys(TARGETS).filter(k => k !== 'all').map(k => { const t = textoFiltro(k); return t ? TARGETS[k].toLowerCase() + ': ' + t : ''; }).filter(Boolean).join(' · ');
+    return textoFiltro(target);
+  }
+  function textoFiltro(target) {
     const f = adv.filters[target] || {};
     return (FILTERS[target] || []).map(d => f[d.key] && f[d.key] !== 'any' ? (d.options[f[d.key]] || f[d.key]).toLowerCase() : '').filter(Boolean).join(' · ');
   }
@@ -698,20 +713,20 @@ function installVentanasModos({document = globalThis.document, storage = globalT
         const [x, y, w, h] = k.box;
         c.save(); c.setLineDash([6, 5]); c.lineWidth = Math.max(1, W / 500); c.strokeStyle = 'rgba(180,200,215,.55)';
         c.strokeRect(x * W, y * H, w * W, h * H); c.restore();
-        if (adv.labels) drawTag(c, k.box, W, H, describe(target, k.attrs), false);
+        if (adv.labels) drawTag(c, k.box, W, H, describe(claseDe(k), k.attrs), false);
       }
       for (const a of acquired) {
-        drawOutline(c, a.box, W, H, t, target); drawReticle(c, a.box, W, H, t, true);
-        if (adv.labels) drawTag(c, a.box, W, H, describe(target, a.attrs), true);
+        drawOutline(c, a.box, W, H, t, claseDe(a)); drawReticle(c, a.box, W, H, t, true);
+        if (adv.labels) drawTag(c, a.box, W, H, describe(claseDe(a), a.attrs), true);
       }
     }
     // Rejilla tenue encima
     let text = '';
     if (!ready) text = 'Esperando Puerta Cam';
-    else if (!live) text = 'Buscando ' + TARGETS[target].toLowerCase() + ' · esperando análisis';
-    else if (!fresh || !acquired.length) text = 'Buscando ' + TARGETS[target].toLowerCase() + (activeFilterText() ? ' (' + activeFilterText() + ')' : '') + '…';
-    else text = 'Cazado: ' + TARGETS[target].toLowerCase() + (acquired.length > 1 ? ' ×' + acquired.length : '') + (activeFilterText() ? ' · ' + activeFilterText() : '');
-    const ms = target === 'person' && wantFace() ? modelState.face : (target === 'car' || target === 'motorcycle') && wantPlate() ? modelState.ocr : 'off';
+    else if (!live) text = 'Buscando ' + nombreBusqueda() + ' · esperando análisis';
+    else if (!fresh || !acquired.length) text = 'Buscando ' + nombreBusqueda() + (activeFilterText() ? ' (' + activeFilterText() + ')' : '') + '…';
+    else text = 'Cazado: ' + nombreCazado() + (target !== 'all' && acquired.length > 1 ? ' ×' + acquired.length : '') + (activeFilterText() ? ' · ' + activeFilterText() : '');
+    const ms = buscaPersonas() && wantFace() ? modelState.face : buscaVehiculos() && wantPlate() ? modelState.ocr : 'off';
     if (ms === 'loading') text += ' · cargando modelo…'; else if (ms === 'error') text += ' · modelo no disponible: sin dato';
     note.textContent = text; note.hidden = !text;
   }
@@ -899,10 +914,28 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     const body = makePanel(defByKey('depredador'));
     buildPredatorPanel = () => {
       body.replaceChildren();
-      body.append(el('p', {className: 'ventana-avanzado-sub', textContent: 'Filtros para ' + TARGETS[target].toLowerCase() + ' (≈ estimación local)'}));
+      // Todo: los filtros de cada categoría, agrupados; cada uno solo se aplica a su categoría.
+      if (target === 'all') {
+        body.append(el('p', {className: 'ventana-avanzado-sub', textContent: 'Todo: cualquier persona, coche, moto o bici. Los filtros de cada categoría solo se aplican a esa categoría (≈ estimación local)'}));
+        for (const k of ['person', 'car', 'bicycle', 'motorcycle']) filtrosDe(k, TARGETS[k]);
+      } else filtrosDe(target);
+      if (buscaPersonas()) body.append(checkbox('Estimar sexo y edad aunque no filtre (modelo de caras)', adv.faceModel, v => { adv.faceModel = v; saveAdv(); refreshTargets(); }, 'depredador-caras'));
+      if (buscaVehiculos()) body.append(checkbox('Leer antigüedad por matrícula aunque no filtre (OCR)', adv.plateOcr, v => { adv.plateOcr = v; saveAdv(); refreshTargets(); }, 'depredador-ocr'));
+      body.append(checkbox('Etiqueta con lo estimado junto al contorno', adv.labels, v => { adv.labels = v; saveAdv(); renderPredator(); }, 'depredador-etiquetas'));
+      const help = {
+        person: 'Sexo y edad: modelo de caras en este navegador; sin cara visible = sin dato. Actitud: con prisa por velocidad al caminar; distraído = lento o parado.',
+        car: 'Color: tono dominante de la carrocería. Antigüedad: año aproximado por las letras de la matrícula (no se guarda ni se muestra). Modelo: sin dato.',
+        motorcycle: 'Color: tono dominante. Antigüedad: año aproximado por la matrícula (no se guarda ni se muestra). Modelo: sin dato.',
+        bicycle: 'Eléctrica o clásica: heurística por velocidad (las eléctricas van más rápido).',
+      }[target] || 'Con Todo se caza la primera persona, coche, moto o bici que pase; Real 2 Sim la envía al parque con su categoría.';
+      body.append(el('p', {className: 'ventana-avanzado-ayuda', textContent: help + ' Nada sale de este navegador.'}));
+    };
+    const filtrosDe = (kind, grupo) => {
+      const target = kind;
+      body.append(el('p', {className: 'ventana-avanzado-sub', textContent: (grupo ? grupo + ' · ' : '') + 'Filtros para ' + TARGETS[target].toLowerCase() + ' (≈ estimación local)'}));
       const f = adv.filters[target];
       for (const def of FILTERS[target] || []) {
-        const sel = el('select', {id: 'depredador-filtro-' + def.key});
+        const sel = el('select', {id: 'depredador-filtro-' + (grupo ? target + '-' : '') + def.key});
         sel.append(el('option', {value: 'any', textContent: 'Cualquiera'}));
         for (const [v, label] of Object.entries(def.options)) sel.append(el('option', {value: v, textContent: label}));
         if (def.key === 'modelo') { sel.append(el('option', {value: 'sin', textContent: 'Sin clasificador: sin dato', disabled: true})); sel.disabled = true; sel.title = 'No hay un clasificador de modelos ligero; se muestra «modelo sin dato»'; }
@@ -910,16 +943,6 @@ function installVentanasModos({document = globalThis.document, storage = globalT
         sel.addEventListener('change', () => { f[def.key] = sel.value; saveAdv(); locks.clear(); refreshTargets(); });
         body.append(el('label', {className: 'ventana-avanzado-fila'}, el('span', {textContent: def.label + ' '}), sel));
       }
-      if (target === 'person') body.append(checkbox('Estimar sexo y edad aunque no filtre (modelo de caras)', adv.faceModel, v => { adv.faceModel = v; saveAdv(); refreshTargets(); }, 'depredador-caras'));
-      if (target === 'car' || target === 'motorcycle') body.append(checkbox('Leer antigüedad por matrícula aunque no filtre (OCR)', adv.plateOcr, v => { adv.plateOcr = v; saveAdv(); refreshTargets(); }, 'depredador-ocr'));
-      body.append(checkbox('Etiqueta con lo estimado junto al contorno', adv.labels, v => { adv.labels = v; saveAdv(); renderPredator(); }, 'depredador-etiquetas'));
-      const help = {
-        person: 'Sexo y edad: modelo de caras en este navegador; sin cara visible = sin dato. Actitud: con prisa por velocidad al caminar; distraído = lento o parado.',
-        car: 'Color: tono dominante de la carrocería. Antigüedad: año aproximado por las letras de la matrícula (no se guarda ni se muestra). Modelo: sin dato.',
-        motorcycle: 'Color: tono dominante. Antigüedad: año aproximado por la matrícula (no se guarda ni se muestra). Modelo: sin dato.',
-        bicycle: 'Eléctrica o clásica: heurística por velocidad (las eléctricas van más rápido).',
-      }[target];
-      body.append(el('p', {className: 'ventana-avanzado-ayuda', textContent: help + ' Nada sale de este navegador.'}));
     };
     buildPredatorPanel();
   }
@@ -1041,7 +1064,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     // Real 2 Sim automático: los atributos actuales de la presa con este id (solo categoría y atributos aproximados).
     cazadoDe(id) {
       const c = candidates.find(x => x.id === id) || acquired.find(x => x.id === id);
-      if (c) { const a = c.attrs || {}; return {kind: target, attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}}; }
+      if (c) { const a = c.attrs || {}; return {kind: claseDe(c), attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}}; }
       return lastCaught && lastCaught.id === id ? {kind: lastCaught.kind, attrs: {...lastCaught.attrs}} : null;
     },
     destroy() { if (raf) globalThis.cancelAnimationFrame(raf); globalThis.clearInterval(predatorTimer); },
