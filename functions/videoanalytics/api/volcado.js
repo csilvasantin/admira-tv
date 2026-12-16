@@ -7,6 +7,18 @@ const DESTINOS=new Set(['portaventuranext']);
 const KEYS=['persona','coche','moto','bici'];
 const json=(data,status=200,cache='no-store')=>Response.json(data,{status,headers:{...authHeaders(),'Cache-Control':cache}});
 const madridDay=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(at);
+function igualSeguro(a,b){
+  if(typeof a!=='string'||typeof b!=='string'||!a.length||a.length!==b.length)return false;
+  let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;
+}
+// true = llamada del servidor de admira.live con el secreto; 'mal' = trae Authorization pero no vale; false = sin Authorization.
+async function servidorWin95(request,env){
+  const auth=request.headers.get('authorization')||'';
+  if(!auth)return false;
+  const secret=env.VOLCADO_WIN95_TOKEN;
+  if(!secret||secret.length<32||!auth.startsWith('Bearer ')||!igualSeguro(auth.slice(7),secret))return 'mal';
+  return true;
+}
 
 async function ready(db){
   await db.prepare('CREATE TABLE IF NOT EXISTS xtore_volcados_acuses (id INTEGER PRIMARY KEY, destino TEXT NOT NULL, recibido INTEGER NOT NULL)').run();
@@ -35,10 +47,18 @@ export async function onRequestGet({request,env}){
 export async function onRequestPost({request,env}){
   try{
     const origin=new URL(request.url).origin;
-    if(request.headers.get('origin')!==origin||request.headers.get('content-type')?.split(';')[0]!=='application/json')return json({ok:false,error:'origin_or_type'},403);
-    const session=await readSession(request,env);
-    if(!session)return json({ok:false,error:'unauthorized'},401);
-    if(!(await accessFor(env,session.email,'admira-tv',true)).allowed)return json({ok:false,error:'forbidden'},403);
+    if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return json({ok:false,error:'origin_or_type'},403);
+    // Servidor a servidor (Carlos, 16-12-2026): el botón «Poner todo en marcha» de la demo Win95 en admira.live
+    // vuelca desde el servidor de admira.live con el secreto compartido VOLCADO_WIN95_TOKEN. Así no depende de
+    // ventanas emergentes ni de la sesión de administrador de admira.tv en el navegador. El secreto nunca sale al navegador.
+    const servidor=await servidorWin95(request,env);
+    if(servidor==='mal')return json({ok:false,error:'unauthorized'},401);
+    if(!servidor){
+      if(request.headers.get('origin')!==origin)return json({ok:false,error:'origin_or_type'},403);
+      const session=await readSession(request,env);
+      if(!session)return json({ok:false,error:'unauthorized'},401);
+      if(!(await accessFor(env,session.email,'admira-tv',true)).allowed)return json({ok:false,error:'forbidden'},403);
+    }
     const db=env.VIDEO_ANALYTICS_DB;
     if(!db)return json({ok:false},503);
     let body;try{body=await request.json();}catch{return json({ok:false,error:'invalid_body'},400);}
