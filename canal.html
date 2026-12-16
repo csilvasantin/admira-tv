@@ -1819,6 +1819,12 @@ function expandRestaurar(){
 if(EXPAND_ON && canonicalPlayTag(seg.tag)===EXPAND_TAG){ seg.tag=''; save('adtv_seg',JSON.stringify(seg)); }
 function expandCheck(){
   if(!EXPAND_ON || (typeof PREVIEW!=='undefined' && PREVIEW.on)) return;
+  // MISMA PLAYLIST (Carlos, 16-dic-2026): la Philips07 horizontal es «pantalla desplegada» para esta regla
+  // (relación de aspecto ≥ 0,7) y, al haber piezas #expandido, entraba en «expandido»: disableAdmiraSync()
+  // la pasaba a modo local y paraba el motor XPL, así que dejaba de seguir la segmentación del bus y seguía
+  // su bucle mientras el Mupi virtual sí cambiaba con persona/coche/moto/bici. Las pantallas Xtore
+  // (Philips07 emparejada y Mupi virtual) nunca cambian a «expandido».
+  try{ if(typeof xtoreMusicEnabled==='function' && xtoreMusicEnabled()) return; }catch(_){}
   const abierto = (window.innerWidth/Math.max(1,window.innerHeight)) >= EXPAND_AR;
   if(abierto===_expOpen) return;
   if(abierto){
@@ -2323,6 +2329,128 @@ function xtoreLatestStock(items,tag=''){
     .filter(it=>{const id=String(it.id||''),url=it.asset||it.url;if(!id||seenIds.has(id)||seenUrls.has(url))return false;seenIds.add(id);seenUrls.add(url);return true;})
     .slice(0,5);
 }
+// MISMA PLAYLIST Y MISMO INSTANTE (Carlos, 16-dic-2026: «como puede ser que aun el player virtual y el real
+// tengan playlist y contenidos distintos?»). Sin detección, el bucle base de Xtore empezaba en la primera pieza
+// cuando arrancaba cada player, así que el Mupi virtual (que arranca al abrir Xtore) y la Philips07 (que lleva
+// horas encendida) iban por piezas distintas. Ahora el bucle base se coloca por el reloj común, como pide la
+// sincro con precisión: posición = (hora del servidor mod duración total del bucle), con la duración REAL de
+// cada pieza. Hora del servidor: la del bus de Xtore (server_ts, compensando la ida y vuelta) y, si no, el
+// reloj de precisión del canal o el del equipo. Solo actúa en el bucle base: las piezas condicionadas siguen
+// arrancando en decision.since + 1050 ms como hasta ahora.
+const _xtoreLoopDur=new Map();
+let _xtoreLoopProbing=false, _xtoreLoopTimer=0, _xtoreLoopOffset=null, _xtoreLoopOffsetSrc='', _xtoreLoopClockBusy=false, _xtoreLoopClockAt=0;
+const _xtoreLoopKey=it=>String(it&&it.id||'')+'|'+String(it&&it.url||'');
+function xtoreLoopEligible(){
+  try{ return typeof xtoreMusicEnabled==='function'&&xtoreMusicEnabled()&&_xtoreMusicBase&&!syncOn&&!directOn&&!paused&&!_standby&&
+    !(typeof PREVIEW!=='undefined'&&PREVIEW.on)&&!_forcedTagPlayback&&!_sdLock&&playlist.length>0; }catch(_){ return false; }
+}
+function xtoreLoopDurOf(it){
+  const k=KIND[(it&&it.type)||'image']||'image';
+  const d=_xtoreLoopDur.get(_xtoreLoopKey(it));
+  if(d>0) return d;
+  if(k==='image'||k==='interactive') return Math.max(2,Number(it._previewSec)||10);
+  return 0;
+}
+function xtoreLoopProbe(){
+  if(_xtoreLoopProbing||!_xtoreMusicBase) return;
+  const missing=playlist.filter(it=>!(xtoreLoopDurOf(it)>0));
+  if(!missing.length) return;
+  _xtoreLoopProbing=true;
+  let pending=missing.length;
+  const done=()=>{ if(--pending<=0){ _xtoreLoopProbing=false; try{ xtoreLoopCorrect(true); }catch(_){} } };
+  for(const it of missing){
+    const k=KIND[it.type||'image']||'image';
+    const el=document.createElement(k==='audio'?'audio':'video');
+    let finished=false;
+    const finish=(d)=>{ if(finished) return; finished=true; if(d>0&&isFinite(d)) _xtoreLoopDur.set(_xtoreLoopKey(it),d); try{ el.removeAttribute('src'); el.load(); }catch(_){} done(); };
+    el.preload='metadata'; el.muted=true;
+    el.onloadedmetadata=()=>finish(el.duration);
+    el.onerror=()=>finish(0);
+    setTimeout(()=>finish(0),15000);
+    try{ el.src=it.url; }catch(_){ finish(0); }
+  }
+}
+async function xtoreLoopClockSync(){
+  if(_xtoreLoopClockBusy) return;
+  _xtoreLoopClockBusy=true;
+  try{
+    const samples=[];
+    for(let i=0;i<4;i++){
+      try{
+        const sent=performance.now();
+        const r=await fetch(AUDIENCE_API+'/audience/xtore-virtual-zapatillas',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(2000)});
+        const d=r.ok?await r.json():null, received=performance.now();
+        const server=Date.parse(d&&d.server_ts);
+        if(Number.isFinite(server)) samples.push({rtt:received-sent, off:server-(performance.timeOrigin+(sent+received)/2)});
+      }catch(_){}
+    }
+    if(samples.length){
+      samples.sort((a,b)=>a.rtt-b.rtt);
+      const best=samples.slice(0,2).map(s=>s.off).sort((a,b)=>a-b);
+      _xtoreLoopOffset=best[Math.floor(best.length/2)]; _xtoreLoopOffsetSrc='bus';
+    }else if(_precisionClock){
+      try{ await _precisionClock.synchronize(window.fetch.bind(window),PRECISION_CLOCK_URL); }catch(_){}
+    }
+  }finally{ _xtoreLoopClockBusy=false; _xtoreLoopClockAt=Date.now(); }
+}
+function xtoreLoopNow(){
+  if(_xtoreLoopOffset!==null) return performance.timeOrigin+performance.now()+_xtoreLoopOffset;
+  if(_precisionClock&&_precisionClock.ready) return _precisionClock.now();
+  return Date.now();
+}
+function xtoreLoopSlot(){
+  if(!playlist.length) return null;
+  const durs=playlist.map(xtoreLoopDurOf);
+  if(durs.some(d=>!(d>0))) return null;
+  const total=durs.reduce((a,b)=>a+b,0);
+  if(!(total>0)) return null;
+  let pos=((xtoreLoopNow()/1000)%total+total)%total;
+  for(let i=0;i<durs.length;i++){ if(pos<durs[i]) return {index:i, offset:pos, total}; pos-=durs[i]; }
+  return {index:durs.length-1, offset:Math.max(0,durs[durs.length-1]-0.05), total};
+}
+function xtoreLoopSeek(el,slot){
+  if(!el||!slot||!/^(VIDEO|AUDIO)$/.test(el.tagName)) return;
+  const d=Number(el.duration);
+  const target=d>0&&isFinite(d)?Math.min(slot.offset,Math.max(0,d-0.05)):slot.offset;
+  try{ el.currentTime=Math.max(0,target); }catch(_){}
+}
+// Coloca la pieza que toca por reloj al montar una pieza del bucle base. Devuelve true si cambió de pieza.
+function xtoreLoopPlace(el){
+  if(!xtoreLoopEligible()) return false;
+  const slot=xtoreLoopSlot();
+  if(!slot){ xtoreLoopProbe(); return false; }
+  if(slot.index!==cur){ play(slot.index); return true; }
+  xtoreLoopSeek(el,slot);
+  return false;
+}
+function xtoreLoopCorrect(initial=false){
+  if(!xtoreLoopEligible()){ const el=mediaEl; if(el&&el._xtoreLoopRate){ try{ el.playbackRate=1; }catch(_){} el._xtoreLoopRate=false; } return; }
+  const el=mediaEl;
+  if(!el||!/^(VIDEO|AUDIO)$/.test(el.tagName)||el._xtoreClockPending||el._xtoreStartPending) return;
+  const slot=xtoreLoopSlot();
+  if(!slot){ xtoreLoopProbe(); return; }
+  if(slot.index!==cur){ if(!el.paused||initial) play(slot.index); return; }
+  if(el.paused||el.readyState<1) return;
+  const drift=el.currentTime-slot.offset;   // >0: el player va adelantado
+  const dur=xtoreLoopDurOf(playlist[cur]);
+  if(Math.abs(drift)>dur/2) return;          // cruce de final de pieza: lo resuelve el cambio de pieza
+  if(Math.abs(drift)>1.0){ xtoreLoopSeek(el,slot); try{ el.playbackRate=1; }catch(_){} el._xtoreLoopRate=false; return; }
+  if(Math.abs(drift)>0.04){ try{ el.playbackRate=drift>0?0.96:1.04; }catch(_){} el._xtoreLoopRate=true; }
+  else if(el._xtoreLoopRate){ try{ el.playbackRate=1; }catch(_){} el._xtoreLoopRate=false; }
+}
+function xtoreLoopStart(){
+  if(_xtoreLoopTimer) return;
+  xtoreLoopClockSync();
+  _xtoreLoopTimer=setInterval(()=>{
+    try{
+      if(typeof xtoreMusicEnabled!=='function'||!xtoreMusicEnabled()) return;
+      if(Date.now()-_xtoreLoopClockAt>300000) xtoreLoopClockSync();
+      xtoreLoopCorrect();
+    }catch(_){}
+  },1000);
+}
+try{ setTimeout(xtoreLoopStart,0); }catch(_){}
+window.__xtoreLoop={slot:()=>xtoreLoopSlot(), now:()=>xtoreLoopNow(), src:()=>_xtoreLoopOffsetSrc, durs:()=>playlist.map(xtoreLoopDurOf)};
 function xtoreMusicRelease(){
   // Removing an <audio> from the DOM is not a stop command. Invalidate callbacks first.
   _xtoreMusicItem=null;
@@ -3219,6 +3347,12 @@ async function play(i, forced){
     if(syncOn) i=syncIndex();
     cur=((i%playlist.length)+playlist.length)%playlist.length;
     it=playlist[cur];
+    // Bucle base de Xtore por reloj común: se monta la pieza que toca ahora, no la siguiente por orden de llegada.
+    if(!forced&&typeof xtoreLoopEligible==='function'&&xtoreLoopEligible()){
+      const slot=xtoreLoopSlot();
+      if(slot&&slot.index!==cur){ cur=slot.index; it=playlist[cur]; if(xtoreMusicEnabled())_xtoreMusicItem=it; }
+      else if(!slot) xtoreLoopProbe();
+    }
   }
   if(HOME_PREVIEW)publishHomePosition();
   if(xtoreMusicEnabled())_xtoreMusicItem=it;
@@ -3313,6 +3447,8 @@ async function play(i, forced){
         _nowItem.ts=Date.now(); _postNow(_nowItem);
       }
       if(v.videoWidth&&v.videoHeight){ it._dim={w:v.videoWidth,h:v.videoHeight}; mupiAR=_extendedFills()?(window.innerWidth/Math.max(1,window.innerHeight)):(v.videoWidth/v.videoHeight); fitMupi(); emitFrameState(it,xtoreMusicEnabled()?(v._xtoreAutoplayBlocked?'audio-blocked':v._xtorePlaybackStarted?'playing':'selected'):'selected'); }
+      if(xtoreMusicEnabled()&&v.duration>0&&isFinite(v.duration)) _xtoreLoopDur.set(_xtoreLoopKey(it),v.duration);
+      if(xtoreMusicEnabled()&&_xtoreMusicBase&&v.duration>1){ try{ xtoreLoopPlace(v); }catch(_){} }
       if(_extendedAssignment&&v.duration>1){ try{ v.currentTime=Math.min(v.duration-0.02,(extendedSyncNow()/1000)%v.duration); }catch(_){} }
       else if(syncOn&&v.duration>1){
         const target=syncIndex();
@@ -3439,6 +3575,8 @@ async function play(i, forced){
     // ella, el mando recibe la duración verdadera y el proof-of-play no apunta de más.
     a.onloadedmetadata=()=>{ if(_tok!==_playTok||!a.duration||!isFinite(a.duration)) return;
       const before=editorialSec(it); if(!it._syncDurationLocked) it._dur=Math.ceil(a.duration);
+      if(xtoreMusicEnabled()&&a.duration>0&&isFinite(a.duration)) _xtoreLoopDur.set(_xtoreLoopKey(it),a.duration);
+      if(xtoreMusicEnabled()&&_xtoreMusicBase&&a.duration>1){ try{ if(xtoreLoopPlace(a)) return; }catch(_){} }
       try{ signagePlaylistPush(); }catch(_){}
       if(_nowItem&&String(_nowItem.id)===String(it.id)){ _nowItem.dur=syncOn?Math.round(syncSlotMs()/1000):editorialSec(it); _nowItem.ts=Date.now(); _postNow(_nowItem); }
       if(!syncOn&&usesAdv&&editorialSec(it)!==before) armAudioAdvance(it);
