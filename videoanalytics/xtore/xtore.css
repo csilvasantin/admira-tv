@@ -128,6 +128,10 @@ html.af-on .workspace{display:block}.workspace .viewer{position:relative;top:aut
 #stage .ventana-activa > figcaption{display:none}
 #stage.mupi-comparacion #signage.ventana-activa::after{display:none}
 #real2sim-send{border-color:#d4af37;color:#f5d061}
+#real2sim-send[aria-pressed="true"]{background:#d4af37;color:#1a1200;border-color:#f5d061;font-weight:700}
+#real2sim-send[aria-pressed="true"]::before{content:'● '}
+#real2sim-send[aria-pressed="false"]{opacity:.7}
+#real2sim-send[aria-pressed="false"]::before{content:'○ '}
 #real2sim-send.enviando{background:linear-gradient(90deg,#b8860b,#ffd700,#b8860b);color:#1a1200}
 #real2sim-status a{color:#f5d061}
 .ventana-gestionada:not(.ventana-activa) > .ventana-barra,.ventana-gestionada:not(.ventana-activa) > .ventana-asa{display:none}

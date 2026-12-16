@@ -1,11 +1,22 @@
-// Botón «Real 2 Sim» (Carlos, 16-12-2026, t220u): sustituye a «Pasos por horas». Envía el objetivo que el Modo
-// Depredador acaba de cazar al parque de PortAventuraNeXT: entra en dorado por la carretera, aparca en P. Admira y
-// lleva la cartela «Real Client». Solo viaja la categoría y atributos aproximados (color, franja de antigüedad, tipo de
-// bici, actitud). Nunca la matrícula, su año, sexo, edad, caras, imágenes ni cajas. Sin presa, lo dice y no envía.
+// Botón «Real 2 Sim» (Carlos, 16-12-2026, t220u; automático por defecto, t224u):
+// «Real 2 Sim por defecto esta siempre activado y cuando el modo depredador "caza un target" se notifica en el parque de
+// PortAventuraNeXT…». Interruptor ENCENDIDO en cada carga; pulsarlo lo apaga o lo enciende (no se guarda).
+// Encendido: cada presa NUEVA del Depredador (evento xtore-depredador-cazado de ventanas-modos.mjs, una vez por pista)
+// se envía sola al parque. Reglas:
+//  - una vez por presa: la pista queda marcada; si ya se envió a mano con este botón, no se repite;
+//  - se espera 2 s tras la caza para que el color o la franja de antigüedad se hayan estimado;
+//  - como mucho un envío cada 6 s: las presas que lleguen mientras tanto esperan en cola (máx. 3) y salen en orden;
+//    si la cola está llena o una espera más de 60 s, se descarta la más antigua;
+//  - si el servidor pide esperar (429), se reintenta una vez a los 6 s.
+// Solo viaja la categoría y atributos aproximados. Nunca la matrícula, su año, sexo, edad, caras, imágenes ni cajas.
 const API = '/videoanalytics/api/real2sim';
 const MAPA = 'https://www.portaventuranext.com/dmz/3d/visor/?modo=interactivo';
 const NOMBRE = {car: 'coche', motorcycle: 'moto', bicycle: 'bici', person: 'persona'};
 const COLOR = {blanco: 'blanco', negro: 'negro', gris: 'gris', rojo: 'rojo', naranja: 'naranja', amarillo: 'amarillo', verde: 'verde', azul: 'azul', marron: 'marrón'};
+const ESPERA_ATRIBUTOS_MS = 2000;
+const ENTRE_ENVIOS_MS = 6000;
+const COLA_MAX = 3;
+const CADUCA_MS = 60000;
 
 export function payloadDe(cazado) {
   if (!cazado || !NOMBRE[cazado.kind]) return null;
@@ -21,30 +32,85 @@ export function textoDe(p) {
 
 const boton = typeof document !== 'undefined' ? document.getElementById('real2sim-send') : null;
 const estado = typeof document !== 'undefined' ? document.getElementById('real2sim-status') : null;
-let ocupado = false, limpiar = 0;
+let activo = true; // por defecto siempre activado en cada carga
+let limpiar = 0;
+const enviadas = new Set(); // ids de presa ya enviados (manual o automático)
+const cola = [];
+let ultimoEnvio = -Infinity, temporizador = 0, enviando = false;
+
 function decir(texto, enlace) {
   if (!estado) return;
   estado.textContent = texto;
   if (enlace) { const a = document.createElement('a'); a.href = MAPA; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = ' Ver en el parque ↗'; estado.append(a); }
   clearTimeout(limpiar); limpiar = setTimeout(() => { estado.textContent = ''; }, 12000);
 }
-boton?.addEventListener('click', async () => {
-  if (ocupado) return;
-  const vm = globalThis.xtoreVentanasModos;
-  const cazado = vm?.cazado?.();
-  const p = payloadDe(cazado);
-  if (!p) {
-    decir(vm?.depredadorEncendido?.() ? 'Todavía no hay ninguna presa cazada: cuando el Depredador fije un objetivo, pulsa Real 2 Sim.'
-      : 'Enciende el Modo Depredador y caza un objetivo; luego pulsa Real 2 Sim.');
-    return;
-  }
-  ocupado = true; boton.classList.add('enviando');
+function pintar() {
+  if (!boton) return;
+  boton.setAttribute('aria-pressed', String(activo));
+  boton.title = activo
+    ? 'Encendido: cada presa que caza el Modo Depredador se envía sola al parque de PortAventuraNeXT (dorado, con flecha «from Real 2 Sim»). Púlsalo para apagarlo.'
+    : 'Apagado: las presas del Depredador no se envían al parque. Púlsalo para encenderlo.';
+}
+async function post(p) {
   try {
     const r = await fetch(API, {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json'}, body: JSON.stringify(p), signal: AbortSignal.timeout(6000)});
-    if (r.ok) decir('✓ ' + textoDe(p).replace(/^./, c => c.toUpperCase()) + ' enviado al parque: entra en dorado y aparca en P. Admira como «Real Client».', true);
-    else if (r.status === 401) decir('Tu sesión de admira.tv ha caducado: vuelve a entrar y pulsa otra vez.');
-    else if (r.status === 429) decir('Acabas de enviar uno: espera unos segundos.');
-    else decir('No se pudo enviar al parque ahora mismo. Inténtalo de nuevo.');
-  } catch { decir('No se pudo enviar al parque ahora mismo. Inténtalo de nuevo.'); }
-  finally { setTimeout(() => boton.classList.remove('enviando'), 900); ocupado = false; }
+    return r.status;
+  } catch { return 0; }
+}
+const mayus = t => t.replace(/^./, c => c.toUpperCase());
+
+// ---- Envío automático ----
+function programar(ms) {
+  clearTimeout(temporizador);
+  temporizador = setTimeout(procesar, Math.max(0, ms));
+}
+async function procesar() {
+  temporizador = 0;
+  if (enviando || !cola.length) return;
+  if (!activo) { cola.length = 0; return; }
+  const ahora = Date.now();
+  while (cola.length && ahora - cola[0].at > CADUCA_MS) cola.shift();
+  if (!cola.length) return;
+  const item = cola[0];
+  const listo = Math.max(item.at + ESPERA_ATRIBUTOS_MS, ultimoEnvio + ENTRE_ENVIOS_MS);
+  if (ahora < listo) { programar(listo - ahora); return; }
+  cola.shift();
+  const vm = globalThis.xtoreVentanasModos;
+  const c = vm?.cazadoDe?.bind(vm);
+  const cazado = c ? c(item.id) : null;
+  const p = payloadDe(cazado && cazado.kind === item.kind ? cazado : {kind: item.kind, attrs: {}});
+  if (!p || enviadas.has(item.id)) { if (cola.length) programar(0); return; }
+  enviando = true; boton?.classList.add('enviando');
+  let status = await post(p);
+  if (status === 429 && activo) { await new Promise(r => setTimeout(r, ENTRE_ENVIOS_MS)); if (activo) status = await post(p); }
+  ultimoEnvio = Date.now();
+  enviando = false; boton?.classList.remove('enviando');
+  if (status >= 200 && status < 300) { enviadas.add(item.id); decir('✓ Real 2 Sim: ' + textoDe(p) + (p.kind === 'person' ? ' cazada' : ' cazado') + ' → enviado al parque (dorado, con flecha «from Real 2 Sim»).', true); }
+  else if (status === 401) decir('Real 2 Sim: tu sesión de admira.tv ha caducado; la presa no se ha enviado.');
+  if (cola.length) programar(0);
+}
+document.addEventListener?.('xtore-depredador-cazado', ev => {
+  if (!activo) return;
+  const d = ev.detail || {};
+  if (!NOMBRE[d.kind] || d.id == null || enviadas.has(d.id) || cola.some(x => x.id === d.id)) return;
+  cola.push({id: d.id, kind: d.kind, at: Date.now()});
+  while (cola.length > COLA_MAX) cola.shift();
+  if (!temporizador && !enviando) programar(ESPERA_ATRIBUTOS_MS);
 });
+
+boton?.addEventListener('click', async () => {
+  activo = !activo;
+  pintar();
+  if (!activo) { cola.length = 0; clearTimeout(temporizador); temporizador = 0; decir('Real 2 Sim apagado: las presas del Depredador no se envían al parque.'); return; }
+  // Al encenderlo, si hay una presa cazada hace poco que aún no se ha enviado, se envía.
+  const vm = globalThis.xtoreVentanasModos;
+  const cazado = vm?.cazado?.();
+  if (cazado && cazado.id != null && !enviadas.has(cazado.id)) {
+    cola.push({id: cazado.id, kind: cazado.kind, at: Date.now() - ESPERA_ATRIBUTOS_MS});
+    decir('Real 2 Sim encendido: cada presa nueva del Depredador se envía sola al parque.');
+    if (!temporizador && !enviando) programar(0);
+  } else decir(vm?.depredadorEncendido?.() ? 'Real 2 Sim encendido: cada presa nueva del Depredador se envía sola al parque.'
+    : 'Real 2 Sim encendido: enciende el Modo Depredador; cada presa que cace se enviará sola al parque.');
+});
+pintar();
+globalThis.xtoreReal2Sim = {get activo() { return activo; }, cola: () => cola.map(x => ({...x})), enviadas: () => [...enviadas]};
