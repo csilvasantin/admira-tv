@@ -47,8 +47,9 @@ export class SignageBridge{
     this.pending.clear();
     const requestId=this.id(),revision=++this.revision;
     // A continuous stream must not extend an unacknowledged channel forever.
-    if(this.watchdog===null)this.watchdog=this.setTimer(()=>this.fail('Sin confirmación del player. Revisa la versión y el permiso del origen.'),timeout);
-    this.pending.set(requestId,{kind,revision});
+    // A followed bus order (relay=false) never arms the watchdog: following must not be able to stop the player.
+    if(relay&&this.watchdog===null)this.watchdog=this.setTimer(()=>this.fail('Sin confirmación del player. Revisa la versión y el permiso del origen.'),timeout);
+    this.pending.set(requestId,{kind,revision,follow:!relay});
     // The iframe has an opaque sandbox origin, so '*' is required. The target
     // is the exact iframe WindowProxy, never a broadcast; payload has no images.
     this.send(requestId,kind);
@@ -149,7 +150,10 @@ export class SignageBridge{
     if(request){
       this.pending.delete(data.requestId);
       if(request.revision!==this.revision)return;
-      if(data.ok!==true){this.fail('El player no acepta esta categoría. Actualiza el player de Admira.tv.');return;}
+      if(data.ok!==true){
+        if(request.follow){this.onState({type:'follow-rejected',kind:request.kind,message:typeof data.message==='string'?data.message.slice(0,120):''});return;}
+        this.fail('El player no acepta esta categoría. Actualiza el player de Admira.tv.');return;
+      }
       this.clearTimer(this.watchdog);this.watchdog=null;
       this.clearTimer(this.probeTimer);
       this.ready=true;this.onState({type:'ack',kind:request.kind});
