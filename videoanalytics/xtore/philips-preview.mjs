@@ -1,6 +1,12 @@
+// Player Virtual / Player Real (Carlos, 16-12-2026): «ver ambas no es necesario si el botón de Solo Virtual
+// (que lo renombramos como Player Virtual) y Solo Philips lo renombramos como Player Real tienen estado on
+// (pulsado) y off (cuando volvemos a pulsar)». Cada botón es un interruptor independiente de su ventana
+// (Mupi virtual / Philips07 por Ojos Remotos). Los dos encendidos = antigua vista «Ver ambas».
+// Los dos apagados = solo la calle. El estado se guarda en localStorage. ?vista=ambas (o ?ambas=1) enciende los dos.
 const SCREEN = 'p7-mupi';
 const SOURCE = 'xtore-virtual-zapatillas';
 const OJOS = 'http://localhost:8360/';
+const KEY = 'xtore-players-toggles-v1';
 
 const virtual = document.getElementById('mupi-virtual');
 const philips = document.getElementById('mupi-philips');
@@ -8,25 +14,34 @@ const both = document.getElementById('mupi-both');
 const status = document.getElementById('mupi-status');
 const stage = document.getElementById('stage');
 const view = document.getElementById('mupi-directo');
+const signage = document.getElementById('signage');
 let session;
-let selected = 'virtual';
+let virtualOn = true;
+let realOn = false;
 
-function renderMode(mode) {
+const store = () => { try { return window.localStorage; } catch { return null; } };
+function save() { try { store()?.setItem(KEY, JSON.stringify({virtual: virtualOn, real: realOn})); } catch {} }
+
+function renderMode() {
+  const mode = virtualOn && realOn ? 'both' : realOn ? 'philips' : virtualOn ? 'virtual' : 'none';
   stage.classList.toggle('mupi-fisico', mode === 'philips');
   stage.classList.toggle('mupi-comparacion', mode === 'both');
-  view.hidden = mode === 'virtual';
-  virtual.setAttribute('aria-pressed', String(mode === 'virtual'));
-  philips.setAttribute('aria-pressed', String(mode === 'philips'));
-  both.setAttribute('aria-pressed', String(mode === 'both'));
+  stage.classList.toggle('players-uno', mode === 'virtual' || mode === 'philips');
+  stage.classList.toggle('player-virtual-off', !virtualOn);
+  stage.classList.toggle('player-real-on', realOn);
+  view.hidden = !realOn;
+  virtual.setAttribute('aria-pressed', String(virtualOn));
+  philips.setAttribute('aria-pressed', String(realOn));
+  both?.setAttribute('aria-pressed', String(virtualOn && realOn));
+  virtual.classList?.toggle('player-off', !virtualOn);
+  philips.classList?.toggle('player-off', !realOn);
+  document.dispatchEvent?.(new CustomEvent('xtore-players-change', {detail: {virtual: virtualOn, real: realOn}}));
 }
 
-function showVirtual(message = '') {
+function stopReal() {
   session?.abort();
   session = null;
-  selected = 'virtual';
-  renderMode(selected);
   view.querySelector('img')?.remove();
-  status.textContent = message;
 }
 
 async function getJSON(url, signal) {
@@ -78,12 +93,9 @@ async function fetchFrame(signal) {
   }
 }
 
-async function showPhilips(mode) {
-  selected = mode;
-  if (session) {
-    if (!view.hidden) renderMode(selected);
-    return;
-  }
+// Bucle de Ojos Remotos mientras Player Real está encendido.
+async function runReal() {
+  if (session) return;
   const controller = new AbortController();
   session = controller;
   const { signal } = controller;
@@ -91,7 +103,7 @@ async function showPhilips(mode) {
   try {
     const [playing] = await Promise.all([checkPhilips(signal), fetchFrame(signal)]);
     if (signal.aborted) return;
-    renderMode(selected);
+    renderMode();
     showEmissionStatus(playing);
     let nextCheck = Date.now() + 10000;
     while (!signal.aborted) {
@@ -105,11 +117,57 @@ async function showPhilips(mode) {
       if (!signal.aborted) await fetchFrame(signal);
     }
   } catch (error) {
-    if (!signal.aborted) showVirtual(error.message);
+    if (!signal.aborted) {
+      session = null;
+      realOn = false;
+      view.querySelector('img')?.remove();
+      status.textContent = error.message;
+      renderMode();
+    }
   }
 }
 
-virtual.addEventListener('click', () => showVirtual());
-philips.addEventListener('click', () => showPhilips('philips'));
-both.addEventListener('click', () => showPhilips('both'));
-window.addEventListener('pagehide', () => showVirtual());
+function apply({persist = true} = {}) {
+  if (realOn) runReal();
+  else { stopReal(); if (status.textContent && !/no está vinculada|No llega|No se pudo/.test(status.textContent)) status.textContent = ''; }
+  renderMode();
+  if (persist) save();
+}
+
+function setPlayers({virtual: v, real: r} = {}, options) {
+  if (typeof v === 'boolean') virtualOn = v;
+  if (typeof r === 'boolean') realOn = r;
+  apply(options);
+}
+
+virtual.addEventListener('click', () => setPlayers({virtual: !virtualOn}));
+philips.addEventListener('click', () => setPlayers({real: !realOn}));
+// «Ver ambas» ya no se muestra; si algo lo pulsa (enlaces antiguos), enciende los dos.
+both?.addEventListener('click', () => setPlayers({virtual: true, real: true}));
+window.addEventListener('pagehide', () => { stopReal(); });
+
+// Cerrar la ventana con × apaga su interruptor; encenderlo la vuelve a mostrar (ventanas-modos.mjs).
+document.addEventListener?.('xtore-ventana-cerrada', event => {
+  if (event.detail === 'mupi') setPlayers({virtual: false});
+  if (event.detail === 'ojos') setPlayers({real: false});
+});
+document.addEventListener?.('xtore-ventanas-restaurar', () => setPlayers({virtual: true, real: true}));
+
+window.xtorePlayers = {
+  set: setPlayers,
+  get virtual() { return virtualOn; },
+  get real() { return realOn; },
+};
+
+// Estado inicial: URL antigua «ambas» > guardado > Player Virtual encendido.
+let initial = null;
+try {
+  const params = new URLSearchParams(globalThis.location?.search || '');
+  const vista = (params.get('vista') || params.get('mupi') || '').toLowerCase();
+  if (['ambas', 'both', 'ver-ambas'].includes(vista) || params.get('ambas') === '1') initial = {virtual: true, real: true};
+} catch {}
+if (!initial) {
+  try { const saved = JSON.parse(store()?.getItem(KEY) || 'null'); if (saved && typeof saved === 'object') initial = {virtual: saved.virtual !== false, real: saved.real === true}; } catch {}
+}
+if (initial) { virtualOn = initial.virtual !== false; realOn = initial.real === true; }
+apply({persist: false});

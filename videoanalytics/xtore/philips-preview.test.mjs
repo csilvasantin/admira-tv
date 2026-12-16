@@ -29,46 +29,60 @@ function setup({ paired = true, feed = true, playing = true } = {}) {
   });
   return { get, classes, timers };
 }
+const tick = () => new Promise(resolve => setImmediate(resolve));
 
-test('cambia solo la vista y detiene la actualización al volver al virtual', async () => {
+test('Player Virtual y Player Real son interruptores independientes; los dos encendidos = antigua «Ver ambas»', async () => {
   const { get, classes, timers } = setup();
+  assert.equal(get('mupi-virtual').attrs['aria-pressed'], 'true');
+  assert.equal(get('mupi-philips').attrs['aria-pressed'], 'false');
   const done = get('mupi-philips').click();
-  await new Promise(resolve => setImmediate(resolve));
+  await tick();
   assert.equal(get('mupi-directo').hidden, false);
-  assert.equal(classes.has('mupi-fisico'), true);
+  assert.equal(get('mupi-philips').attrs['aria-pressed'], 'true');
+  assert.equal(classes.has('mupi-comparacion'), true, 'virtual seguía encendido: los dos = ambas');
   const frame = get('mupi-directo').image;
-  get('mupi-both').click();
-  assert.equal(classes.has('mupi-fisico'), false);
-  assert.equal(classes.has('mupi-comparacion'), true);
-  assert.equal(get('mupi-both').attrs['aria-pressed'], 'true');
+  get('mupi-virtual').click();
+  assert.equal(get('mupi-virtual').attrs['aria-pressed'], 'false');
+  assert.equal(classes.has('mupi-comparacion'), false);
+  assert.equal(classes.has('mupi-fisico'), true, 'solo Player Real');
+  assert.equal(classes.has('player-virtual-off'), true);
   assert.equal(get('mupi-directo').image, frame);
   get('mupi-virtual').click();
+  assert.equal(classes.has('mupi-comparacion'), true);
+  get('mupi-philips').click();
+  assert.equal(get('mupi-philips').attrs['aria-pressed'], 'false');
   assert.equal(classes.has('mupi-comparacion'), false);
-  timers.shift()();
+  timers.shift()?.();
   await done;
+  await tick();
   assert.equal(get('mupi-directo').hidden, true);
-  assert.equal(classes.has('mupi-fisico'), false);
   assert.equal(get('mupi-directo').image, null);
+  get('mupi-both').click();
+  await tick();
+  assert.equal(classes.has('mupi-comparacion'), true, 'el antiguo «Ver ambas» enciende los dos');
 });
 
 test('conserva el virtual si falta el emparejamiento o la imagen de Ojos Remotos', async () => {
   for (const options of [{ paired: false }, { feed: false }]) {
     const { get, classes } = setup(options);
-    await get('mupi-philips').click();
+    get('mupi-philips').click();
+    await tick(); await tick();
     assert.equal(get('mupi-directo').hidden, true);
+    assert.equal(get('mupi-philips').attrs['aria-pressed'], 'false');
     assert.equal(classes.has('mupi-fisico'), false);
     assert.match(get('mupi-status').textContent, /no está vinculada|No llega imagen/);
   }
 });
 
 test('mantiene ambas vistas si Ojos Remotos entrega imagen sin confirmación de emisión', async () => {
-  const { get, classes, timers } = setup({ playing: false });
+  const { get, classes } = setup({ playing: false });
   const done = get('mupi-both').click();
-  await new Promise(resolve => setImmediate(resolve));
+  await tick();
   assert.equal(classes.has('mupi-comparacion'), true);
   assert.equal(get('mupi-directo').hidden, false);
   assert.match(get('mupi-status').textContent, /emisión sin confirmar/);
-  get('mupi-virtual').click();
-  timers.shift()();
+  get('mupi-philips').click();
   await done;
+  await tick();
+  assert.equal(get('mupi-directo').hidden, true);
 });
