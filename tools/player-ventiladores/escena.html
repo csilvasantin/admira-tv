@@ -41,7 +41,8 @@
 // En secuencia cada página precarga la pieza oculta, mide su duración y se la pasa al puente
 // (POST /duracion), que la usa para el relevo de la luz.
 // Audio (?audio=1&volumen=0–1): esta página suena; el resto, en silencio.
-import { asignacion, turnoSecuencia } from '/escena.mjs';
+// Independiente y repetir con piezas fijadas (pseudostreaming, 16-dic-2026): la lista del ventilador desde disco.
+import { asignacion, turnoSecuencia, piezasLocales, siguienteEnLista, SECUENCIA_SIN_FIN } from '/escena.mjs';
 
 const qs = new URLSearchParams(location.search);
 const fan = Number(qs.get('fan')) || 1;
@@ -133,8 +134,8 @@ function pintar() {
       informarDuracion(escena.piezas[0], el.duration);
     }
   }
-  if (eqAnaliza() && escena.piezas?.[0]) eqEnganchar(elemento(escena.piezas[0]));
   const a = asignacion(escena, fan, Date.now());
+  if (eqAnaliza() && a.tipo !== 'lista' && escena.piezas?.[0]) eqEnganchar(elemento(escena.piezas[0]));
   const numero = document.getElementById('numero');
   if (a.tipo === 'numero') {
     const f = (estado.fans || []).find(x => x.n === fan) || {};
@@ -164,6 +165,7 @@ function pintar() {
     return;
   }
   casa.style.display = 'none';
+  if (a.tipo === 'lista') { pintarLista(a.piezas); return; }
   const visible = a.tipo === 'negro' || a.tipo === 'canal' ? null : elemento(a.pieza);
   // Secuencia: el activo (y la página que suena) siguen el turno en curso; los que esperan dejan la pieza parada al
   // principio, lista para su turno (con «cada x s» el turno la empieza desde el principio).
@@ -190,12 +192,51 @@ function pintar() {
   }
 }
 
+// Lista del ventilador (independiente y repetir con piezas, desde disco): cada vídeo hasta el final y la siguiente, una
+// imagen SECUENCIA_SIN_FIN s, una sola pieza en bucle. La que aún no está en disco (sin internet) se salta; sin ninguna,
+// negro. Si la lista cambia y la pieza que suena sigue en ella, no se corta.
+const lista = { clave: '', id: null, desde: 0 };
+function empezar(id) {
+  lista.id = id; lista.desde = Date.now();
+  const el = id && elemento(id);
+  if (el?.tagName === 'VIDEO') { el.currentTime = 0; el.play().catch(() => {}); }
+}
+function pintarLista(piezas) {
+  const hay = id => !!estado.medios[id];
+  const clave = piezas.join(',');
+  if (clave !== lista.clave || !lista.id || !hay(lista.id)) {
+    lista.clave = clave;
+    const id = piezas.includes(lista.id) && hay(lista.id) ? lista.id : siguienteEnLista(piezas, null, hay);
+    if (id !== lista.id) empezar(id);
+  }
+  const visible = lista.id ? elemento(lista.id) : null;
+  for (const el of elementos.values()) {
+    const on = el === visible;
+    el.classList.toggle('on', on);
+    if (!on && el.tagName === 'VIDEO' && !el.paused) el.pause();
+  }
+  if (!visible) return;
+  const s = visible.style;
+  s.width = '100%'; s.height = '100%'; s.left = '0'; s.top = '0'; s.objectFit = 'cover';
+  if (eqAnaliza()) eqEnganchar(visible);
+  const sola = piezas.filter(hay).length <= 1;
+  let acabada;
+  if (visible.tagName === 'VIDEO') {
+    visible.loop = sola;
+    if (!visible._eq) { visible.muted = !conAudio; visible.volume = volumen; }
+    if (visible.paused && !visible.ended) visible.play().catch(() => {});
+    acabada = !sola && visible.ended;
+  } else acabada = !sola && Date.now() - lista.desde >= SECUENCIA_SIN_FIN * 1000;
+  if (acabada) empezar(siguienteEnLista(piezas, lista.id, hay));
+}
+
 async function sondear() {
   try {
     const r = await fetch('/escena.json', { cache: 'no-store' });
     if (r.ok) {
       estado = await r.json();
-      for (const [id, el] of elementos) if (!estado.escena.piezas.includes(id)) { el.remove(); elementos.delete(id); }
+      const vivas = piezasLocales(estado.escena);
+      for (const [id, el] of elementos) if (!vivas.includes(id)) { el.remove(); elementos.delete(id); }
     }
   } catch {}
   setTimeout(sondear, 1000);

@@ -139,6 +139,33 @@ export function turnoSecuencia(escena, t) {
   return { fan: escena.orden[vuelta % escena.orden.length], t: Math.max(0, t) - vuelta * d, d };
 }
 
+// Pseudostreaming (Carlos, 16-dic-2026: «es muy importante que todo sea pseudostreaming, es decir que se descargue antes
+// de reproducirlo en los ventiladores, y que si no hay internet funcione igual»). Independiente y repetir con piezas
+// fijadas (lo que mandan las demos de Win95: Entreno, Consejo, «Consejero Jobs»…) ya no tiran del canal de admira.tv en
+// directo: cada pieza se baja entera a disco (medios.mjs) antes de cambiar de escena y la pinta escena.html desde
+// 127.0.0.1, así que sin red siguen sonando. Sin piezas fijadas (la playlist del propio canal) siguen con el canal.
+
+// Lista de un ventilador que se pinta desde disco, o null si ese ventilador va con el canal.
+export function listaLocal(escena, fan) {
+  if (escena?.modo === 'repetir') return escena.piezas?.length ? escena.piezas : null;
+  if (escena?.modo === 'independiente') { const l = escena.ids?.[String(fan)]; return l?.length ? l : null; }
+  return null;
+}
+
+// Todas las piezas que la escena pinta desde disco: las que hay que bajar antes de cambiar.
+export function piezasLocales(escena) {
+  const ids = escena?.modo === 'independiente' ? Object.values(escena.ids || {}).flat() : [];
+  return [...new Set([...(escena?.piezas || []), ...ids])];
+}
+
+// En una lista: la pieza que va después de `actual` (o la primera si `actual` no está), saltando las que aún no están
+// en disco. Con una sola disponible, ella misma; sin ninguna, null.
+export function siguienteEnLista(piezas, actual, disponible = () => true) {
+  const n = piezas.length, i = piezas.indexOf(actual);
+  for (let k = 1; k <= n; k++) { const id = piezas[(i + k) % n]; if (disponible(id)) return id; }
+  return null;
+}
+
 // Qué pinta el ventilador `fan` (número físico 1..7) en el instante `ahora` (ms).
 //  extender → una tesela de la rejilla; sincro → la pieza que le toca en este paso o negro.
 // El reloj de vídeo es común: t = (ahora − epoch) / 1000, así el relevo no reinicia la pieza.
@@ -149,6 +176,10 @@ export function asignacion(escena, fan, ahora = Date.now()) {
     if (figura) return { tipo: 'inquilino', figura, nombre: escena.nombres?.[figura] || figura };
     const caido = caidoEn(escena, fan, ahora);
     return caido ? { tipo: 'caido', figura: caido.figura, nombre: escena.nombres?.[caido.figura] || caido.figura } : { tipo: 'vacio' };
+  }
+  if (escena.modo === 'independiente' || escena.modo === 'repetir') {
+    const piezas = listaLocal(escena, fan);                    // pseudostreaming: su lista, desde disco
+    return piezas ? { tipo: 'lista', piezas } : { tipo: 'canal' };
   }
   const pos = escena.orden.indexOf(fan);
   if (pos < 0) return { tipo: 'negro' };
@@ -169,7 +200,7 @@ export function asignacion(escena, fan, ahora = Date.now()) {
     const turno = turnoSecuencia(escena, t);
     return turno.fan === fan ? { tipo: 'pieza', pieza: escena.piezas[0], t: turno.t } : { tipo: 'negro' };
   }
-  return { tipo: 'canal' };                                  // independiente y repetir los pinta el canal
+  return { tipo: 'negro' };
 }
 
 // ── Iluminación ────────────────────────────────────────────────────────────────

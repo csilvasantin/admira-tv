@@ -39,11 +39,15 @@ test('los ventiladores se numeran por puerto y posición en la cadena', () => {
 test('plan por modo: un canal por ventilador, un canal para los 7, o la escena local por ventilador', () => {
   const fans = numberFans([{ port: 0, index: 0 }, { port: 0, index: 1 }]);
   const cfg = mergeConfig();
+  // Pseudostreaming (16-dic-2026): con piezas fijadas, la escena local con la pieza bajada a disco; sin piezas, el canal.
   const ind = planEscena(normalizarEscena({ modo: 'independiente', ids: { 2: 'auto-69b7b99959e1f062947f' } }, 2), fans, cfg);
-  assert.deepEqual(ind.map(p => [p.screen, p.fans, new URL(p.url).searchParams.get('ids')]),
-    [['supercomputer-ventilador-1', [1], null], ['supercomputer-ventilador-2', [2], 'auto-69b7b99959e1f062947f']]);
+  assert.deepEqual(ind.map(p => [p.screen, p.fans, p.url]), [
+    ['supercomputer-ventilador-1', [1], canalUrl(cfg, 'supercomputer-ventilador-1')],
+    ['escena-2', [2], 'http://127.0.0.1:4749/escena.html?fan=2']]);
   const rep = planEscena(normalizarEscena({ modo: 'repeat', pieza: 'abc' }, 2), fans, cfg);
-  assert.deepEqual(rep.map(p => [p.screen, p.fans, new URL(p.url).searchParams.get('ids')]), [['supercomputer-ventiladores', [1, 2], 'abc']]);
+  assert.deepEqual(rep.map(p => [p.screen, p.fans, p.url]), [['escena-repetir', [1, 2], 'http://127.0.0.1:4749/escena.html?fan=1']]);
+  const repCanal = planEscena(normalizarEscena({ modo: 'repeat' }, 2), fans, cfg);
+  assert.deepEqual(repCanal.map(p => [p.screen, p.fans, new URL(p.url).searchParams.get('ids')]), [['supercomputer-ventiladores', [1, 2], null]]);
   for (const modo of ['sincro', 'extend']) {
     assert.deepEqual(planEscena(normalizarEscena({ modo, pieza: 'abc' }, 2), fans, cfg).map(p => p.url),
       ['http://127.0.0.1:4749/escena.html?fan=1', 'http://127.0.0.1:4749/escena.html?fan=2']);

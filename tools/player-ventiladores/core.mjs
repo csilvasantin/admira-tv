@@ -4,6 +4,8 @@
 // 501 bytes de carga. Un fotograma es un JPEG 400×400 troceado en paquetes.
 // Referencia: sgtaziz/lian-li-linux (MIT), crates/lianli-devices/src/tl_lcd.rs.
 
+import { listaLocal } from './escena.mjs';
+
 export const VID = 0x04fc, PID = 0x7393;
 export const REPORT_ID = 0x02, PACKET_SIZE = 512, HEADER_LEN = 11;
 export const MAX_PAYLOAD = PACKET_SIZE - HEADER_LEN; // 501
@@ -69,29 +71,35 @@ export function renumerar(fans, numeracion) {
 }
 
 // Qué Chrome hace falta para cada modo de la escena (ver escena.mjs):
-//  · independiente → un canal por ventilador (`<screenPrefix>-<n>`, un ID por aparato como manda el
-//    contrato) con sus piezas fijadas por ?ids=;
-//  · repetir → un solo canal (`screen`) cuyos fotogramas van a los 7;
+//  · independiente → con piezas fijadas, la página de escena del puente por ventilador con su lista bajada a disco
+//    (pseudostreaming, 16-dic-2026); sin piezas, un canal por ventilador (`<screenPrefix>-<n>`, un ID por aparato
+//    como manda el contrato) con la playlist del canal;
+//  · repetir → con piezas, una página de escena cuyos fotogramas van a los 7; sin piezas, un solo canal (`screen`);
 //  · extender y sincro → la página de escena del puente, una por ventilador, con el reloj común.
 // Audio: solo el player del ventilador elegido suena (su Chrome sin --mute-audio); los demás van callados.
 export function planEscena(escena, fans, cfg) {
   const nums = fans.map(f => f.n), audio = escena.audio || { ventilador: 0, salida: '', volumen: 1 };
   const sonido = n => audio.ventilador > 0 && (n === audio.ventilador || escena.modo === 'repetir') ? audio : null;
   const con = (item, a) => ({ ...item, audio: !!a, salida: a ? a.salida : '' });
+  const local = (screen, n, fs, a) => con({ screen, fans: fs, url: escenaUrl(cfg, n, a) }, a);
   if (escena.modo === 'repetir') {
     const a = sonido(nums[0]);
+    if (listaLocal(escena, nums[0])) return [local('escena-repetir', nums[0], nums, a)];
     return [con({ screen: cfg.screen, fans: nums, url: canalUrl(cfg, cfg.screen, escena.piezas, a) }, a)];
   }
   if (escena.modo === 'independiente') {
     return nums.map(n => {
       const screen = `${cfg.screenPrefix}-${n}`, a = sonido(n);
+      if (listaLocal(escena, n)) return local(`escena-${n}`, n, [n], a);
       return con({ screen, fans: [n], url: canalUrl(cfg, screen, escena.ids[String(n)] || [], a) }, a);
     });
   }
-  return nums.map(n => {
-    const a = sonido(n), extra = a ? `&audio=1&volumen=${a.volumen}` : '';
-    return con({ screen: `escena-${n}`, fans: [n], url: `http://127.0.0.1:${cfg.healthPort}/escena.html?fan=${n}${extra}` }, a);
-  });
+  return nums.map(n => { const a = sonido(n); return local(`escena-${n}`, n, [n], a); });
+}
+
+// Página de escena del puente para el ventilador `n` (con ?audio=1 si es el que suena).
+export function escenaUrl(cfg, n, audio = null) {
+  return `http://127.0.0.1:${cfg.healthPort}/escena.html?fan=${n}${audio ? `&audio=1&volumen=${audio.volumen}` : ''}`;
 }
 
 // Escena de partida si config.json no trae «escena»: el formato anterior (mode + ids).
