@@ -189,3 +189,11 @@ html.af-on .workspace{display:block}.workspace .viewer{position:relative;top:aut
 #stage .ventana-depuracion{position:absolute;left:6px;bottom:6px;z-index:5;max-width:calc(100% - 12px);padding:4px 7px;border-radius:5px;background:#000c;color:#9ff5c4;font:10px/1.35 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none}
 #stage .ventana-depuracion[hidden]{display:none}
 #stage .ventana-pantalla-completa .ventana-avanzado{top:44px;font-size:15px;max-width:min(420px,calc(100% - 12px))}
+
+/* Real 2 Sim · traspaso evidente (Carlos, 16-12-2026, t228u): el botón parpadea 20 s tras cada envío que llega al parque. */
+#real2sim-send.real2sim-enviado{animation:real2simEnviado .7s steps(1,end) infinite}
+@keyframes real2simEnviado{0%,49%{background:#fff3b0;color:#1a1200;box-shadow:0 0 16px 4px #ffd23f;border-color:#fff}50%,100%{background:#1a1200;color:#ffd23f;box-shadow:none;border-color:#d4af37}}
+@media (prefers-reduced-motion: reduce){#real2sim-send.real2sim-enviado{animation-duration:1.6s}}
+#real2sim-status.real2sim-nota-envio{color:#1a1200;background:#ffd23f;font-weight:800;padding:2px 8px;border-radius:6px;font-size:13px}
+#real2sim-status.real2sim-nota-envio a{color:#1a1200;text-decoration:underline}
+#real2sim-status.real2sim-nota-fallo{color:#fff;background:#b3261e;font-weight:700;padding:2px 8px;border-radius:6px}

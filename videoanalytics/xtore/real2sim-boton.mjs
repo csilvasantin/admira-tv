@@ -17,6 +17,11 @@ const ESPERA_ATRIBUTOS_MS = 2000;
 const ENTRE_ENVIOS_MS = 6000;
 const COLA_MAX = 3;
 const CADUCA_MS = 60000;
+// Traspaso evidente (Carlos, 16-12-2026, t228u): cada envío que LLEGA al servidor hace parpadear el botón «Real 2 Sim»
+// 20 s y deja una nota bien visible «Enviado al parque: <categoría>» en la fila de botones (nunca encima del player).
+// Con Objetivo «Todo» las cazas son frecuentes: como mucho un aviso visible cada 10 s; los envíos siguen sus reglas.
+const PARPADEO_MS = 20000;
+const AVISO_MIN_MS = 10000;
 
 export function payloadDe(cazado) {
   if (!cazado || !NOMBRE[cazado.kind]) return null;
@@ -44,6 +49,20 @@ function decir(texto, enlace) {
   if (enlace) { const a = document.createElement('a'); a.href = MAPA; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = ' Ver en el parque ↗'; estado.append(a); }
   clearTimeout(limpiar); limpiar = setTimeout(() => { estado.textContent = ''; }, 12000);
 }
+let parpadeoHasta = 0, ultimoAviso = -Infinity, avisoTimer = 0;
+function avisarEnvio(p) {
+  if (!boton) return;
+  const ahora = Date.now();
+  parpadeoHasta = ahora + PARPADEO_MS;
+  boton.classList.add('real2sim-enviado');
+  clearTimeout(avisoTimer); avisoTimer = setTimeout(() => boton.classList.remove('real2sim-enviado'), PARPADEO_MS);
+  if (ahora - ultimoAviso < AVISO_MIN_MS || !estado) return;
+  ultimoAviso = ahora;
+  estado.textContent = '➤ Enviado al parque: ' + textoDe(p);
+  estado.classList.add('real2sim-nota-envio');
+  const a = document.createElement('a'); a.href = MAPA; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = ' Ver en el parque ↗'; estado.append(a);
+  clearTimeout(limpiar); limpiar = setTimeout(() => { estado.textContent = ''; estado.classList.remove('real2sim-nota-envio'); }, PARPADEO_MS);
+}
 function pintar() {
   if (!boton) return;
   boton.setAttribute('aria-pressed', String(activo));
@@ -58,6 +77,11 @@ async function post(p) {
   } catch { return 0; }
 }
 const mayus = t => t.replace(/^./, c => c.toUpperCase());
+function avisoFallo(texto) {
+  decir(texto);
+  estado?.classList.add('real2sim-nota-fallo');
+  setTimeout(() => estado?.classList.remove('real2sim-nota-fallo'), 12000);
+}
 
 // ---- Envío automático ----
 function programar(ms) {
@@ -85,8 +109,9 @@ async function procesar() {
   if (status === 429 && activo) { await new Promise(r => setTimeout(r, ENTRE_ENVIOS_MS)); if (activo) status = await post(p); }
   ultimoEnvio = Date.now();
   enviando = false; boton?.classList.remove('enviando');
-  if (status >= 200 && status < 300) { enviadas.add(item.id); decir('✓ Real 2 Sim: ' + textoDe(p) + (p.kind === 'person' ? ' cazada' : ' cazado') + ' → enviado al parque (dorado, con flecha «from Real 2 Sim»).', true); }
-  else if (status === 401) decir('Real 2 Sim: tu sesión de admira.tv ha caducado; la presa no se ha enviado.');
+  if (status >= 200 && status < 300) { enviadas.add(item.id); decir('✓ Real 2 Sim: ' + textoDe(p) + (p.kind === 'person' ? ' cazada' : ' cazado') + ' → enviado al parque (dorado, con flecha «from Real 2 Sim»).', true); avisarEnvio(p); }
+  else if (status === 401 || status === 403) avisoFallo('⚠ Real 2 Sim: el servidor no acepta el envío (sin sesión de admira.tv ni credencial del dispositivo analizador); la presa no se ha enviado.');
+  else if (!(status >= 200 && status < 300)) avisoFallo('⚠ Real 2 Sim: no se ha podido enviar la presa al parque' + (status ? ' (' + status + ')' : ' (sin conexión)') + '.');
   if (cola.length) programar(0);
 }
 document.addEventListener?.('xtore-depredador-cazado', ev => {
