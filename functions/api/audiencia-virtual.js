@@ -1,5 +1,4 @@
 import { accessFor, authHeaders, sessionEmail } from '../_auth-session.js';
-import { readDeviceSession } from '../_dispositivo-analizador.js';
 
 const LIVE_ORIGINS = new Set(['https://www.admira.live', 'https://admira.live']);
 export function origenLivePermitido(origin) {
@@ -46,26 +45,16 @@ export async function onRequestPost({ request, env, fetchImpl = fetch }) {
   const self = new URL(request.url).origin;
   if (origin && origin !== self && !origenLivePermitido(origin)) return jsonR({ ok: false, error: 'invalid_origin' }, 403);
   const actor = await sessionEmail(request, env);
-  // SINCRO MUPI VIRTUAL ↔ PHILIPS07 (Carlos, 16-dic-2026): desde el 15-dic el análisis 24/7 corre en el
-  // «dispositivo analizador» del AdmiraNeXT04, sin sesión humana. Este relé solo aceptaba personas, así que
-  // ninguna detección llegaba al bus y la Philips07 (y cualquier Mupi virtual que siga el bus) dejó de
-  // reaccionar. El dispositivo puede publicar AQUÍ solo la categoría de su pantalla virtual, desde el mismo
-  // origen y sin topics (sexo/edad siempre «u»/«unknown»). Ningún otro permiso cambia.
-  const device = actor ? null : await readDeviceSession(request, env);
-  if (!actor && !device) return jsonR({ ok: false, error: 'unauthorized' }, 401);
-  if (device && origin !== self) return jsonR({ ok: false, error: 'invalid_origin' }, 403);
-  if (actor) {
-    const access = await accessFor(env, actor, 'digitalsignage-player');
-    if (!access.allowed || !['owner', 'admin', 'editor', 'operator'].includes(access.role)) return jsonR({ ok: false, error: 'forbidden' }, 403);
-  }
+  if (!actor) return jsonR({ ok: false, error: 'unauthorized' }, 401);
+  const access = await accessFor(env, actor, 'digitalsignage-player');
+  if (!access.allowed || !['owner', 'admin', 'editor', 'operator'].includes(access.role)) return jsonR({ ok: false, error: 'forbidden' }, 403);
   let body;
   try { body = await request.json(); } catch (_) { return jsonR({ ok: false, error: 'invalid_json' }, 400); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonR({ ok: false, error: 'invalid_request' }, 400);
-  const allowed = device ? new Set() : topicsAllowed(env);
+  const allowed = topicsAllowed(env);
   const extra = Object.keys(body).filter(k => k !== 'screen' && k !== 'kind' && !(allowed.has(k) && (k === 'sex' || k === 'age_band')));
   if (extra.length) return jsonR({ ok: false, error: allowed.size ? 'only_screen_kind_and_topics' : 'only_screen_and_kind' }, 400);   // nada de imágenes ni identidad
   if (!virtualID(body.screen) || !KINDS.has(body.kind)) return jsonR({ ok: false, error: 'invalid_audience' }, 400);
-  if (device && body.screen !== 'xtore-virtual-zapatillas') return jsonR({ ok: false, error: 'forbidden' }, 403);
   if (body.sex !== undefined && !SEXES.has(body.sex)) return jsonR({ ok: false, error: 'invalid_sex' }, 400);
   if (body.age_band !== undefined && !AGE_BANDS.has(body.age_band)) return jsonR({ ok: false, error: 'invalid_age_band' }, 400);
   // Los topics solo tienen sentido sobre una persona: para coches, motos y bicis se anulan.

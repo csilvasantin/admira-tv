@@ -1,8 +1,7 @@
-import {SignageBridge,playerURL} from './signage.mjs?v=sincro07-1';
+import {SignageBridge,playerURL} from './signage.mjs';
 import {PlayerDataBridge} from './player-data.mjs';
 import {PlayerAudioBridge} from './player-audio.mjs';
 import {XTORE_VIRTUAL_SCREEN} from './virtual-player.mjs';
-import {BusFollower} from './bus-follower.mjs?v=sincro07-1';
 // FLT-100400: publica SOLO la categoría en el bus del player virtual para los equipos emparejados.
 // Mismo origen y sesión del portal; sin sesión válida el relé responde 401 y el player local sigue igual.
 // Live observations are short lived. Avoid the browser's keepalive quota
@@ -43,8 +42,6 @@ export function installSignageUI({document,window,onMirror=()=>{},onStop=()=>{}}
   });
   let iframe=null,bridge=null,dataBridge=null,eligible=false,analysisEnabled=false,emissionTimer=0,emissionSeen=false,emissionDelayed=false,mediaReported=false,manuallyOff=false,failed=false;
   let manualAllowed=true,manualTestActive=false,audioBridge=null,playerMuted=false,audioPending=false;
-  // Sincro con la Philips07: sin análisis en esta página, el Mupi sigue el bus del analizador 24/7.
-  let follower=null,manualUntil=0;
   let playback=null,playbackAt=0,playbackProgressAt=0,audioBlocked=false;
   const audioPreference='admira.xtore.playerMuted.v1';
   try{playerMuted=window.localStorage?.getItem(audioPreference)==='1';}catch{}
@@ -54,28 +51,9 @@ export function installSignageUI({document,window,onMirror=()=>{},onStop=()=>{}}
     $('mute-signage').textContent=audioPending?'Cambiando sonido…':playerMuted?'🔊 Activar sonido':'🔇 Silenciar player';
     $('mute-signage').setAttribute('aria-pressed',String(playerMuted));
     for(const kind of ['person','car','motorcycle','bicycle','none'])$(`test-${kind}`).disabled=!eligible||!bridge?.ready||!manualAllowed;
-    syncFollower();
-  }
-  function followStatus(text){const el=$('signage-relay');if(el)el.textContent=text;}
-  function syncFollower(){
-    const should=!!iframe&&!!bridge?.ready&&eligible&&!analysisEnabled&&!document.hidden;
-    if(should&&!follower){
-      follower=new BusFollower({fetch:(url,options)=>window.fetch(url,options),onKind:(kind,info)=>{
-        if(!bridge?.ready||analysisEnabled||Date.now()<manualUntil)return;
-        bridge.follow(kind);
-        followStatus(kind==='none'?'Sincro Philips07 · bucle (sin detección en el bus)':'Sincro Philips07 · '+LABEL[kind]+(info?.renew?'':' · nuevo evento del bus'));
-      },onState:state=>{if(!state.ok&&state.fails===5)followStatus('Sincro Philips07 · bus sin respuesta, reintentando');}});
-      follower.start();followStatus('Sincro Philips07 · siguiendo el bus del analizador');
-    }else if(!should&&follower){
-      const f=follower;follower=null;
-      // Analysis on this page takes over: do not neutralise its own orders.
-      if(analysisEnabled)f.onKind=()=>{};
-      f.stop();
-    }
   }
   function stop(message='Player en pausa mientras la pestaña está oculta. Al volver se reanuda la música; el análisis solo se recupera si estaba activo y vuelve vídeo válido.'){
     playback=null;playbackAt=0;playbackProgressAt=0;audioBlocked=false;
-    if(follower){const f=follower;follower=null;f.onKind=()=>{};f.stop();}
     onStop();clearTimeout(emissionTimer);bridge?.stop();bridge=null;dataBridge?.stop();dataBridge=null;audioBridge?.stop();audioBridge=null;audioPending=false;manualTestActive=false;
     if(iframe){iframe.remove();iframe=null;}
     $('signage-idle-label').textContent=failed?'Player detenido por error':manuallyOff?'Player apagado':'Player en espera';
@@ -99,10 +77,7 @@ export function installSignageUI({document,window,onMirror=()=>{},onStop=()=>{}}
       if(loaded){failed=true;stop('El player intentó navegar. Se ha cerrado su canal de órdenes.');return;}loaded=true;
     });
     const src=new URL(playerURL(XTORE_VIRTUAL_SCREEN,window.location?.origin));
-    src.searchParams.set('muted',playerMuted?'1':'0');
-    // Modo prueba de sincro (apagado por defecto): el mismo ?xtoreSyncDebug=1 de esta página pasa al Mupi.
-    try{if(/^(1|on|true)$/i.test(new URLSearchParams(window.location?.search||'').get('xtoreSyncDebug')||''))src.searchParams.set('xtoreSyncDebug','1');}catch{}
-    iframe.src=src.href;
+    src.searchParams.set('muted',playerMuted?'1':'0');iframe.src=src.href;
     $('signage').append(iframe);$('signage-idle').hidden=true;
     dataBridge=new PlayerDataBridge({target:iframe.contentWindow});
     audioBridge=new PlayerAudioBridge({target:iframe.contentWindow,onState:state=>{
@@ -161,7 +136,7 @@ export function installSignageUI({document,window,onMirror=()=>{},onStop=()=>{}}
   });
   for(const kind of ['person','car','motorcycle','bicycle','none'])$(`test-${kind}`).addEventListener('click',()=>{
     if(!eligible||!bridge?.ready||!manualAllowed||document.hidden)return;
-    manualTestActive=kind!=='none';manualUntil=kind==='none'?0:Date.now()+6500;
+    manualTestActive=kind!=='none';
     if(kind==='none')bridge.neutral();else bridge.passage([{class:kind}]);
     $('signage-test-status').textContent=`Última prueba manual: ${LABEL[kind]}. ${kind==='none'?'Vuelta a playlist.':'Vigencia máxima 6 s desde el clic.'} Sin detección, captura ni incremento de contadores.`;
   });

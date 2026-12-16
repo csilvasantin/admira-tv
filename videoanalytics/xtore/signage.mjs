@@ -40,7 +40,7 @@ export class SignageBridge{
     try{this.target.postMessage({source:'xpaceos-robot-cli',requestId,command:`admiratv audiencia ${KIND_COMMAND[kind]}`},'*');}
     catch{this.fail('No se pudo comunicar con el player.');}
   }
-  command(kind,timeout=2500,relay=true){
+  command(kind,timeout=2500){
     if(this.closed||!Object.hasOwn(KIND_COMMAND,kind))return;
     // A later category supersedes the previous request. Do not let a delayed
     // failure from an older command tear down a newer, acknowledged state.
@@ -52,14 +52,7 @@ export class SignageBridge{
     // The iframe has an opaque sandbox origin, so '*' is required. The target
     // is the exact iframe WindowProxy, never a broadcast; payload has no images.
     this.send(requestId,kind);
-    if(relay)this.relayCategory(kind);
-  }
-  // Sincro Mupi virtual <-> Philips07 (16-dic-2026): a page that does not analyse follows the bus decision
-  // (bus-follower.mjs). The order goes only to its own iframe: never republished to the bus.
-  follow(kind){
-    if(!this.ready||this.closed||!Object.hasOwn(KIND_COMMAND,kind))return;
-    this.clearTimer(this.expiry);this.deadline=0;this.presenceSamples=[];this.presenceKind=null;this.vehicleTails.clear();
-    this.command(kind,2500,false);
+    this.relayCategory(kind);
   }
   // FLT-100400: paired physical screens follow this player through the audience bus. Only the
   // category crosses (person|car|motorcycle|bicycle|none), at most once per second per kind; a

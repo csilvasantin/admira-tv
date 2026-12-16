@@ -2405,29 +2405,6 @@ async function xtorePassStart(el,it,token,kinds){
   el.addEventListener('playing',catchUp,{once:true});
   xtoreMusicPlayAudio(el,it,token);
 }
-// SINCRO MUPI VIRTUAL ↔ PHILIPS07 (16-dic-2026): una pieza nueva de una regla de Xtore también arranca
-// en el instante del bus (decision.since + 1050 ms), no solo las tres piezas históricas.
-function xtoreRuleKinds(id){
-  try{
-    const rules=(window.AdmiraPlayerPairing?.rules||window.XPLCanal?.matrix)?.rules||[];
-    const kinds=[...new Set(rules.filter(r=>r&&r.enabled!==false&&Array.isArray(r.assets)&&r.assets.includes(id)&&
-      ['person','car','motorcycle','bicycle'].includes(r.kind)).map(r=>r.kind))];
-    return kinds.length?kinds:null;
-  }catch(_){ return null; }
-}
-// Return-to-loop on the same instant: poll right after the label's server expiry (ts + ttl) instead
-// of up to 500 ms later. The Mupi virtual's follower (videoanalytics/xtore/bus-follower.mjs) does the same.
-const XTORE_EXPIRY_MARGIN=80;
-function xtoreNextPollDelay(sample,normal){
-  try{
-    const d=sample&&sample.d, lab=d&&d.label;
-    if(!d||!d.fresh||!lab||lab.source!=='xtore-analizador')return normal;
-    const server=Date.parse(d.server_ts), expiry=Date.parse(lab.ts)+(Number(d.ttl_ms)||2000);
-    if(!Number.isFinite(server)||!Number.isFinite(expiry))return normal;
-    const due=(sample.sent+sample.received)/2+(expiry-server)+XTORE_EXPIRY_MARGIN-performance.now();
-    return due>=0&&due<normal?Math.max(20,due):normal;
-  }catch(_){ return normal; }
-}
 function xtoreMusicPrepareStart(el,it,token){
   // Per activation, never on presence renewal. Copy the rule onto the media
   // node: a later segment must not change the seek of a still-loading video.
@@ -2436,7 +2413,7 @@ function xtoreMusicPrepareStart(el,it,token){
     Number.isFinite(fraction)&&fraction>0&&fraction<1?fraction:0;
   const kinds=it.id==='1786533143983-n2y09e'?['person']:
     it.id==='1786532932584-a1412h'?['car','motorcycle']:
-    it.id==='1789214248874-j6qqjo'?['bicycle']:xtoreRuleKinds(it.id);
+    it.id==='1789214248874-j6qqjo'?['bicycle']:null;
   if(kinds&&xtoreMusicEnabled()&&
      !_xtoreMusicBase&&!syncOn&&!directOn&&typeof window.fetch==='function'&&
      (XTORE_PARENT||['p7-mupi','terminator-philips'].includes(scr.screen))){
@@ -5731,7 +5708,7 @@ const XPLCanal = (function(){
     applySeg({ids:rule.assets,startFraction:rule.startFraction},true);
     AUD_REMOTE.repairs=(AUD_REMOTE.repairs||0)+1;
   }
-  return { start, stop, tick, recoverPhilips07, refreshMatrix:fetchMatrix, get matrix(){ return MATRIX; }, get world(){ return world; }, get want(){ return want; }, get engine(){ return engine; } };
+  return { start, stop, tick, recoverPhilips07, refreshMatrix:fetchMatrix, get world(){ return world; }, get want(){ return want; }, get engine(){ return engine; } };
 })();
 window.XPLCanal = XPLCanal;
 
@@ -5849,7 +5826,7 @@ async function pollPhilips07(){
   }finally{
     if(valid()){
       clearTimeout(AUD_REMOTE.timer);
-      AUD_REMOTE.timer=setTimeout(audienceRemotePoll,AUD_REMOTE.fails>=5?2000:xtoreNextPollDelay(AUD_REMOTE.clock07,500));
+      AUD_REMOTE.timer=setTimeout(audienceRemotePoll,AUD_REMOTE.fails>=5?2000:500);
     }
   }
 }
@@ -5873,66 +5850,6 @@ function audienceRemoteStart(){
 }
 function audienceRemoteStop(){ AUD_REMOTE.on=false; if(AUD_REMOTE.timer){ clearTimeout(AUD_REMOTE.timer); AUD_REMOTE.timer=null; } }
 window.__adtvAudienceRemote=AUD_REMOTE;   // diagnóstico: estado del sondeo desde consola
-
-// MODO PRUEBA DE SINCRO (16-dic-2026): ?xtoreSyncDebug=1 (alias ?sincroTest=1), apagado por defecto.
-// Pinta el reloj corregido al del bus (mediana de los offsets de las muestras con menor ida y vuelta), el
-// segmento vigente, el evento del bus (decision.since) y la hora corregida a la que empezó a sonar la pieza.
-// Mupi virtual y Philips07 corren este mismo código: dos capturas del mismo instante deben dar la misma hora.
-const XTORE_SYNC_DEBUG=/^(1|on|true)$/i.test(qs.get('xtoreSyncDebug')||qs.get('sincroTest')||'');
-const XtoreSyncDebug=(function(){
-  const samples=[]; let box=null, last=null, lastEl=null, startedAt=null, startedId='', timer=0;
-  function add(d,sent,received){
-    const server=Date.parse(d&&d.server_ts), rtt=received-sent;
-    if(!Number.isFinite(server)||!(rtt>=0)||rtt>600)return;
-    samples.push({offset:server-(performance.timeOrigin+(sent+received)/2),rtt});
-    if(samples.length>15)samples.shift();
-    if(d&&d.fresh&&d.label&&d.label.source==='xtore-analizador')last=d;
-  }
-  function offset(){
-    if(!samples.length)return null;
-    const best=samples.slice().sort((a,b)=>a.rtt-b.rtt).slice(0,5).map(s=>s.offset).sort((a,b)=>a-b);
-    return best[Math.floor(best.length/2)];
-  }
-  const now=()=>{ const o=offset(); return o===null?null:performance.timeOrigin+performance.now()+o; };
-  const fmt=t=>{ if(t===null||!Number.isFinite(t))return '--:--:--.---';
-    const d=new Date(t), p=(n,w=2)=>String(n).padStart(w,'0');
-    const h=new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(d);
-    return h+'.'+p(d.getMilliseconds(),3); };
-  async function sample(){
-    try{
-      const sent=performance.now();
-      const r=await fetch(AUDIENCE_API+'/audience/xtore-virtual-zapatillas',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(1500)});
-      const d=r.ok?await r.json():null; if(d)add(d,sent,performance.now());
-    }catch(_){}
-    timer=setTimeout(sample,1000);
-  }
-  function render(){
-    try{
-      const el=mediaEl||null;
-      if(el!==lastEl){ lastEl=el; startedAt=null; startedId='';
-        if(el&&el.addEventListener){ const it=playlist[cur]; const mark=()=>{ if(lastEl===el){ startedAt=now(); startedId=String(it&&it.id||''); } };
-          if(el.tagName==='IMG')mark(); else el.addEventListener('playing',mark,{once:true}); } }
-      const remote=typeof AUD_REMOTE!=='undefined'&&AUD_REMOTE.clock07;
-      if(remote&&remote!==render._seen){ render._seen=remote; add(remote.d,remote.sent,remote.received); }
-      const kind=XTORE_PARENT?(window.__xplForce&&window.__xplForce.kind||'bucle'):((typeof AUD_REMOTE!=='undefined'&&AUD_REMOTE.kind&&AUD_REMOTE.kind!=='none')?AUD_REMOTE.kind:'bucle');
-      const it=playlist[cur], id=String(it&&it.id||'—').slice(0,24);
-      const ev=last&&last.decision&&last.decision.since?fmt(Date.parse(last.decision.since)):'—';
-      const o=offset();
-      box.textContent=fmt(now())+'  '+kind+'  seg '+id+(_xtoreMusicBase?' (bucle)':'')+'\n▶ '+(startedId?startedId.slice(0,24)+' @ '+fmt(startedAt):'—')+'  ev '+ev+'  off '+(o===null?'?':Math.round(o)+' ms')+'  n'+samples.length;
-    }catch(_){}
-    requestAnimationFrame(render);
-  }
-  function start(){
-    if(!XTORE_SYNC_DEBUG||box)return;
-    box=document.createElement('div'); box.id='xtoreSyncDebug';
-    box.style.cssText='position:absolute;top:4px;left:4px;z-index:2147483646;pointer-events:none;white-space:pre;'+
-      'background:rgba(0,0,0,.78);color:#7dffd0;font:600 15px/1.25 ui-monospace,Menlo,Consolas,monospace;padding:4px 8px;border-radius:6px;';
-    ($('mupi')||document.body).appendChild(box); sample(); requestAnimationFrame(render);   // en #mupi: el vigilante de <body> oculta capas ajenas
-  }
-  return { start, now, offset, add };
-})();
-window.__xtoreSyncDebug=XtoreSyncDebug;
-if(XTORE_SYNC_DEBUG) try{ XtoreSyncDebug.start(); }catch(_){}
 
 function startCartelaCalle(){
   if(qs.get('cartela')==='0'||!philips07Paired()) return;
