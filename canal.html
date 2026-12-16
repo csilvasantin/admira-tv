@@ -4232,6 +4232,39 @@ function playatReport(o){
     if(_nowItem){ if(!_nowItem.sinc)_nowItem.sinc={}; _nowItem.sinc.playat=_lastPlayat; _nowItem.ts=Date.now(); _postNow(_nowItem); }
   }catch(_){}
 }
+// MURO POR ORDEN (Carlos 16-dic-2026 10:27, demo «Contenido autónomo» de Win95): muralat-<N>-<T13>-<col>-<cols>
+// pone la pieza N de Stock en bucle, como loop<N>, empezando a la hora T (reloj común, como playat) y enseñando solo
+// la columna <col> de <cols> del lienzo (0 = mitad izquierda). El recorte es el del mural extendido (#stage.extended-tile).
+// Se guarda por pantalla y se repone tras recargar. Cualquier otra orden de contenido, playat o «generico» lo quita.
+const MURO_CMD_RE=/^muralat-([1-9]\d{0,5})-(\d{13})-([0-7])-([1-8])$/;
+const MURO_KEY='adtv_muro';
+let _muroTile=null;
+function paintMuroTile(){
+  const t=_muroTile, on=!!(t&&t.cols>1&&t.col<t.cols);
+  stage.classList.toggle('extended-tile',on);
+  if(!on){ ['--wall-cols','--wall-col','--wall-sx','--wall-x'].forEach(k=>stage.style.removeProperty(k)); return; }
+  stage.style.setProperty('--wall-cols',String(t.cols)); stage.style.setProperty('--wall-col',String(t.col));
+  stage.style.setProperty('--wall-sx',String(t.cols)); stage.style.setProperty('--wall-x',String(t.col));
+  stage.style.setProperty('--wall-sy','1'); stage.style.setProperty('--wall-y','0');
+}
+function muroClear(){ if(!_muroTile) return; _muroTile=null; save(MURO_KEY,''); paintMuroTile(); }
+async function scheduleMuroPlayback(cmd){
+  const m=MURO_CMD_RE.exec(cmd); if(!m) return 'failed';
+  const col=Number(m[3]), cols=Number(m[4]); if(col>=cols) return 'failed';
+  const r=await scheduleStockPlayback('playat-'+m[1]+'-'+m[2]);
+  if(r!=='executed') return r;
+  _muroTile={num:Number(m[1]),col,cols}; save(MURO_KEY,JSON.stringify(_muroTile)); paintMuroTile();
+  return 'executed';
+}
+function muroRestore(){
+  if(_muroTile) return;
+  let t=null; try{ t=JSON.parse(LS(MURO_KEY,'')||'null'); }catch(_){}
+  if(!t||!(t.cols>1)||!(t.col>=0)||t.col>=t.cols) return;
+  if(!_sdLock||Number(_sdLock.num)!==Number(t.num)){ save(MURO_KEY,''); return; }
+  _muroTile={num:Number(t.num),col:Number(t.col),cols:Number(t.cols)}; paintMuroTile();
+}
+setTimeout(()=>{ try{ muroRestore(); }catch(_){} },6000);
+
 async function scheduleStockPlayback(cmd){
   const match=/^playat-([1-9]\d{0,5})-(\d{13})(?:-([\da-f]{64}))?$/.exec(cmd);
   if(!match||!_precisionClock) return 'failed';
@@ -4314,7 +4347,7 @@ async function forcePlayNow(it,label,loop){
   await play(0,it); return 'executed';
 }
 function volverGenerico(){
-  cancelScheduledStock(); stopForcedLoop(); sdLockClear();
+  cancelScheduledStock(); stopForcedLoop(); sdLockClear(); muroClear();
   const st=_forcedTagPlayback; _forcedTagPlayback=null; _asapItemId=null;
   if(directOn){ directOn=false; try{ localStorage.removeItem('adtv_direct'); }catch(_){} }
   const prev=_preForcedMode; _preForcedMode=null; save('adtv_pre_forced_mode','');
@@ -6277,6 +6310,8 @@ async function flushCmdAckOutbox(){
 async function executeQueuedCommand(c){
   const raw=String(c&&c.cmd||''), cmd=raw.replace(/^\//,'').split(/\s+/)[0].toLowerCase();
   if(cmd.startsWith('playat-')) return scheduleStockPlayback(cmd);
+  if(cmd.startsWith('muralat-')) return scheduleMuroPlayback(cmd);
+  if(/^(?:playat-|loop\d+|play\d*|generico|volver-generico)/.test(cmd)) muroClear();
   if(cancelsScheduledStock(cmd)) cancelScheduledStock();
   // El panel /players acaba de guardar: relee la asignación YA y acusa (cuenta atrás por pantalla).
   if(cmd==='playout-sync'){ try{ await pollMode(); }catch(_){ return 'failed'; } return 'executed'; }
