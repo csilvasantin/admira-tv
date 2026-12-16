@@ -356,7 +356,18 @@ function installVentanasModos({document = globalThis.document, storage = globalT
 
   function updateTargets(predictions, tracks, width, height, roi) {
     const now = Date.now();
-    const source = (tracks && tracks.length ? tracks : predictions || []).filter(p => p && Array.isArray(p.bbox) && p.bbox.every(Number.isFinite) && p.bbox[2] > 0 && p.bbox[3] > 0);
+    // Las pistas confirmadas mandan (id estable); si el detector ve el objetivo elegido y la pista
+    // todavía no lo confirma o lo clasifica como otra cosa (moto ↔ bici), se usa la detección directa.
+    const valid = p => p && Array.isArray(p.bbox) && p.bbox.every(Number.isFinite) && p.bbox[2] > 0 && p.bbox[3] > 0;
+    // Las pistas del seguidor vienen en coordenadas normalizadas (0–1); las detecciones, en píxeles.
+    const tracked = (tracks || []).filter(valid).map(t => t.bbox.every(v => v >= -0.5 && v <= 1.5)
+      ? {...t, bbox: [t.bbox[0] * width, t.bbox[1] * height, t.bbox[2] * width, t.bbox[3] * height]} : t);
+    const raw = (predictions || []).filter(valid);
+    const source = tracked.length ? tracked.slice() : raw.slice();
+    if (tracked.length) for (const p of raw) {
+      if (p.class !== target) continue;
+      if (!tracked.some(t => t.class === target && iou(t.bbox, p.bbox) > 0.2)) source.push(p);
+    }
     const used = new Set();
     const current = [];
     for (const p of source) {
@@ -413,6 +424,54 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     c.drawImage(thermal, 0, 0, W, H);
   }
 
+  // Contorno luminoso de la presa (Carlos, 16-12-2026): «cuando detectemos presa tenemos que hacer el outline
+  // del coche o la bici o la moto o la persona para que se vea claramente que lo hemos encontrado».
+  // El detector da cajas, no máscaras; se dibuja un contorno ajustado y brillante con halo rojo/ámbar,
+  // esquinas marcadas y un barrido animado, que sigue al objeto.
+  function roundRectPath(c, x, y, w, h, r) {
+    r = Math.max(2, Math.min(r, w / 2, h / 2));
+    c.beginPath();
+    c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+  }
+  function drawOutline(c, box, W, H, time, kind) {
+    const [bx, by, bw, bh] = box;
+    const pad = Math.max(3, W / 220);
+    const x = bx * W - pad, y = by * H - pad, w = bw * W + pad * 2, h = bh * H + pad * 2;
+    if (!(w > 2 && h > 2)) return;
+    const pulse = 0.8 + 0.2 * Math.sin(time / 160);
+    const lw = Math.max(2.5, W / 230);
+    const radius = kind === 'person' ? Math.min(w, h) * 0.28 : kind === 'car' ? Math.min(w, h) * 0.18 : Math.min(w, h) * 0.12;
+    c.save();
+    c.shadowColor = 'rgba(255,150,20,.95)'; c.shadowBlur = W / 45;
+    c.lineWidth = lw * 1.6; c.strokeStyle = 'rgba(255,170,30,' + (0.55 * pulse).toFixed(3) + ')';
+    roundRectPath(c, x, y, w, h, radius); c.stroke();
+    c.shadowColor = 'rgba(255,40,20,1)'; c.shadowBlur = W / 70;
+    c.lineWidth = lw; c.strokeStyle = 'rgba(255,70,40,' + pulse.toFixed(3) + ')';
+    roundRectPath(c, x, y, w, h, radius); c.stroke();
+    c.shadowBlur = 0;
+    c.lineWidth = Math.max(1, lw * 0.35); c.strokeStyle = 'rgba(255,240,200,.95)';
+    roundRectPath(c, x, y, w, h, radius); c.stroke();
+    const L = Math.min(w, h) * 0.28;
+    c.lineWidth = lw * 1.5; c.strokeStyle = '#ffd23a'; c.shadowColor = 'rgba(255,200,40,.9)'; c.shadowBlur = W / 90;
+    c.beginPath();
+    c.moveTo(x, y + L); c.lineTo(x, y); c.lineTo(x + L, y);
+    c.moveTo(x + w - L, y); c.lineTo(x + w, y); c.lineTo(x + w, y + L);
+    c.moveTo(x + w, y + h - L); c.lineTo(x + w, y + h); c.lineTo(x + w - L, y + h);
+    c.moveTo(x + L, y + h); c.lineTo(x, y + h); c.lineTo(x, y + h - L);
+    c.stroke();
+    c.shadowBlur = 0;
+    const sy = y + ((time / 900) % 1) * h;
+    c.save(); roundRectPath(c, x, y, w, h, radius); c.clip();
+    const grad = c.createLinearGradient(0, sy - h * 0.12, 0, sy + h * 0.12);
+    grad.addColorStop(0, 'rgba(255,90,40,0)'); grad.addColorStop(0.5, 'rgba(255,120,50,.35)'); grad.addColorStop(1, 'rgba(255,90,40,0)');
+    c.fillStyle = grad; c.fillRect(x, sy - h * 0.12, w, h * 0.24);
+    c.restore();
+    c.restore();
+  }
+
   function drawReticle(c, box, W, H, time, locked) {
     const [x, y, w, h] = box;
     const cx = (x + w / 2) * W, cy = (y + h / 2) * H;
@@ -462,7 +521,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     }
     const t = performance.now();
     const fresh = Date.now() - acquiredAt < 1500;
-    if (fresh) for (const a of acquired) drawReticle(c, a.box, W, H, t, true);
+    if (fresh) for (const a of acquired) { drawOutline(c, a.box, W, H, t, target); drawReticle(c, a.box, W, H, t, true); }
     // Rejilla tenue encima
     let text = '';
     if (!ready) text = 'Esperando Puerta Cam';
@@ -480,6 +539,78 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   }
   if (typeof globalThis.requestAnimationFrame === 'function') raf = globalThis.requestAnimationFrame(tick);
   const predatorTimer = globalThis.setInterval(renderPredator, 80); // mirilla animada
+
+  // Pantalla completa por ventana (Carlos, 16-12-2026): «poder poner cualquier modo a pantalla completa
+  // haciendo doble click y con el esc salir». API Fullscreen real; si no está disponible, ocupa la ventana del navegador.
+  let fallbackFull = null;
+  const isFull = el => document.fullscreenElement === el || fallbackFull === el;
+  function enterFull(d) {
+    const el = d.el;
+    if (isFull(el)) return;
+    el.classList.add('ventana-pantalla-completa');
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) {
+      try {
+        const p = req.call(el, {navigationUI: 'hide'});
+        if (p && p.catch) p.catch(() => { fallbackFull = el; el.classList.add('ventana-pantalla-completa-fija'); });
+        return;
+      } catch {}
+    }
+    fallbackFull = el; el.classList.add('ventana-pantalla-completa-fija');
+  }
+  function exitFull() {
+    if (document.fullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen)?.call(document); }
+    if (fallbackFull) { fallbackFull.classList.remove('ventana-pantalla-completa', 'ventana-pantalla-completa-fija'); fallbackFull = null; applyAll(); }
+  }
+  const onFsChange = () => {
+    for (const d of defs) if (document.fullscreenElement !== d.el && d.el !== fallbackFull) d.el.classList.remove('ventana-pantalla-completa');
+    // Al salir, la ventana recupera su posición y tamaño guardados.
+    applyAll();
+    sizeAllSoon();
+  };
+  function sizeAllSoon() { globalThis.requestAnimationFrame?.(() => { renderInvisible(); renderPredator(); }); }
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
+  // Esc sale de pantalla completa (el navegador ya lo hace en la API real; aquí se asegura también).
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && (fallbackFull || document.fullscreenElement)) exitFull(); }, true);
+  const CONTROL = '.ventana-cerrar, .ventana-objetivo, .ventana-asa, select, button, input, a';
+  for (const d of defs) {
+    d.el.addEventListener('dblclick', e => {
+      if (!managed(d) || e.target.closest?.(CONTROL)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (isFull(d.el)) exitFull(); else enterFull(d);
+    });
+    d.el.title = d.el.title || 'Doble clic: pantalla completa · Esc: salir';
+  }
+  // El Mupi virtual lleva un iframe del mismo origen: su doble clic no llega a la ventana, así que se escucha dentro.
+  const mupiDef = defs.find(d => d.key === 'mupi');
+  function hookMupiFrame() {
+    const frame = signage?.querySelector('iframe');
+    if (!frame || frame.dataset.ventanaDblclick) return;
+    try {
+      const doc = frame.contentDocument;
+      if (!doc) return;
+      frame.dataset.ventanaDblclick = '1';
+      doc.addEventListener('dblclick', e => {
+        if (!mupiDef || !managed(mupiDef)) return;
+        if (isFull(signage)) exitFull(); else enterFull(mupiDef);
+      });
+    } catch {}
+  }
+  // El iframe del Mupi virtual está aislado (sandbox allow-scripts): avisa por postMessage.
+  globalThis.addEventListener?.('message', e => {
+    const frame = signage?.querySelector('iframe');
+    if (!frame || e.source !== frame.contentWindow || e.origin !== 'null') return;
+    const d = e.data;
+    if (!d || d.source !== 'admira-tv-canal' || !mupiDef) return;
+    if (d.event === 'ventana-dblclick' && managed(mupiDef)) { if (isFull(signage)) exitFull(); else enterFull(mupiDef); }
+    else if (d.event === 'ventana-escape' && isFull(signage)) exitFull();
+  });
+  if (signage) {
+    hookMupiFrame();
+    new MutationObserver(hookMupiFrame).observe(signage, {childList: true});
+    setInterval(hookMupiFrame, 2000);
+  }
 
   return {
     // Llamado por el bucle de análisis con las detecciones del fotograma (sin inferencia extra).

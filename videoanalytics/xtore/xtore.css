@@ -150,3 +150,22 @@ html.af-on .workspace{display:block}.workspace .viewer{position:relative;top:aut
 .ventana-objetivo{display:inline-flex;align-items:center;gap:4px;margin-left:auto;margin-right:4px;padding:2px 5px;border-radius:4px;background:#081018e8;color:#fff;font-size:clamp(8px,1vw,12px);cursor:default;pointer-events:auto}
 .ventana-objetivo select{background:#0d1a26;color:#fff;border:1px solid #3b5566;border-radius:4px;font:inherit;padding:1px 3px;max-width:90px}
 #ventana-depredador .ventana-nota{color:#ffd2c8}
+
+/* Pantalla completa de una ventana con doble clic; Esc sale y recupera posición y tamaño (Carlos, 16-12-2026). */
+#stage .ventana-pantalla-completa:fullscreen,
+#stage .ventana-pantalla-completa:-webkit-full-screen,
+#stage .ventana-pantalla-completa-fija{
+  position:fixed!important;inset:0!important;left:0!important;top:0!important;right:0!important;bottom:0!important;
+  width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;
+  aspect-ratio:auto!important;transform:none!important;border-radius:0!important;margin:0!important;z-index:2147483000!important;
+  background:#000;visibility:visible!important;
+}
+#stage .ventana-pantalla-completa:fullscreen > canvas,
+#stage .ventana-pantalla-completa:-webkit-full-screen > canvas,
+#stage .ventana-pantalla-completa-fija > canvas{width:100%!important;height:100%!important;object-fit:contain}
+#stage .ventana-pantalla-completa:fullscreen > iframe,
+#stage .ventana-pantalla-completa:-webkit-full-screen > iframe,
+#stage .ventana-pantalla-completa-fija > iframe,
+#stage .ventana-pantalla-completa:fullscreen img,
+#stage .ventana-pantalla-completa:-webkit-full-screen img{width:100%!important;height:100%!important;object-fit:contain}
+#stage .ventana-pantalla-completa .ventana-asa{display:none}

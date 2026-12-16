@@ -596,6 +596,17 @@ function programCircuit(){return window.AdmiraPlayerPairing?.source?.circuit || 
 const XTORE_PARENT = qs.get('xtoreParent')==='1' && window.parent!==window &&
   /^(https:\/\/(www\.)?admira\.tv|http:\/\/(localhost|127\.0\.0\.1):\d+)$/.test(qs.get('parentOrigin')||'')
   ? qs.get('parentOrigin') : '';
+// Xtore · Player virtual: el iframe va aislado (sandbox sin mismo origen), así que avisa al padre
+// del doble clic (pantalla completa) y de Esc (salir). Carlos, 16-12-2026.
+if(XTORE_PARENT){
+  document.addEventListener('dblclick',e=>{
+    if(e.target&&e.target.closest&&e.target.closest('button,select,input,a,textarea'))return;
+    try{window.parent.postMessage({source:'admira-tv-canal',event:'ventana-dblclick'},XTORE_PARENT);}catch(_){}
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){try{window.parent.postMessage({source:'admira-tv-canal',event:'ventana-escape'},XTORE_PARENT);}catch(_){}}
+  },true);
+}
 function xtoreMusicEnabled(){
   return (!!XTORE_PARENT && qs.get('xtoreMusic')==='1' && qs.get('screen')==='xtore-virtual-zapatillas') || window.AdmiraPlayerPairing?.source?.screen==='xtore-virtual-zapatillas';
 }
