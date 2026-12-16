@@ -33,8 +33,12 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 
 test('Player Virtual y Player Real son interruptores independientes; los dos encendidos = antigua «Ver ambas»', async () => {
   const { get, classes, timers } = setup();
-  assert.equal(get('mupi-virtual').attrs['aria-pressed'], 'true');
+  // t221u: los dos arrancan apagados en cada carga hasta que se pulsan.
+  assert.equal(get('mupi-virtual').attrs['aria-pressed'], 'false');
   assert.equal(get('mupi-philips').attrs['aria-pressed'], 'false');
+  assert.equal(classes.has('player-virtual-off'), true);
+  get('mupi-virtual').click();
+  assert.equal(get('mupi-virtual').attrs['aria-pressed'], 'true');
   const done = get('mupi-philips').click();
   await tick();
   assert.equal(get('mupi-directo').hidden, false);

@@ -688,3 +688,9 @@ sobre recortes de la escena ya visible, sin segundo analizador y sin enviar ni g
   guarda, envía, registra ni muestra. Modelo: sin clasificador ligero, siempre «sin dato».
 - Bici · eléctrica/clásica: heurística por velocidad (≥ 3 anchos/s = eléctrica).
 - CSP: se añaden wasm-unsafe-eval, el núcleo de tesseract.js-core@5.1.1 y el idioma eng de jsDelivr.
+
+## Real 2 Sim y Audiencia (Carlos, 16-12-2026, t220u / t221u)
+- «Real 2 Sim» sustituye a «Pasos por horas». Envía el último objetivo cazado por el Modo Depredador (últimos 30 s, con el Depredador encendido) al simulador de PortAventuraNeXT. Allí entra en dorado por la carretera, aparca en P. Admira con la cartela «★ Real Client» y se queda 15 minutos. Sin presa, el botón lo dice y no envía nada.
+- Solo viaja la categoría y atributos aproximados de una lista cerrada: color (coche/moto), franja de antigüedad (≤5 / 6–10 / >10 años, nunca el año ni la matrícula), tipo de bici y actitud de la persona. Nunca sexo, edad, caras, imágenes, cajas ni identificadores. API: `/videoanalytics/api/real2sim` (POST administrador del mismo origen, 1 cada 3 s; GET con los envíos de los últimos 15 min, que lee el servidor de PortAventuraNeXT).
+- «Audiencia» sustituye a «Restaurar ventanas» y abre https://admira.tv/videoanalytics/horas/ en una ventana aparte.
+- Por defecto las cuatro ventanas (Player Virtual, Player Real, Modo Depredador, Modo invisible) arrancan apagadas en cada carga hasta que se pulsan. Apagar Player Virtual solo oculta su ventana: el Mupi, su sincro con la Philips07 y el relé al bus siguen igual. `?vista=ambas` sigue encendiendo los dos players.

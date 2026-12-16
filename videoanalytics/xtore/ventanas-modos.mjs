@@ -7,7 +7,7 @@
 // no cambian la vista principal. Las cuatro ventanas se mueven por su barra de título, se redimensionan
 // por la esquina (manteniendo 16:9) y se cierran con ×. Posición y tamaño se guardan en localStorage.
 import {paintPredatorBackground, paintPredatorPeople} from './predator-view.mjs';
-import {FILTERS, matches, describe, dominantColor, speedOf, attitudeFromSpeed, bikeTypeFromSpeed, ageBand} from './depredador-atributos.mjs';
+import {FILTERS, matches, describe, dominantColor, speedOf, attitudeFromSpeed, bikeTypeFromSpeed, ageBand, ageBucket} from './depredador-atributos.mjs';
 import {estimateFace, estimatePlateYear, modelState} from './depredador-modelos.mjs';
 // v2 (16-12-2026): interruptores Player Virtual / Player Real y de las ventanas de modos; Depredador térmico con objetivo, mirilla y sonido.
 
@@ -45,6 +45,11 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   try { state = JSON.parse(storage?.getItem(KEY) || '{}') || {}; } catch { state = {}; }
   const save = () => { try { storage?.setItem(KEY, JSON.stringify(state)); } catch {} };
   const st = key => (state[key] ||= {});
+  // Por defecto las cuatro ventanas arrancan apagadas en cada carga (Carlos, 16-12-2026, t221u: «por defecto los 4 modos
+  // están deseleccionados hasta que pulsemos los respectivos botones»). Se conserva dónde y de qué tamaño estaban.
+  // Player Virtual y Player Real los apaga philips-preview.mjs; apagarlos solo oculta su ventana: el Mupi, su sincro
+  // con la Philips07 y el relé al bus siguen igual.
+  for (const k of ['invisible', 'depredador']) st(k).closed = true;
   // Opciones avanzadas (menú oculto con H por ventana; Carlos, 16-12-2026, t218u).
   const ADV_KEY = 'xtore-ventanas-avanzado-v1';
   let adv = {};
@@ -211,19 +216,9 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     applyAll(); updateRestore(); syncModeButtons();
   }
 
-  // Control «Restaurar ventanas» junto a los botones de vista.
-  const restore = document.createElement('button');
-  restore.type = 'button'; restore.id = 'ventanas-restaurar'; restore.textContent = 'Restaurar ventanas';
-  restore.title = 'Vuelve a abrir y recolocar las ventanas de Modo invisible, Modo Depredador, Mupi virtual y Ojos Remotos';
-  const anchor = $('horas-open') || $('invisible-toggle');
-  anchor?.parentElement?.insertBefore(restore, anchor.nextSibling);
-  restore.addEventListener('click', restoreAll);
-  function updateRestore() {
-    const pl = players();
-    const closed = defs.filter(d => d.key === 'mupi' ? (pl && !pl.virtual) : d.key === 'ojos' ? (pl && !pl.real) : st(d.key).closed).length;
-    restore.dataset.cerradas = String(closed);
-    restore.textContent = closed ? 'Restaurar ventanas (' + closed + ')' : 'Restaurar ventanas';
-  }
+  // «Restaurar ventanas» ya no está en la barra (Carlos, 16-12-2026, t221u): su sitio lo ocupa «Audiencia»
+  // (index.html + horas-boton.mjs). restoreAll() sigue disponible en la API para pruebas.
+  function updateRestore() {}
 
   for (const d of defs) addChrome(d);
 
@@ -364,6 +359,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     const inter = Math.max(0, x1 - x0) * Math.max(0, y1 - y0), uni = a[2] * a[3] + b[2] * b[3] - inter;
     return uni > 0 ? inter / uni : 0;
   };
+  let lastCaught = null; // último objetivo cazado (Real 2 Sim)
   let acquired = []; // objetivos actuales normalizados a la escena [x, y, w, h]
   let acquiredAt = 0;
 
@@ -403,6 +399,12 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     });
     acquired = candidates.filter(c => c.match);
     acquiredAt = now;
+    if (acquired.length && live) {
+      const best = acquired.reduce((x, y) => (y.box[2] * y.box[3] > x.box[2] * x.box[3] ? y : x));
+      const a = best.attrs || {};
+      // Real 2 Sim: solo categoría y atributos aproximados; el año de la matrícula se reduce a su franja.
+      lastCaught = {kind: target, at: now, attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}};
+    }
     if (live) scheduleEstimates(now);
     // Otros objetos: siluetas atenuadas.
     others = current.filter(c => c.class !== target && c.class === 'person').map(c => ({class: c.class, bbox: c.bbox}));
@@ -975,6 +977,12 @@ function installVentanasModos({document = globalThis.document, storage = globalT
       renderPredator();
     },
     openWindow, closeWindow, restoreAll,
+    // Real 2 Sim (t220u): el objetivo cazado en los últimos 30 s con el Modo Depredador encendido, o null.
+    cazado(maxAge = 30000) {
+      if (st('depredador').closed || !lastCaught || Date.now() - lastCaught.at > maxAge) return null;
+      return {kind: lastCaught.kind, at: lastCaught.at, attrs: {...lastCaught.attrs}};
+    },
+    depredadorEncendido: () => !st('depredador').closed,
     destroy() { if (raf) globalThis.cancelAnimationFrame(raf); globalThis.clearInterval(predatorTimer); },
   };
 }
