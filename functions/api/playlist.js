@@ -241,6 +241,8 @@ async function fleetIdentities(env, seen, waitUntil, circuits = [], withFacts = 
 // La portada pública solo admite vídeos etiquetados expresamente en Stock.
 // La parrilla conserva las duraciones de las piezas ya programadas, nunca
 // autoriza por sí sola el contenido ni aporta URLs a la emisión pública.
+// El protector de la tapa tiene latido propio. Lee únicamente lo dirigido al Duo en Stock.
+const DUO_SAVER = "virtual-win95-iphone-duo";
 const HOME_SCREEN = "virtual-portada-admira-tv";
 const HOME_TAG = "admira.tv";
 function homePlaylist(stock, saved) {
@@ -400,6 +402,16 @@ async function getDraft({ request, env, waitUntil,legacyOnly=false }) {
   // Public virtual playlists are also read by Xtore on www/localhost through
   // its bounded parent bridge. Never enable cross-origin credentialed writes.
   if (/^(?:xtore-)?virtual-[a-z0-9-]+$/.test(screen)) {
+    if (screen === DUO_SAVER) {
+      const headers = authHeaders({ 'Access-Control-Allow-Origin': '*' });
+      const [stock, saved] = await Promise.all([loadStock(), readDraft(env, screen, legacyOnly)]);
+      if (!stock.length) return Response.json({ ok: false, error: "stock_unavailable" }, { status: 503, headers });
+      const items = addressedContent(stock, { screen: "iphone-duo" });
+      const draft = { screen, playlist: "default", name: "#iphoneDuo", items, rev: saved.rev,
+        synthetic: true, tagOnly: true, managedEmpty: !items.length, liveRev: liveRev(items),
+        origin: { live: [], hashtag: items.length } };
+      return Response.json({ ok: true, draft, auto: [] }, { headers });
+    }
     if (screen === HOME_SCREEN) {
       const headers = authHeaders({ 'Access-Control-Allow-Origin': '*' });
       const [stock, saved] = await Promise.all([loadStock(), readDraft(env, screen, legacyOnly)]);
