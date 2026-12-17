@@ -330,7 +330,46 @@ async function adminGet(request, env, q, cors, waitUntil) {
 }
 
 // Editors receive the editable draft. Clients asking for playout receive the effective order.
-export async function onRequestGet(context){
+// La app iOS recuerda seis horas los descartes por URL. Un archivo compatible
+// publicado después debe entrar como otra URL, manteniendo el id de la pieza.
+export async function onRequestGet(context) {
+  const result = await playlistResponse(context);
+  const {request} = context, q = new URL(request.url).searchParams;
+  if (!result.ok || q.get("player") !== "1" || q.get("live") === "1" || q.get("preview") === "1" ||
+      !/^AdmiraNeXTiPadPlayer\//.test(request.headers.get("User-Agent") || "")) return result;
+
+  const doc = await result.json();
+  const videos = [...(doc.draft?.items || []), ...(doc.auto || [])].filter(it =>
+    it?.assetType === "video" && /^[a-zA-Z0-9_-]{1,100}$/.test(it.stockId || ""));
+  if (videos.length) {
+    const index = await remember("ios-h264-v1", 30000, async () => {
+      try {
+        const r = await fetch("https://stock.admira.store/stock/ios-h264-v1.json", {
+          cf: {cacheTtl: 30, cacheEverything: true}, signal: AbortSignal.timeout(1500)
+        });
+        const data = r.ok && await r.json();
+        return data?.version === 1 ? data.items : null;
+      } catch { return null; }
+    });
+    for (const it of videos) {
+      const copy = index?.[it.stockId];
+      if (!Number.isSafeInteger(copy?.bytes) || copy.bytes <= 0 ||
+          !Number.isSafeInteger(copy.sourceBytes) || copy.sourceBytes <= 0 ||
+          !["mp4","webm","mov"].includes(copy.ext)) continue;
+      const base = "https://stock.admira.store/stock/" + it.stockId + "/";
+      if (it.asset === base + "asset." + copy.ext + "?v=" + copy.sourceBytes ||
+          it.asset === "https://api.admira.store/stock/asset/" + it.stockId + "?v=" + copy.sourceBytes) {
+        it.asset = base + "asset-h264.mp4?v=" + copy.bytes;
+      }
+    }
+  }
+  const headers = new Headers(result.headers);
+  headers.delete("Content-Length");
+  headers.append("Vary", "User-Agent");
+  return Response.json(doc, {headers});
+}
+
+async function playlistResponse(context){
   const result=await getDraft(context), query=new URL(context.request.url).searchParams;
   if(query.get('effective')!=='1'||!result.ok||!query.get('screen'))return result;
   if (playlistScreen(query.get('screen')) === HOME_SCREEN) return result;
