@@ -101,3 +101,18 @@ test('la carcasa del Duo viaja en ambos sentidos y solo admite los diez identifi
   assert.equal(d.events[0].arg,'azul98');
   assert.equal(d.events[1].state.skin,'azul98');
 });
+
+test('El trackpad solo transporta sobres cifrados de tamaño acotado y se reserva al Duo',async()=>{
+  const packet=Buffer.alloc(64,67).toString('base64');
+  const cmd={action:'pad',kind:'cmd',from:'twin',arg:packet,client:'twinPad1',screen:'iphone-duo'};
+  assert.deepEqual(cleanCommand(cmd),{action:'pad',arg:packet});
+  assert.equal(cleanState({pad:packet}).pad,packet);
+  for(const arg of ['down',null,{},'A'.repeat(516),'p'.repeat(81),'0!'.repeat(48)]){
+    assert.equal(cleanCommand({...cmd,arg}),null);
+    assert.equal(cleanState({pad:arg}).pad,undefined);
+  }
+  assert.equal(cleanCommand({...cmd,from:'duo'}),null);
+  const e=env();
+  assert.equal((await onRequestPost({env:e,request:post(cmd)})).status,202);
+  assert.equal((await onRequestPost({env:e,request:post({...cmd,screen:'iphone14'})})).status,404);
+});

@@ -14,7 +14,11 @@ export const TWIN_SCREENS = Object.freeze(['iphone-duo']);
 export const ACTIONS = Object.freeze(['key', 'next', 'prev', 'togglepause', 'pause', 'resume', 'seek', 'first', 'last',
   'mute', 'unmute', 'stop', 'start', 'win', 'tv', 'info', 'infoclose',
   // Fuente de la tapa del Duo (Carlos, 25-nov-2026, t1383u): player de admira.tv ⇄ Win95 Xperience (admira.live/windows95).
-  'fuente-tv', 'fuente-win95', 'skin', 'layout']);
+  'fuente-tv', 'fuente-win95', 'skin', 'layout', 'pad']);
+// El servicio no recibe la clave ni las coordenadas del trackpad. El Duo solo
+// procesa sobres GCM autenticados dentro de una sesión iniciada en la tapa.
+const padPacket = v => typeof v === 'string' && v.length >= 52 && v.length <= 512 &&
+  v.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(v);
 const SKINS = Object.freeze(['thinkpad','beige95','ibm5150','c64','mac128k','amiga500','azul98','naranja99','titanio01','plataxp']);
 export const SOURCES = Object.freeze(['tv', 'win95']);
 export const ORIGINS = Object.freeze(['https://www.ainimation.studio', 'https://ainimation.studio', 'https://admira.tv', 'https://www.admira.tv']);
@@ -35,6 +39,7 @@ const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi ? v : null;
 export function cleanCommand(b) {
   if (!b || typeof b !== 'object' || !ACTIONS.includes(b.action)) return null;
   let arg = null;
+  if (b.action === 'pad') { if (b.from !== 'twin' || !padPacket(b.arg)) return null; arg=b.arg; }
   if (b.action === 'skin') { if (!SKINS.includes(b.arg)) return null; arg = b.arg; }
   if (b.action === 'layout') { arg = int(b.arg, 0, 1); if (arg === null) return null; }
   if (b.action === 'key') { arg = int(b.arg, 0, 9); if (arg === null) return null; }
@@ -49,6 +54,7 @@ export function cleanState(s) {
     key: int(s.key, 1, 9), index: int(s.index, -1, 10000) ?? -1, total: int(s.total, 0, 10000) ?? 0,
     id: str(s.id, 120), title: str(s.title, 160), time: Number.isFinite(s.time) ? Math.max(0, Math.min(86400, Math.round(s.time * 10) / 10)) : null,
     version: str(s.version, 40),
+    ...(padPacket(s.pad) ? {pad:s.pad} : {}),
     ...(SKINS.includes(s.skin) ? {skin:s.skin} : {}),
     ...(typeof s.fullScreen === 'boolean' ? {fullScreen:s.fullScreen} : {}),
     source: SOURCES.includes(s.source) ? s.source : 'tv',
