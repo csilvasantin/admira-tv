@@ -46,6 +46,7 @@ export function cleanState(s) {
     key: int(s.key, 1, 9), index: int(s.index, -1, 10000) ?? -1, total: int(s.total, 0, 10000) ?? 0,
     id: str(s.id, 120), title: str(s.title, 160), time: Number.isFinite(s.time) ? Math.max(0, Math.min(86400, Math.round(s.time * 10) / 10)) : null,
     version: str(s.version, 40),
+    ...(typeof s.fullScreen === 'boolean' ? {fullScreen:s.fullScreen} : {}),
     source: SOURCES.includes(s.source) ? s.source : 'tv',
   };
 }
