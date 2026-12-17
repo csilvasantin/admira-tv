@@ -75,3 +75,8 @@ test('fuente de la tapa: órdenes fuente-tv / fuente-win95 y estado source acota
   assert.equal(cleanState({ source: 'javascript:' }).source, 'tv');
   assert.equal(cleanState({}).source, 'tv');
 });
+
+test('el Duo comunica únicamente si está a pantalla completa, compatible con versiones sin sensor', () => {
+  for(const fullScreen of [true,false]) assert.equal(cleanState({fullScreen}).fullScreen,fullScreen);
+  for(const fullScreen of [undefined, {}, 'false',1,null]) assert.ok(!('fullScreen' in cleanState({fullScreen})));
+});
