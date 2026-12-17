@@ -416,3 +416,24 @@ test("API: circuito musical protegido, pieza nueva automática, deduplicación y
     assert.deepEqual((await (await get(m.env,q)).json()).auto.map(i=>i.stockId),["new2"]);
   } finally {m.fin();}
 });
+
+test("#iphoneDuo se comparte entre la tapa Win95 y el player completo y conserva identidades independientes", async () => {
+  const items = [pieza("v1",["iphoneduo","portrait","hassabis"]), pieza("v2",["#iphoneDuo","horizontal"]),
+    pieza("v3",["iphone14"]), pieza("v4",["iphoneDuo"],{oculto:true})];
+  const m = mundo({items});
+  try {
+    for (const [screen, expected] of [["iphone-duo",["v2","v1"]], ["virtual-win95-iphone-duo",["v2","v1"]],
+        ["virtual-win95-iphone-duo-2",[]], ["iphone14",["v3"]],["virtual-win95",[]]]) {
+      const r = await get(m.env, "screen="+screen+"&w=768&h=480&circuit=itcrowd-win95");
+      const data = await r.json();
+      assert.equal(data.draft.screen, screen);
+      assert.deepEqual(data.draft.items.map(i=>i.stockId), expected, screen);
+    }
+    items.splice(0,2);
+    forgetMemo();
+    const empty = await (await get(m.env,"screen=virtual-win95-iphone-duo")).json();
+    assert.equal(empty.draft.name, "#iphoneDuo");
+    assert.equal(empty.draft.managedEmpty, true);
+    assert.deepEqual(empty.draft.items, []);
+  } finally {m.fin();}
+});
