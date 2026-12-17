@@ -14,7 +14,8 @@ export const TWIN_SCREENS = Object.freeze(['iphone-duo']);
 export const ACTIONS = Object.freeze(['key', 'next', 'prev', 'togglepause', 'pause', 'resume', 'seek', 'first', 'last',
   'mute', 'unmute', 'stop', 'start', 'win', 'tv', 'info', 'infoclose',
   // Fuente de la tapa del Duo (Carlos, 25-nov-2026, t1383u): player de admira.tv ⇄ Win95 Xperience (admira.live/windows95).
-  'fuente-tv', 'fuente-win95']);
+  'fuente-tv', 'fuente-win95', 'skin', 'layout']);
+const SKINS = Object.freeze(['thinkpad','beige95','ibm5150','c64','mac128k','amiga500','azul98','naranja99','titanio01','plataxp']);
 export const SOURCES = Object.freeze(['tv', 'win95']);
 export const ORIGINS = Object.freeze(['https://www.ainimation.studio', 'https://ainimation.studio', 'https://admira.tv', 'https://www.admira.tv']);
 export const LIMITS = Object.freeze({ body: 2048, cmdPer10s: 40, statePer10s: 40, keepMs: 10 * 60 * 1000, waitMs: 15000, stepMs: 350, batch: 50 });
@@ -34,6 +35,8 @@ const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi ? v : null;
 export function cleanCommand(b) {
   if (!b || typeof b !== 'object' || !ACTIONS.includes(b.action)) return null;
   let arg = null;
+  if (b.action === 'skin') { if (!SKINS.includes(b.arg)) return null; arg = b.arg; }
+  if (b.action === 'layout') { arg = int(b.arg, 0, 1); if (arg === null) return null; }
   if (b.action === 'key') { arg = int(b.arg, 0, 9); if (arg === null) return null; }
   if (b.action === 'seek') { arg = int(b.arg, -600, 600); if (arg === null || arg === 0) return null; }
   return { action: b.action, arg };
@@ -46,6 +49,7 @@ export function cleanState(s) {
     key: int(s.key, 1, 9), index: int(s.index, -1, 10000) ?? -1, total: int(s.total, 0, 10000) ?? 0,
     id: str(s.id, 120), title: str(s.title, 160), time: Number.isFinite(s.time) ? Math.max(0, Math.min(86400, Math.round(s.time * 10) / 10)) : null,
     version: str(s.version, 40),
+    ...(SKINS.includes(s.skin) ? {skin:s.skin} : {}),
     ...(typeof s.fullScreen === 'boolean' ? {fullScreen:s.fullScreen} : {}),
     source: SOURCES.includes(s.source) ? s.source : 'tv',
   };

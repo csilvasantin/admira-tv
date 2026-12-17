@@ -80,3 +80,24 @@ test('el Duo comunica únicamente si está a pantalla completa, compatible con v
   for(const fullScreen of [true,false]) assert.equal(cleanState({fullScreen}).fullScreen,fullScreen);
   for(const fullScreen of [undefined, {}, 'false',1,null]) assert.ok(!('fullScreen' in cleanState({fullScreen})));
 });
+
+test('la carcasa del Duo viaja en ambos sentidos y solo admite los diez identificadores y dos vistas',async()=>{
+  const e=env();
+  for(const arg of ['thinkpad','beige95','ibm5150','c64','mac128k','amiga500','azul98','naranja99','titanio01','plataxp']){
+    assert.deepEqual(cleanCommand({action:'skin',arg}),{action:'skin',arg});
+    assert.equal(cleanState({skin:arg}).skin,arg);
+  }
+  for(const arg of ['foo', 'Azul98', {}, '', null, 6]){
+    assert.equal(cleanCommand({action:'skin',arg}),null);
+    assert.ok(!('skin' in cleanState({skin:arg})));
+  }
+  assert.equal(cleanCommand({action:'layout',arg:2}),null);
+  const base={screen:'iphone-duo',client:'twin4321'};
+  const send=async(body,origin)=>onRequestPost({request:post({...base,...body},origin),env:e});
+  assert.equal((await send({kind:'cmd',from:'twin',action:'skin',arg:'azul98'})).status,202);
+  assert.equal((await send({kind:'state',from:'duo',state:{on:true,skin:'azul98',fullScreen:false}},null)).status,202);
+  const r=await onRequestGet({request:new Request('https://admira.tv/api/twin-sync?screen=iphone-duo&since=0'),env:e});
+  const d=await r.json();
+  assert.equal(d.events[0].arg,'azul98');
+  assert.equal(d.events[1].state.skin,'azul98');
+});
