@@ -337,8 +337,11 @@ async function adminGet(request, env, q, cors, waitUntil) {
 export async function onRequestGet(context) {
   const result = await playlistResponse(context);
   const {request} = context, q = new URL(request.url).searchParams;
-  if (!result.ok || q.get("player") !== "1" || q.get("live") === "1" || q.get("preview") === "1" ||
-      !/^AdmiraNeXTiPadPlayer\//.test(request.headers.get("User-Agent") || "")) return result;
+  // El WKWebView del Duo se identifica por su pantalla y sus dimensiones.
+  // Las dos fuentes necesitan la misma variante compatible para la misma pieza.
+  const duo = fromPlayer(q) && [DUO_SAVER, "iphone-duo"].includes(q.get("screen"));
+  const native = q.get("player") === "1" && /^AdmiraNeXTiPadPlayer\//.test(request.headers.get("User-Agent") || "");
+  if (!result.ok || (!duo && !native) || q.get("live") === "1" || q.get("preview") === "1") return result;
 
   const doc = await result.json();
   const videos = [...(doc.draft?.items || []), ...(doc.auto || [])].filter(it =>

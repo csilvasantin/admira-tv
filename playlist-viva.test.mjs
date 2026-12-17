@@ -437,3 +437,23 @@ test("#iphoneDuo se comparte entre la tapa Win95 y el player completo y conserva
     assert.deepEqual(empty.draft.items, []);
   } finally {m.fin();}
 });
+
+test("El Duo recibe la misma copia H.264 en TV y en el protector de Win95 sin afectar al editor", async () => {
+  const url = "https://stock.admira.store/stock/duo1/asset.mp4?v=10";
+  const m = mundo({items:[pieza("duo1",["iphoneDuo"],{url,bytes:10})]});
+  const read = globalThis.fetch;
+  globalThis.fetch = async (u,...args)=>String(u).endsWith("/ios-h264-v1.json")
+    ? Response.json({version:1,items:{duo1:{ext:"mp4",sourceBytes:10,bytes:15}}}) : read(u,...args);
+  try {
+    for(const screen of ["iphone-duo","virtual-win95-iphone-duo"]){
+      const params = "screen="+screen+"&w=768&h=480";
+      const r = await (await get(m.env, params)).json();
+      assert.equal(r.draft.items[0].stockId,"duo1");
+      assert.equal(r.draft.items[0].asset,url.replace("asset.mp4?v=10","asset-h264.mp4?v=15"));
+      if (screen.startsWith("virtual-")) {
+        const raw = await (await get(m.env, "screen="+screen)).json();
+        assert.equal(raw.draft.items[0].asset,url);
+      }
+    }
+  } finally {m.fin();}
+});
