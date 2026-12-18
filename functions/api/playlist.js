@@ -245,17 +245,30 @@ async function fleetIdentities(env, seen, waitUntil, circuits = [], withFacts = 
 const DUO_SAVER = "virtual-win95-iphone-duo";
 const HOME_SCREEN = "virtual-portada-admira-tv";
 const HOME_TAG = "admira.tv";
-function homePlaylist(stock, saved) {
-  const name = "#" + HOME_TAG;
+const FOLD8_SCREEN = "samsung-galaxy-fold-8-mupi";
+function taggedPlaylist(stock, saved, screen, tag, type) {
+  const name = "#" + tag;
   const tagged = stock.filter(p => /^https:\/\/stock\.admira\.store\/stock\//i.test(p?.url) && Array.isArray(p?.tags) &&
-    p.tags.some(t => String(t).trim().replace(/^#/, "").toLowerCase() === HOME_TAG));
-  const items = resolveContent({ type: "video", all: [HOME_TAG], any: [], none: [],
+    p.tags.some(t => String(t).trim().replace(/^#/, "").toLowerCase() === tag));
+  const items = resolveContent({ type, all: [tag], any: [], none: [],
     limit: 200, matchOrientation: false, seconds: 10 }, tagged, {}, Date.now(), name);
   const durations = new Map(saved.items.map(i => [i.stockId, i.seconds]));
   for (const item of items) item.seconds = durations.get(item.stockId) || item.seconds;
-  return { screen: HOME_SCREEN, playlist: "default", name, items, rev: saved.rev,
+  return { screen, playlist: "default", name, items, rev: saved.rev,
     synthetic: true, tagOnly: true, managedEmpty: !items.length, liveRev: liveRev(items),
-    origin: { live: [{ id: HOME_SCREEN, name }] } };
+    origin: { live: [{ id: screen, name }] } };
+}
+
+function homePlaylist(stock, saved) {
+  return taggedPlaylist(stock, saved, HOME_SCREEN, HOME_TAG, "video");
+}
+
+// El Fold8 gira y se pliega. Una etiqueta explícita conserva la pieza en ambas orientaciones.
+// La programación manual manda. Sin piezas etiquetadas se mantiene el reparto anterior.
+function fold8Playlist(screen, stock, saved) {
+  if (screen !== FOLD8_SCREEN || saved.managed || saved.items.length) return null;
+  const list = taggedPlaylist(stock, saved, screen, "fold8", "visual");
+  return list.items.length ? list : null;
 }
 
 // Lectura de integración del Stock: identidad compacta, listas guardadas y piezas
@@ -281,6 +294,11 @@ export async function stockPlaylistSnapshot(env, waitUntil) {
     f.orientation=(s.tags.find(t=>t.startsWith("orientacion:"))||"").slice(12);
     f.lang=(s.tags.find(t=>t.startsWith("idioma:"))||"").slice(7);
     const propias=deduceScreenTags(f), draft=await readDraft(env,s.screen);
+    const tagged = fold8Playlist(s.screen, stock, draft);
+    if (tagged) {
+      playlists.push({...tagged, manual:[]});
+      return;
+    }
     const excluded=new Set(draft.excludedStockIds||[]);
     const auto=draft.managed&&(draft.managedEmpty||draft.autoMode!=='screen')?[]:addressedContent(stock,f,Date.now(),60,serviceBindings(live.circuits,propias)).filter(item=>!excluded.has(String(item.stockId)));
     const viva=resolveForScreen(live.playlists.filter(p=>p.enabled!==false),applyCircuits(propias,live.circuits),stock,f);
@@ -449,6 +467,10 @@ async function getDraft({ request, env, waitUntil,legacyOnly=false }) {
   if (fromPlayer(q)) {
     const recordar = rememberTags(env, screen, propias, facts);
     try { if (typeof waitUntil === "function") waitUntil(recordar); else await recordar; } catch (_) { await recordar; }
+  }
+  if (screen === FOLD8_SCREEN && !draft.managed && !draft.items.length) {
+    const tagged = fold8Playlist(screen, await loadStock(), draft);
+    if (tagged) return json({ ok:true, draft:tagged, screenTags, routingTags:facts.routingTags || [], auto:[] }, 200, cors);
   }
   // Contenido dirigido a esta pantalla o a su centro por hashtag (#starbucks_paseodegracia_103_pantalla1): se
   // AÑADE a lo que ya tenga, puesto a mano o por playlists vivas, sin repetir pieza.
