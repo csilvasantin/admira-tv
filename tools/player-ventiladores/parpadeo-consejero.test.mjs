@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { vecesPedidas, nuevoParpadeo, debeParpadear, fasesParpadeo, faseApagada, faseEncendida } from './parpadeo-consejero.mjs';
+import { vecesPedidas, nuevoParpadeo, debeParpadear, fasesParpadeo, faseApagada, faseEncendida, pasosOlaBlanca, LUZ_BLANCA } from './parpadeo-consejero.mjs';
 import { rutaDemo } from './demo-previo.mjs';
 import { normalizarEscena } from './escena.mjs';
 
@@ -66,4 +66,24 @@ test('debeParpadear: solo aviso nuevo y reciente', () => {
   assert.ok(!debeParpadear(p, 10000, 12000));
   assert.ok(!debeParpadear(p, 0, 10000 + 61000));
   assert.ok(!debeParpadear(null, 0));
+});
+
+test('nuevoParpadeo siempre asigna ventilador 1 y ola blanca 2→7 con 1 s de delay', () => {
+  const p1 = nuevoParpadeo(5, 1000);
+  assert.equal(p1.ventilador, 1);
+  assert.deepEqual(p1.olaBlanca, { desde: 2, hasta: 7, delayMs: 1000 });
+  assert.deepEqual(pasosOlaBlanca(p1.olaBlanca), [2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(LUZ_BLANCA.colores, [[255, 255, 255]]);
+
+  const p2 = nuevoParpadeo({ veces: 5, ventilador: 3, olaBlanca: { desde: 2, hasta: 7, delayMs: 1000 } }, 2000);
+  assert.equal(p2.ventilador, 1, 'el parpadeo es siempre en el ventilador 1');
+  assert.deepEqual(p2.olaBlanca, { desde: 2, hasta: 7, delayMs: 1000 });
+});
+
+test('rutaDemo con objeto parpadeo guarda ventilador 1 y olaBlanca 2→7 (1000 ms)', async () => {
+  const s = almacen({ deseado: { escena: { ...JOBS, epoch: 0 }, luz: LUZ_05, revision: 100 }, demo: { activa: true, desde: 1, previo: null } });
+  const r = await rutaDemo(s, { accion: 'activar', escena: WOZ, parpadeo: { veces: 5, ventilador: 1, olaBlanca: { desde: 2, hasta: 7, delayMs: 1000 } } }, { ...ctx, ahora: 5000 });
+  assert.equal(r.status, 200);
+  assert.equal(r.cuerpo.deseado.parpadeo.ventilador, 1);
+  assert.deepEqual(r.cuerpo.deseado.parpadeo.olaBlanca, { desde: 2, hasta: 7, delayMs: 1000 });
 });

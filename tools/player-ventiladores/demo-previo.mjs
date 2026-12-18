@@ -79,7 +79,7 @@ export async function rutaDemo(storage, body, { normalizarEscena, informe, usuar
     // para que el puente reciba el aviso (misma escena: no reinicia vídeos). La luz deseada no se toca.
     const veces = vecesPedidas(body.parpadeo);
     if (veces) {
-      const parpadeo = nuevoParpadeo(veces, ahora);
+      const parpadeo = nuevoParpadeo(body.parpadeo, ahora);
       if (deseado === actual) {
         const revision = Math.max(ahora, (Number(actual.revision) || 0) + 1, (Number(informe?.revision) || 0) + 1);
         deseado = { ...actual, revision };

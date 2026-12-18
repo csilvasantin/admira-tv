@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SIDE, isJpeg, mergeConfig, planEscena, escenaDeConfig, renumerar } from './core.mjs';
 import { normalizarEscena, normalizarLuz, luzDe, luzDispositivo, mismoContenido, cablesEcualizador, nivelesEcualizador, piezasLocales } from './escena.mjs';
-import { debeParpadear, fasesParpadeo, faseApagada, faseEncendida, PARPADEO_FASE_MS } from './parpadeo-consejero.mjs';
+import { debeParpadear, fasesParpadeo, faseApagada, faseEncendida, pasosOlaBlanca, LUZ_BLANCA, PARPADEO_FASE_MS, PARPADEO_VENTILADOR_DEFECTO, OLA_BLANCA_DELAY_MS } from './parpadeo-consejero.mjs';
 import { launchChrome, Cdp, openPlayerPage } from './cdp.mjs';
 import { Medios } from './medios.mjs';
 import { cerrarChromesHuerfanos, esFalloDeDevTools } from './huerfanos.mjs';
@@ -546,20 +546,48 @@ async function pintarVentiladores(fase) {
     await controlador.luzPuerto(port, fans.filter(f => f.port === port).length, l).catch(e => log('luz_error', { port, error: e.message }));
   }
 }
+async function pintarUno(n, l) {
+  if (!controlador || !fans.length) return;
+  const f = fans.find(x => x.n === n);
+  if (!f) return;
+  await controlador.luzVentilador(f.port, f.index, l).catch(e => log('luz_error', { fan: f.n, error: e.message }));
+}
 function parpadearConsejero(p) {
   if (parpadeoEnCurso) return parpadeoEnCurso;
   const veces = Number(p?.veces) || 5, ms = Math.max(150, Math.min(1000, Number(p?.ms) || PARPADEO_FASE_MS));
+  const vBlink = Number(p?.ventilador) || PARPADEO_VENTILADOR_DEFECTO;
+  const pasos = pasosOlaBlanca(p?.olaBlanca === undefined ? true : p.olaBlanca);
+  const delayOla = Math.max(100, Math.min(5000, Number(p?.olaBlanca?.delayMs) || OLA_BLANCA_DELAY_MS));
   parpadeoEnCurso = (async () => {
-    log('parpadeo_consejero', { id: p?.id, veces });
+    log('parpadeo_consejero', { id: p?.id, veces, ventilador: vBlink, ola: pasos, delayOla });
     try {
       const luz = estado?.luz ?? null;
-      // Referencia para decidir si empieza apagándose o encendiéndose: la luz del primer ventilador.
-      const fases = fasesParpadeo(luzDe(luz, fans[0]?.n ?? 1, estado?.escena, Date.now()), veces);
-      for (const fase of fases) {
-        if (stopping) break;
-        await pintarVentiladores(fase);
-        await delay(ms);
-      }
+      const propiaBlink = luzDe(luz, vBlink, estado?.escena, Date.now());
+      const fases = fasesParpadeo(propiaBlink, veces);
+      const tareaBlink = (async () => {
+        for (const fase of fases) {
+          if (stopping) break;
+          await pintarUno(vBlink, fase === 'off' ? faseApagada(propiaBlink) : faseEncendida(propiaBlink));
+          await delay(ms);
+        }
+        if (!stopping) await pintarUno(vBlink, propiaBlink);
+      })();
+      const tareaOla = (async () => {
+        if (!pasos.length) return;
+        const ahora = Date.now();
+        for (const n of pasos) {
+          if (stopping) return;
+          await pintarUno(n, faseApagada(luzDe(luz, n, estado?.escena, ahora)));
+        }
+        for (const n of pasos) {
+          if (stopping) return;
+          await delay(delayOla);
+          if (stopping) return;
+          await pintarUno(n, LUZ_BLANCA);
+        }
+        if (!stopping) await delay(delayOla);
+      })();
+      await Promise.all([tareaBlink, tareaOla]);
     } finally {
       luzAplicada.clear();
       await pintarVentiladores(null).catch(() => {});
