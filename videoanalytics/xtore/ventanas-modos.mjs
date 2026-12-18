@@ -372,46 +372,66 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   const fotosReal2Sim = new Map(); // id -> {foto, area, at}
   function capturarFotoReal2Sim(box, kind) {
     if (kind !== 'car' && kind !== 'motorcycle' && kind !== 'bicycle') return null;
-    try {
-      const src = sourceFor();
-      if (!src) return null;
-      const VW = src.videoWidth || src.width, VH = src.videoHeight || src.height;
-      if (!VW || !VH || (src === scene && scene.readyState < 2)) return null;
-      let sx = 0, sy = 0, sw = VW, sh = VH;
-      if (Array.isArray(box) && box.length === 4 && box.every(Number.isFinite) && box[2] > 0 && box[3] > 0) {
-        if (box[2] < 0.38 && box[3] < 0.5) {
-          const frac = Math.min(1, Math.max(box[2] * 3.0, box[3] * 3.0, 0.62));
-          const cx = box[0] + box[2] / 2, cy = box[1] + box[3] / 2;
-          const nx = Math.min(1 - frac, Math.max(0, cx - frac / 2));
-          const ny = Math.min(1 - frac, Math.max(0, cy - frac / 2));
-          sx = nx * VW; sy = ny * VH; sw = frac * VW; sh = frac * VH;
+    // Varias fuentes por si una no está lista: la que usa el Depredador, el <video> de la escena y el lienzo del último fotograma.
+    const fuentes = [];
+    try { const f = sourceFor(); if (f) fuentes.push(f); } catch {}
+    if (scene && !fuentes.includes(scene)) fuentes.push(scene);
+    try { const freeze = $('scene-freeze'); if (freeze && freeze.width > 1 && !fuentes.includes(freeze)) fuentes.push(freeze); } catch {}
+    for (const src of fuentes) {
+      try {
+        const VW = src.videoWidth || src.width, VH = src.videoHeight || src.height;
+        if (!VW || !VH || (src === scene && scene.readyState < 2)) continue;
+        let sx = 0, sy = 0, sw = VW, sh = VH;
+        if (Array.isArray(box) && box.length === 4 && box.every(Number.isFinite) && box[2] > 0 && box[3] > 0) {
+          if (box[2] < 0.38 && box[3] < 0.5) {
+            const frac = Math.min(1, Math.max(box[2] * 3.0, box[3] * 3.0, 0.62));
+            const cx = box[0] + box[2] / 2, cy = box[1] + box[3] / 2;
+            sx = Math.min(1 - frac, Math.max(0, cx - frac / 2)) * VW;
+            sy = Math.min(1 - frac, Math.max(0, cy - frac / 2)) * VH;
+            sw = frac * VW; sh = frac * VH;
+          }
         }
+        // Baja ancho y calidad hasta caber holgadamente (< 75 000 caracteres, por debajo del tope de 120 KB del API).
+        for (const maxW of [480, 400, 320]) {
+          const tw = Math.max(1, Math.min(maxW, Math.round(sw)));
+          const th = Math.max(1, Math.round(tw * (sh / sw)));
+          const cv = document.createElement('canvas');
+          cv.width = tw; cv.height = th;
+          const cx2d = cv.getContext('2d');
+          cx2d.imageSmoothingQuality = 'high';
+          cx2d.drawImage(src, sx, sy, sw, sh, 0, 0, tw, th);
+          for (const q of [0.72, 0.6, 0.48, 0.38]) {
+            const url = cv.toDataURL('image/jpeg', q);
+            if (url && url.startsWith('data:image/jpeg;base64,') && url.length > 1000 && url.length <= 75000) return url;
+          }
+        }
+      } catch (error) {
+        try { console.warn('Real 2 Sim: no se pudo capturar la foto del vehículo', error?.name || error); } catch {}
       }
-      const tw = Math.max(1, Math.min(480, Math.round(sw)));
-      const th = Math.max(1, Math.round(tw * (sh / sw)));
-      const cv = document.createElement('canvas');
-      cv.width = tw; cv.height = th;
-      const cx2d = cv.getContext('2d');
-      cx2d.imageSmoothingQuality = 'high';
-      cx2d.drawImage(src, sx, sy, sw, sh, 0, 0, tw, th);
-      for (const q of [0.72, 0.6, 0.48]) {
-        const url = cv.toDataURL('image/jpeg', q);
-        if (url && url.startsWith('data:image/jpeg;base64,') && url.length <= 75000) return url;
-      }
-    } catch {}
+    }
     return null;
   }
   function guardarFotoReal2Sim(id, box, kind, now, forzar = false) {
     const area = Array.isArray(box) ? (box[2] || 0) * (box[3] || 0) : 0;
     const prev = fotosReal2Sim.get(id);
-    if (!forzar && prev && area <= prev.area * 1.35) return prev.foto;
+    if (!forzar && prev?.foto && area <= prev.area * 1.35) return prev.foto;
     const foto = capturarFotoReal2Sim(box, kind);
     if (foto) {
-      fotosReal2Sim.set(id, {foto, area, at: now});
+      fotosReal2Sim.set(id, {foto, area, at: now, box: Array.isArray(box) ? [...box] : null, kind});
       for (const [k, v] of fotosReal2Sim) if (now - v.at > 90000) fotosReal2Sim.delete(k);
       return foto;
     }
+    if (!prev) fotosReal2Sim.set(id, {foto: null, area, at: now, box: Array.isArray(box) ? [...box] : null, kind});
     return prev?.foto || null;
+  }
+  // En el momento del envío (≈2 s después de la caza) se reintenta la captura si aún no hay foto.
+  function fotoReal2SimDe(id, kind) {
+    const prev = fotosReal2Sim.get(id);
+    if (prev?.foto) return prev.foto;
+    const k = prev?.kind || kind;
+    if (k !== 'car' && k !== 'motorcycle' && k !== 'bicycle') return null;
+    const c = candidates.find(x => x.id === id) || acquired.find(x => x.id === id);
+    return guardarFotoReal2Sim(id, c?.box || prev?.box || null, k, Date.now(), true);
   }
 
   let acquired = []; // objetivos actuales normalizados a la escena [x, y, w, h]
@@ -1107,14 +1127,14 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     // Real 2 Sim (t220u): el objetivo cazado en los últimos 30 s con el Modo Depredador encendido, o null.
     cazado(maxAge = 30000) {
       if (st('depredador').closed || !lastCaught || Date.now() - lastCaught.at > maxAge) return null;
-      return {kind: lastCaught.kind, at: lastCaught.at, id: lastCaught.id, foto: fotosReal2Sim.get(lastCaught.id)?.foto || lastCaught.foto || null, attrs: {...lastCaught.attrs}};
+      return {kind: lastCaught.kind, at: lastCaught.at, id: lastCaught.id, foto: fotoReal2SimDe(lastCaught.id, lastCaught.kind) || lastCaught.foto || null, attrs: {...lastCaught.attrs}};
     },
     depredadorEncendido: () => !st('depredador').closed,
     // Real 2 Sim automático: los atributos actuales de la presa con este id (solo categoría y atributos aproximados).
     cazadoDe(id) {
       const c = candidates.find(x => x.id === id) || acquired.find(x => x.id === id);
-      if (c) { const a = c.attrs || {}; return {kind: claseDe(c), foto: fotosReal2Sim.get(id)?.foto || null, attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}}; }
-      return lastCaught && lastCaught.id === id ? {kind: lastCaught.kind, foto: fotosReal2Sim.get(id)?.foto || lastCaught.foto || null, attrs: {...lastCaught.attrs}} : null;
+      if (c) { const a = c.attrs || {}; return {kind: claseDe(c), foto: fotoReal2SimDe(id, claseDe(c)), attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}}; }
+      return lastCaught && lastCaught.id === id ? {kind: lastCaught.kind, foto: fotoReal2SimDe(id, lastCaught.kind) || lastCaught.foto || null, attrs: {...lastCaught.attrs}} : null;
     },
     destroy() { if (raf) globalThis.cancelAnimationFrame(raf); globalThis.clearInterval(predatorTimer); },
   };
