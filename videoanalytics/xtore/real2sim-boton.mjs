@@ -22,6 +22,8 @@ const CADUCA_MS = 60000;
 // Con Objetivo «Todo» las cazas son frecuentes: como mucho un aviso visible cada 10 s; los envíos siguen sus reglas.
 const PARPADEO_MS = 20000;
 const AVISO_MIN_MS = 10000;
+const FOTO_MAX = 120000;
+const FOTO_RE = /^data:image\/(?:jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 
 export function payloadDe(cazado) {
   if (!cazado || !NOMBRE[cazado.kind]) return null;
@@ -29,6 +31,7 @@ export function payloadDe(cazado) {
   if ((cazado.kind === 'car' || cazado.kind === 'motorcycle')) { if (COLOR[a.color]) out.color = a.color; if (['nuevo', 'medio', 'antiguo'].includes(a.antiguedad)) out.antiguedad = a.antiguedad; }
   if (cazado.kind === 'bicycle' && ['electrica', 'clasica'].includes(a.tipo)) out.tipo = a.tipo;
   if (cazado.kind === 'person' && ['distraido', 'prisa'].includes(a.actitud)) out.actitud = a.actitud;
+  if (typeof cazado.foto === 'string' && cazado.foto.length <= FOTO_MAX && FOTO_RE.test(cazado.foto)) out.foto = cazado.foto;
   return out;
 }
 export function textoDe(p) {
@@ -102,7 +105,8 @@ async function procesar() {
   const vm = globalThis.xtoreVentanasModos;
   const c = vm?.cazadoDe?.bind(vm);
   const cazado = c ? c(item.id) : null;
-  const p = payloadDe(cazado && cazado.kind === item.kind ? cazado : {kind: item.kind, attrs: {}});
+  const base = cazado && cazado.kind === item.kind ? cazado : {kind: item.kind, attrs: {}};
+  const p = payloadDe(base.foto ? base : {...base, foto: item.foto || null});
   if (!p || enviadas.has(item.id)) { if (cola.length) programar(0); return; }
   enviando = true; boton?.classList.add('enviando');
   let status = await post(p);
@@ -114,11 +118,11 @@ async function procesar() {
   else if (!(status >= 200 && status < 300)) avisoFallo('⚠ Real 2 Sim: no se ha podido enviar la presa al parque' + (status ? ' (' + status + ')' : ' (sin conexión)') + '.');
   if (cola.length) programar(0);
 }
-document.addEventListener?.('xtore-depredador-cazado', ev => {
+if (typeof document !== 'undefined') document.addEventListener('xtore-depredador-cazado', ev => {
   if (!activo) return;
   const d = ev.detail || {};
   if (!NOMBRE[d.kind] || d.id == null || enviadas.has(d.id) || cola.some(x => x.id === d.id)) return;
-  cola.push({id: d.id, kind: d.kind, at: Date.now()});
+  cola.push({id: d.id, kind: d.kind, foto: d.foto || null, at: Date.now()});
   while (cola.length > COLA_MAX) cola.shift();
   if (!temporizador && !enviando) programar(ESPERA_ATRIBUTOS_MS);
 });
@@ -131,7 +135,7 @@ boton?.addEventListener('click', async () => {
   const vm = globalThis.xtoreVentanasModos;
   const cazado = vm?.cazado?.();
   if (cazado && cazado.id != null && !enviadas.has(cazado.id)) {
-    cola.push({id: cazado.id, kind: cazado.kind, at: Date.now() - ESPERA_ATRIBUTOS_MS});
+    cola.push({id: cazado.id, kind: cazado.kind, foto: cazado.foto || null, at: Date.now() - ESPERA_ATRIBUTOS_MS});
     decir('Real 2 Sim encendido: cada presa nueva del Depredador se envía sola al parque.');
     if (!temporizador && !enviando) programar(0);
   } else decir(vm?.depredadorEncendido?.() ? 'Real 2 Sim encendido: cada presa nueva del Depredador se envía sola al parque.'

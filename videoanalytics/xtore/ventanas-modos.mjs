@@ -367,6 +367,53 @@ function installVentanasModos({document = globalThis.document, storage = globalT
   // en el mismo sitio (solape) poco después. Además, una misma pista no se anuncia dos veces en 90 s.
   const cazasRecientes = []; // {id, kind, bbox, at}
   const cazaAnunciada = new Map(); // id -> at
+  // Real 2 Sim · foto del vehículo pasando por delante de la Sneaker Store (Carlos, 18-12-2026, t240u).
+  // Solo vehículos (nunca caras de personas). Recorte amplio 16:9 centrado en el vehículo para mostrar contexto de calle.
+  const fotosReal2Sim = new Map(); // id -> {foto, area, at}
+  function capturarFotoReal2Sim(box, kind) {
+    if (kind !== 'car' && kind !== 'motorcycle' && kind !== 'bicycle') return null;
+    try {
+      const src = sourceFor();
+      if (!src) return null;
+      const VW = src.videoWidth || src.width, VH = src.videoHeight || src.height;
+      if (!VW || !VH || (src === scene && scene.readyState < 2)) return null;
+      let sx = 0, sy = 0, sw = VW, sh = VH;
+      if (Array.isArray(box) && box.length === 4 && box.every(Number.isFinite) && box[2] > 0 && box[3] > 0) {
+        if (box[2] < 0.38 && box[3] < 0.5) {
+          const frac = Math.min(1, Math.max(box[2] * 3.0, box[3] * 3.0, 0.62));
+          const cx = box[0] + box[2] / 2, cy = box[1] + box[3] / 2;
+          const nx = Math.min(1 - frac, Math.max(0, cx - frac / 2));
+          const ny = Math.min(1 - frac, Math.max(0, cy - frac / 2));
+          sx = nx * VW; sy = ny * VH; sw = frac * VW; sh = frac * VH;
+        }
+      }
+      const tw = Math.max(1, Math.min(480, Math.round(sw)));
+      const th = Math.max(1, Math.round(tw * (sh / sw)));
+      const cv = document.createElement('canvas');
+      cv.width = tw; cv.height = th;
+      const cx2d = cv.getContext('2d');
+      cx2d.imageSmoothingQuality = 'high';
+      cx2d.drawImage(src, sx, sy, sw, sh, 0, 0, tw, th);
+      for (const q of [0.72, 0.6, 0.48]) {
+        const url = cv.toDataURL('image/jpeg', q);
+        if (url && url.startsWith('data:image/jpeg;base64,') && url.length <= 75000) return url;
+      }
+    } catch {}
+    return null;
+  }
+  function guardarFotoReal2Sim(id, box, kind, now, forzar = false) {
+    const area = Array.isArray(box) ? (box[2] || 0) * (box[3] || 0) : 0;
+    const prev = fotosReal2Sim.get(id);
+    if (!forzar && prev && area <= prev.area * 1.35) return prev.foto;
+    const foto = capturarFotoReal2Sim(box, kind);
+    if (foto) {
+      fotosReal2Sim.set(id, {foto, area, at: now});
+      for (const [k, v] of fotosReal2Sim) if (now - v.at > 90000) fotosReal2Sim.delete(k);
+      return foto;
+    }
+    return prev?.foto || null;
+  }
+
   let acquired = []; // objetivos actuales normalizados a la escena [x, y, w, h]
   let acquiredAt = 0;
 
@@ -410,7 +457,9 @@ function installVentanasModos({document = globalThis.document, storage = globalT
       const best = acquired.reduce((x, y) => (y.box[2] * y.box[3] > x.box[2] * x.box[3] ? y : x));
       const a = best.attrs || {};
       // Real 2 Sim: solo categoría y atributos aproximados; el año de la matrícula se reduce a su franja.
-      lastCaught = {kind: claseDe(best), at: now, id: best.id, attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}};
+      const bestKind = claseDe(best);
+      const bestFoto = guardarFotoReal2Sim(best.id, best.box, bestKind, now, false);
+      lastCaught = {kind: bestKind, at: now, id: best.id, foto: bestFoto, attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}};
     }
     // Real 2 Sim automático (Carlos, 16-12-2026, t224u): cada presa NUEVA del Depredador (primera vez que esta pista queda
     // cazada, igual que su sonido) avisa una sola vez. Quien la envía es real2sim-boton.mjs si el interruptor está encendido.
@@ -425,7 +474,7 @@ function installVentanasModos({document = globalThis.document, storage = globalT
       cazasRecientes.push({id: c.id, kind: claseDe(c), bbox: [...l.bbox], at: now});
       cazaAnunciada.set(c.id, now);
       for (const [id, at] of cazaAnunciada) if (now - at > 90000) cazaAnunciada.delete(id);
-      if (!repetida) document.dispatchEvent(new CustomEvent('xtore-depredador-cazado', {detail: {n: ++cazaSeq, kind: claseDe(c), id: c.id}}));
+      if (!repetida) { const kC = claseDe(c); const fotoC = guardarFotoReal2Sim(c.id, c.box, kC, now, true); document.dispatchEvent(new CustomEvent('xtore-depredador-cazado', {detail: {n: ++cazaSeq, kind: kC, id: c.id, foto: fotoC}})); }
     }
     if (live) scheduleEstimates(now);
     // Otros objetos: siluetas atenuadas.
@@ -1058,14 +1107,14 @@ function installVentanasModos({document = globalThis.document, storage = globalT
     // Real 2 Sim (t220u): el objetivo cazado en los últimos 30 s con el Modo Depredador encendido, o null.
     cazado(maxAge = 30000) {
       if (st('depredador').closed || !lastCaught || Date.now() - lastCaught.at > maxAge) return null;
-      return {kind: lastCaught.kind, at: lastCaught.at, id: lastCaught.id, attrs: {...lastCaught.attrs}};
+      return {kind: lastCaught.kind, at: lastCaught.at, id: lastCaught.id, foto: fotosReal2Sim.get(lastCaught.id)?.foto || lastCaught.foto || null, attrs: {...lastCaught.attrs}};
     },
     depredadorEncendido: () => !st('depredador').closed,
     // Real 2 Sim automático: los atributos actuales de la presa con este id (solo categoría y atributos aproximados).
     cazadoDe(id) {
       const c = candidates.find(x => x.id === id) || acquired.find(x => x.id === id);
-      if (c) { const a = c.attrs || {}; return {kind: claseDe(c), attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}}; }
-      return lastCaught && lastCaught.id === id ? {kind: lastCaught.kind, attrs: {...lastCaught.attrs}} : null;
+      if (c) { const a = c.attrs || {}; return {kind: claseDe(c), foto: fotosReal2Sim.get(id)?.foto || null, attrs: {color: a.color || null, antiguedad: ageBucket(a.year), tipo: a.tipo || null, actitud: a.actitud || null}}; }
+      return lastCaught && lastCaught.id === id ? {kind: lastCaught.kind, foto: fotosReal2Sim.get(id)?.foto || lastCaught.foto || null, attrs: {...lastCaught.attrs}} : null;
     },
     destroy() { if (raf) globalThis.cancelAnimationFrame(raf); globalThis.clearInterval(predatorTimer); },
   };
