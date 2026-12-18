@@ -115,6 +115,16 @@ test('numeración: el puerto 2 de AdmiraNeXT05 sube desde el suelo (5 junto al 4
   assert.deepEqual(mala.fans.map(f => f.n), [1, 2, 3, 4, 5, 6, 7]);
 });
 
+test('numeración de AdmiraNeXT01 (config.json): el 1 es el solitario del puerto 2 y cada número cae donde en el 05 (16-dic-2026)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const cfg = JSON.parse(readFileSync(new URL('./config.json', import.meta.url), 'utf8'));
+  // Cadena del 01: 3 en el puerto 0, 3 en el 1 y 1 en el 2 (numberFans los numera en ese orden).
+  const fans = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [2, 0]].map(([port, index], i) => ({ port, index, n: i + 1 }));
+  const r = renumerar(fans, cfg.numeracion);
+  assert.equal(r.aplicada, true);
+  assert.deepEqual(r.fans.map(f => `${f.n}=${f.port}:${f.index}`), ['1=2:0', '2=1:0', '3=1:1', '4=1:2', '5=0:2', '6=0:1', '7=0:0']);
+});
+
 test('la pantalla no se queda sin señal: reenvío del último fotograma cada mantenerMs (250 por defecto, 100–2000)', () => {
   assert.equal(mergeConfig().mantenerMs, 250);
   assert.equal(mergeConfig({ mantenerMs: 10 }).mantenerMs, 100);
