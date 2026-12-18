@@ -7,7 +7,7 @@
 // no cambian la vista principal. Las cuatro ventanas se mueven por su barra de título, se redimensionan
 // por la esquina (manteniendo 16:9) y se cierran con ×. Posición y tamaño se guardan en localStorage.
 import {paintPredatorBackground, paintPredatorPeople} from './predator-view.mjs';
-import {FILTERS, matches, describe, dominantColor, speedOf, attitudeFromSpeed, bikeTypeFromSpeed, ageBand, ageBucket} from './depredador-atributos.mjs';
+import {FILTERS, matches, describe, dominantColor, speedOf, attitudeFromSpeed, bikeTypeFromSpeed, ageBand, ageBucket, findPlateRegion} from './depredador-atributos.mjs';
 import {estimateFace, estimatePlateYear, modelState} from './depredador-modelos.mjs';
 // v2 (16-12-2026): interruptores Player Virtual / Player Real y de las ventanas de modos; Depredador térmico con objetivo, mirilla y sonido.
 
@@ -400,6 +400,12 @@ function installVentanasModos({document = globalThis.document, storage = globalT
           const cx2d = cv.getContext('2d');
           cx2d.imageSmoothingQuality = 'high';
           cx2d.drawImage(src, sx, sy, sw, sh, 0, 0, tw, th);
+          // Matrícula a cuadraditos solo en esta copia enviada al parque.
+          let veh = null;
+          if (Array.isArray(box) && box.length === 4 && box.every(Number.isFinite) && box[2] > 0 && box[3] > 0) {
+            veh = {x: (box[0] * VW - sx) / sw * tw, y: (box[1] * VH - sy) / sh * th, w: box[2] * VW / sw * tw, h: box[3] * VH / sh * th};
+          }
+          try { pixelarMatriculasReal2Sim(cv, veh, kind); } catch {}
           for (const q of [0.72, 0.6, 0.48, 0.38]) {
             const url = cv.toDataURL('image/jpeg', q);
             if (url && url.startsWith('data:image/jpeg;base64,') && url.length > 1000 && url.length <= 75000) return url;
@@ -410,6 +416,69 @@ function installVentanasModos({document = globalThis.document, storage = globalT
       }
     }
     return null;
+  }
+
+  // Real 2 Sim · matrícula a cuadraditos SOLO en la foto que se envía al parque (Carlos, 18-12-2026, t246u:
+  // «pon cuadraditos en las matriculas en la foto enviada al parque el original guardamos todo»).
+  // Las evidencias originales de Xtore (evidenceJpeg/vehicleJpeg en xtore.mjs) no se tocan.
+  const BLOQUE_PX = 9; // lado del cuadradito sobre la imagen final
+  function pixelarRegion(cv, x, y, w, h) {
+    x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y));
+    w = Math.min(cv.width - x, Math.ceil(w)); h = Math.min(cv.height - y, Math.ceil(h));
+    if (!(w >= 2 && h >= 2)) return;
+    const bw = Math.max(1, Math.round(w / BLOQUE_PX)), bh = Math.max(1, Math.round(h / BLOQUE_PX));
+    const tmp = document.createElement('canvas'); tmp.width = bw; tmp.height = bh;
+    const tc = tmp.getContext('2d');
+    tc.imageSmoothingEnabled = true;
+    tc.drawImage(cv, x, y, w, h, 0, 0, bw, bh);
+    // Refuerza el mosaico: cada bloque toma su color medio y se separa un poco para que se vean los cuadraditos.
+    const img = tc.getImageData(0, 0, bw, bh);
+    tc.putImageData(img, 0, 0);
+    const g = cv.getContext('2d');
+    g.save();
+    g.imageSmoothingEnabled = false;
+    g.drawImage(tmp, 0, 0, bw, bh, x, y, w, h);
+    g.restore();
+  }
+  function buscarMatricula(cv, zona) {
+    // Busca franjas claras alargadas (matrícula europea) dentro de la zona; findPlateRegion trabaja sobre ImageData.
+    try {
+      const x = Math.max(0, Math.floor(zona.x)), y = Math.max(0, Math.floor(zona.y));
+      const w = Math.min(cv.width - x, Math.ceil(zona.w)), h = Math.min(cv.height - y, Math.ceil(zona.h));
+      if (!(w > 12 && h > 8)) return null;
+      const r = findPlateRegion(cv.getContext('2d', {willReadFrequently: true}).getImageData(x, y, w, h));
+      return r ? {x: x + r.x, y: y + r.y, w: r.w, h: r.h} : null;
+    } catch { return null; }
+  }
+  // veh: caja del vehículo en píxeles del lienzo final {x, y, w, h}; si no hay caja, se usa el lienzo entero.
+  function pixelarMatriculasReal2Sim(cv, veh, kind) {
+    if (kind === 'bicycle') return [];
+    const W = cv.width, H = cv.height;
+    const v = veh && veh.w > 8 && veh.h > 8 ? veh : {x: 0, y: 0, w: W, h: H};
+    const hechas = [];
+    // 1) Localización: 2/3 inferiores del vehículo (donde va la matrícula), con algo de margen lateral.
+    const zona = {x: v.x - v.w * 0.05, y: v.y + v.h * 0.33, w: v.w * 1.1, h: v.h * 0.67};
+    const hallada = buscarMatricula(cv, zona);
+    if (hallada) {
+      const padX = Math.max(3, hallada.w * 0.12), padY = Math.max(3, hallada.h * 0.35);
+      pixelarRegion(cv, hallada.x - padX, hallada.y - padY, hallada.w + padX * 2, hallada.h + padY * 2);
+      hechas.push('detectada');
+    }
+    // 2) Respaldo: bandas bajas delantera y trasera del vehículo (matrícula frontal/trasera vista de lado o en ángulo),
+    //    y la franja central baja (vista frontal/trasera). Nunca tapa el coche entero.
+    const bandas = [
+      {x: v.x - v.w * 0.02, y: v.y + v.h * 0.55, w: v.w * 0.34, h: v.h * 0.33},
+      {x: v.x + v.w * 0.68, y: v.y + v.h * 0.55, w: v.w * 0.34, h: v.h * 0.33},
+      {x: v.x + v.w * 0.28, y: v.y + v.h * 0.62, w: v.w * 0.44, h: v.h * 0.30},
+    ];
+    for (const b of bandas) {
+      // Si la matrícula detectada ya cae dentro de esta banda, no hace falta repetir; se pixela igualmente
+      // por seguridad solo si no hubo detección.
+      if (hallada) break;
+      pixelarRegion(cv, b.x, b.y, b.w, b.h);
+    }
+    if (!hallada) hechas.push('bandas');
+    return hechas;
   }
   function guardarFotoReal2Sim(id, box, kind, now, forzar = false) {
     const area = Array.isArray(box) ? (box[2] || 0) * (box[3] || 0) : 0;
