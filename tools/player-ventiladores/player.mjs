@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SIDE, isJpeg, mergeConfig, planEscena, escenaDeConfig, renumerar } from './core.mjs';
 import { normalizarEscena, normalizarLuz, luzDe, luzDispositivo, mismoContenido, cablesEcualizador, nivelesEcualizador, piezasLocales } from './escena.mjs';
+import { debeParpadear, fasesParpadeo, faseApagada, faseEncendida, PARPADEO_FASE_MS } from './parpadeo-consejero.mjs';
 import { launchChrome, Cdp, openPlayerPage } from './cdp.mjs';
 import { Medios } from './medios.mjs';
 import { cerrarChromesHuerfanos, esFalloDeDevTools } from './huerfanos.mjs';
@@ -527,6 +528,59 @@ setInterval(() => {
   if (['secuencia', 'inquilinos'].includes(estado?.escena?.modo) || (estado?.luz?.sigueVideo && estado.escena.modo === 'sincro')) aplicarLuz();
 }, 250).unref();
 
+// Parpadeo al cambiar de consejero (Carlos, 18-dic-2026): 5 parpadeos de las luces de los 7 ventiladores con pantalla,
+// hechos aquí en local, y al acabar cada uno vuelve a SU luz (la que le toca según estado.luz y la escena).
+// No toca estado.json, ni la escena, ni las otras luces de la caja (Strimer, Galahad).
+let ultimoParpadeo = null, parpadeoEnCurso = null;
+async function pintarVentiladores(fase) {
+  if (!controlador || !fans.length) return;
+  const luz = estado?.luz ?? null;
+  const ahora = Date.now(), respirar = new Map();
+  for (const f of fans) {
+    const propia = luzDe(luz, f.n, estado?.escena, ahora);
+    const l = fase === 'off' ? faseApagada(propia) : fase === 'on' ? faseEncendida(propia) : propia;
+    if (fase === null && l.efecto === 'respirar') { respirar.set(f.port, l); continue; }
+    await controlador.luzVentilador(f.port, f.index, l).catch(e => log('luz_error', { fan: f.n, error: e.message }));
+  }
+  for (const [port, l] of respirar) {
+    await controlador.luzPuerto(port, fans.filter(f => f.port === port).length, l).catch(e => log('luz_error', { port, error: e.message }));
+  }
+}
+function parpadearConsejero(p) {
+  if (parpadeoEnCurso) return parpadeoEnCurso;
+  const veces = Number(p?.veces) || 5, ms = Math.max(150, Math.min(1000, Number(p?.ms) || PARPADEO_FASE_MS));
+  parpadeoEnCurso = (async () => {
+    log('parpadeo_consejero', { id: p?.id, veces });
+    try {
+      const luz = estado?.luz ?? null;
+      // Referencia para decidir si empieza apagándose o encendiéndose: la luz del primer ventilador.
+      const fases = fasesParpadeo(luzDe(luz, fans[0]?.n ?? 1, estado?.escena, Date.now()), veces);
+      for (const fase of fases) {
+        if (stopping) break;
+        await pintarVentiladores(fase);
+        await delay(ms);
+      }
+    } finally {
+      luzAplicada.clear();
+      await pintarVentiladores(null).catch(() => {});
+      await aplicarLuz().catch(() => {});
+      parpadeoEnCurso = null;
+    }
+  })();
+  return parpadeoEnCurso;
+}
+function mirarParpadeo(deseado) {
+  const p = deseado?.parpadeo;
+  if (ultimoParpadeo === null) {
+    // Arranque del puente: lo que ya hubiera en la nube no se reproduce.
+    ultimoParpadeo = p ? Number(p.id) || 0 : 0;
+    return;
+  }
+  if (!debeParpadear(p, ultimoParpadeo)) return;
+  ultimoParpadeo = Number(p.id);
+  parpadearConsejero(p);
+}
+
 // ── Nube: el gemelo de admira.store/supercomputer ──────────────────────────────
 // Cada 3 s: informe + miniaturas (400×400, JPEG calidad 40) → nube; la respuesta trae la escena y la luz deseadas.
 async function claveNube() {
@@ -553,6 +607,7 @@ async function tickNube() {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const d = await r.json();
     nube = { activa: true, ok: true, at: Date.now(), error: '' };
+    mirarParpadeo(d.deseado);
     const rev = Number(d.deseado?.revision) || 0;
     if (rev > (estado.revision || 0) && rev !== nubeAplicando.revision && Date.now() >= nubeAplicando.reintentoDesde) {
       nubeAplicando.revision = rev;

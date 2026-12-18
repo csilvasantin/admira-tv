@@ -51,6 +51,8 @@ export function resumenDemo(guardado) {
 
 export const pausaAutomatico = (guardado, ahora) => !!guardado?.activa && ahora - (guardado.desde || 0) < DEMO_PAUSA_AUTOMATICO_MS;
 
+import { vecesPedidas, nuevoParpadeo } from './parpadeo-consejero.mjs';
+
 // POST /demo del Worker (lo llama la función de admira.store solo con el pase «consejo»; ver admira-store).
 //   { accion:'activar', escena:{…} }          → guarda la escena de ahora (si no hay instantánea) y pone la de la demo
 //   { accion:'desactivar', previo?, demo? }   → vuelve a la escena guardada (previo/demo = lo del navegador, solo si el servidor no tiene y siguen en la demo)
@@ -71,7 +73,20 @@ export async function rutaDemo(storage, body, { normalizarEscena, informe, usuar
     const demo = { ...normalizarEscena(body.escena, 7), epoch: 0 };
     const p = activar({ actual: actual.escena || null, demo, guardado, ahora, por: usuario });
     await storage.put('demo', p.guardar);
-    const deseado = mismaEscena(actual.escena, demo) ? actual : await poner(p.aplicar);
+    let deseado = mismaEscena(actual.escena, demo) ? actual : await poner(p.aplicar);
+    // 18-dic-2026 (Carlos): al cambiar de consejero, 5 parpadeos de las luces. Solo si el Win95 lo pide (parpadeo:5);
+    // la rotación y lo que aprende el consejero no lo mandan. Si la escena ya era esa, se sube la revisión igualmente
+    // para que el puente reciba el aviso (misma escena: no reinicia vídeos). La luz deseada no se toca.
+    const veces = vecesPedidas(body.parpadeo);
+    if (veces) {
+      const parpadeo = nuevoParpadeo(veces, ahora);
+      if (deseado === actual) {
+        const revision = Math.max(ahora, (Number(actual.revision) || 0) + 1, (Number(informe?.revision) || 0) + 1);
+        deseado = { ...actual, revision };
+      }
+      deseado = { ...deseado, parpadeo };
+      await storage.put('deseado', deseado);
+    }
     return { status: 200, cuerpo: { ok: true, resultado: p.resultado, demo: resumenDemo(p.guardar), deseado } };
   }
   const previoCliente = body.previo && typeof body.previo === 'object' ? body.previo : null;
