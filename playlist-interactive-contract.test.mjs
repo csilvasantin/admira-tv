@@ -21,6 +21,14 @@ const play = section('async function play(i, forced)', '// antes de cada nuevo c
 // editorialSec is a standalone function; its next declaration can change independently.
 const editorial = canal.match(/function editorialSec\([\s\S]*?\n\}/)[0];
 const cache = canal.match(/^function cacheable\(.*$/m)[0];
+// Exercise the current channel's actual iframe builder, priority queue and helpers.
+// The fixture only stubs peripheral UI, network and inactive scheduler state.
+const frameBuilder = canal.match(/const stockInteractiveStyle=[\s\S]*?function stockInteractiveFrame\(it\)\{[\s\S]*?\n\}/)[0];
+const priority = section('function orderImportQueue()', 'function receiveImportPriority(');
+const fills = canal.match(/^function _extendedFills\(.*$/m)[0];
+const coffeeItem = canal.match(/^function coffeeItem\(.*$/m)[0];
+const pausedNotice = canal.match(/^function pausedNotice\(.*$/m)[0];
+const xpDuration = section('const INTER_MIN=', 'function applyXperienciaPayment(');
 
 function playerFixture(body, mode = 'default') {
   const made = [], turns = [], calls = [], nodes = new Map();
@@ -28,12 +36,15 @@ function playerFixture(body, mode = 'default') {
     if (!nodes.has(id)) nodes.set(id, { style: {}, textContent: '', classList: { remove() {} } });
     return nodes.get(id);
   };
-  const stage = { children: [], appendChild(n) { this.children.push(n); }, querySelector() { return null; },
+  const stage = { children: [], appendChild(n) { this.children.push(n); }, querySelector(selector) { return this.children.find(n => selector.split(',').includes(n.tagName.toLowerCase())) || null; },
     set innerHTML(v) { this.children = []; this.html = v; }, get innerHTML() { return this.html || ''; } };
   const c = {
-    URLSearchParams, Date, Math, Number, String, Set, encodeURIComponent,
+    URL, URLSearchParams, AbortSignal, Date, Math, Number, String, Set, encodeURIComponent,
+    window: {}, HOME_PREVIEW: false, importPriorityState: null, priorityList: null,
+    _sdLock: null, activeScheduledStockFrame: null, _streamOnly: new Set(),
+    coffeeTransitions: { clear() {} },
     document: { body: { classList: { remove() {} } }, createElement(tag) {
-      const el = { tagName: tag.toUpperCase(), style: {}, attributes: {},
+      const el = { tagName: tag.toUpperCase(), contentWindow: tag === 'iframe' ? {} : undefined, style: {}, attributes: {},
         setAttribute(k, v) { this.attributes[k] = v; }, addEventListener() {} };
       made.push(el); return el;
     } }, $: node, stage, nowEl: node('now'), metaEl: node('meta'), bar: node('bar'),
@@ -50,13 +61,13 @@ function playerFixture(body, mode = 'default') {
     cachedSrc: async () => null, firstCachedFrom() { throw Error('HTML must not wait for disk cache'); },
     itemAR: () => 16 / 9, fitMupi() {}, emitFrameState() {}, localInfoSet() {},
     normTag: t => String(t).toLowerCase(), previewBadge() {}, setLive() {}, gridBadge() {},
-    signagePlaylistPush() {}, clearTimeout() {}, setTimeout() {},
+    signagePlaylistPush() {}, flashCli() {}, clearTimeout() {}, setTimeout() {},
     startAdv: ms => turns.push(ms),
     fetch: async url => { calls.push(String(url)); return { ok: true, json: async () => body.current || body }; },
     rebuild() { c.playlist = (mode === 'preview' ? c.PREVIEW.items : mode === 'grid' ? c.gridInjected : c.DEFAULT_DRAFT.items).slice(); },
   };
   vm.createContext(c);
-  vm.runInContext([kinds, helper, cache, editorial, loadDefault, loadPreview, loadGrid, play].join('\n'), c);
+  vm.runInContext([kinds, helper, cache, editorial, frameBuilder, priority, fills, coffeeItem, pausedNotice, xpDuration, loadDefault, loadPreview, loadGrid, play].join('\n'), c);
   return { c, made, turns, calls };
 }
 
@@ -135,10 +146,35 @@ test('existing media aliases and HTTPS validation remain intact', async () => {
   for (const [type, expected] of [['animation', 'video'], ['music', 'audio'], ['locucion', 'audio'], ['image', 'image'], ['unknown', 'image'], ['constructor', 'image']]) {
     const piece = limpiarPieza({ asset: ASSET, type });
     assert.equal(piece.assetType, expected);
-    const f = playerFixture({ draft: { items: [piece] } });
+    const f = playerFixture({ ok: true, draft: { items: [piece] } });
     await f.c.loadDefaultDraft();
     assert.equal(f.c.playlist[0].type, expected);
   }
   assert.equal(limpiarPieza({ asset: 'javascript:alert(1)', type: 'interactive' }), null);
   assert.equal((await write(storage(), [{ asset: 'http://insecure.example/cola.html', type: 'interactive' }])).status, 400);
+});
+
+
+test('Director version change mounts exact HTML, trusts only the active iframe and restores the previous asset', async () => {
+  const original = { id: 'director-demo', stockId: 'director-demo', assetType: 'interactive', asset: ASSET, seconds: 25 };
+  const next = { ...original, asset: 'https://stock.admira.store/stock/cola-v2/asset.html' };
+  const body = { current: { ok: true, draft: { items: [original] } } };
+  const f = playerFixture(body);
+  await f.c.loadDefaultDraft(); await f.c.play(0);
+  assertInteractive(f);
+  const old = f.made.at(-1);
+  body.current.draft.items = [next];
+  await f.c.loadDefaultDraft(); await f.c.play(0);
+  assertInteractive(f, next.asset);
+  const active = f.made.at(-1);
+  assert.notEqual(active, old);
+  f.c.applyXperienciaDuration({ source: old.contentWindow, data: { seconds: 120 } });
+  assert.equal(f.turns.at(-1), 25000, 'old document cannot extend the current slot');
+  f.c.applyXperienciaDuration({ source: active.contentWindow, data: { seconds: 120 } });
+  assert.equal(f.turns.at(-1), 120000, 'active Director document announces its duration');
+  body.current.draft.items = [original];
+  await f.c.loadDefaultDraft(); await f.c.play(0);
+  assertInteractive(f);
+  assert.notEqual(f.made.at(-1), active, 'restoring loads a fresh instance of the previous version');
+  assert.equal(f.c.stage.children.length, 1, 'no stale overlay remains');
 });
