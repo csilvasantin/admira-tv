@@ -24,7 +24,7 @@
 // Ahora cada publicación cambia este literal → el navegador ve que sw.js ha
 // cambiado → install + activate → la despensa vieja se tira entera.
 // Lo mantiene al día ./deploy.sh, que ABORTA si no coincide con el sello.
-const CACHE = 'admira-shell-v.21.12.2026.r10.21:28';
+const CACHE = 'admira-shell-v.21.12.2026.r11.21:41';
 
 // Shell del canal: la HTML canónica + sus assets críticos same-origin.
 const SHELL = [
