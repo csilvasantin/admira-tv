@@ -1,0 +1,245 @@
+{
+  "callao-eci": {
+    "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
+    "heading": 120,
+    "pitch": 20,
+    "fov": 90,
+    "width": 1280,
+    "height": 720,
+    "points": [
+      [
+        630,
+        328
+      ],
+      [
+        682,
+        338
+      ],
+      [
+        683,
+        476
+      ],
+      [
+        630,
+        470
+      ]
+    ],
+    "imageDate": "2025-05"
+  },
+  "callao-fnac": {
+    "pano": "6WwMpgKoMc6l0kIKtGz76w",
+    "heading": 165,
+    "pitch": 20,
+    "fov": 90,
+    "width": 1280,
+    "height": 720,
+    "points": [
+      [
+        502,
+        289
+      ],
+      [
+        537,
+        294
+      ],
+      [
+        522,
+        481
+      ],
+      [
+        482,
+        481
+      ]
+    ],
+    "imageDate": "2025-05"
+  },
+  "callao-cines": {
+    "pano": "nRbBW__sXBEelt45n_DouQ",
+    "heading": 320,
+    "pitch": 30,
+    "fov": 90,
+    "width": 1280,
+    "height": 720,
+    "points": [
+      [
+        748,
+        356
+      ],
+      [
+        810,
+        384
+      ],
+      [
+        834,
+        475
+      ],
+      [
+        770,
+        462
+      ]
+    ],
+    "imageDate": "2025-05"
+  },
+  "callao-granvia": {
+    "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
+    "heading": 225,
+    "pitch": 30,
+    "fov": 75,
+    "width": 1280,
+    "height": 720,
+    "points": [
+      [
+        697,
+        215
+      ],
+      [
+        864,
+        320
+      ],
+      [
+        910,
+        514
+      ],
+      [
+        715,
+        463
+      ]
+    ],
+    "imageDate": "2025-05"
+  },
+  "callao-prensa": {
+    "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
+    "heading": 22,
+    "pitch": 7,
+    "fov": 45,
+    "width": 1280,
+    "height": 720,
+    "points": [
+      [
+        727,
+        319
+      ],
+      [
+        1033,
+        336
+      ],
+      [
+        1033,
+        374
+      ],
+      [
+        726,
+        369
+      ]
+    ],
+    "imageDate": "2025-05"
+  },
+  "callao-prensa-oeste": {
+    "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
+    "heading": 22,
+    "pitch": 7,
+    "fov": 45,
+    "width": 1280,
+    "height": 720,
+    "points": [
+      [
+        693,
+        333
+      ],
+      [
+        726,
+        319
+      ],
+      [
+        726,
+        369
+      ],
+      [
+        694,
+        377
+      ]
+    ],
+    "imageDate": "2025-05"
+  },
+  "callao-taquilla-oeste": {
+    "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
+    "heading": 22,
+    "pitch": 7,
+    "fov": 45,
+    "width": 1280,
+    "height": 720,
+    "points": [
+      [
+        699,
+        382
+      ],
+      [
+        771,
+        382
+      ],
+      [
+        772,
+        441
+      ],
+      [
+        699,
+        446
+      ]
+    ],
+    "imageDate": "2025-05"
+  },
+  "callao-taquilla-este": {
+    "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
+    "heading": 22,
+    "pitch": 7,
+    "fov": 45,
+    "width": 1280,
+    "height": 720,
+    "points": [
+      [
+        915,
+        385
+      ],
+      [
+        980,
+        385
+      ],
+      [
+        981,
+        443
+      ],
+      [
+        915,
+        441
+      ]
+    ],
+    "imageDate": "2025-05"
+  },
+  "callao-prensa-este": {
+    "pano": "oJNVPM5LsMUEMDU2D7d27A",
+    "heading": 305,
+    "pitch": 15,
+    "fov": 75,
+    "width": 1280,
+    "height": 720,
+    "points": [
+      [
+        556,
+        248
+      ],
+      [
+        710,
+        285
+      ],
+      [
+        714,
+        364
+      ],
+      [
+        553,
+        340
+      ]
+    ],
+    "imageDate": "2022-03"
+  }
+}

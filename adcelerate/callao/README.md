@@ -1,0 +1,40 @@
+# Callao · Google Street View y pantallas del gemelo
+
+Entrada: https://admira.tv/adcelerate/callao/. La aplicación CallaoCityLights de Win95 conserva las fotos y los enlaces a Unreal y añade esta plaza real.
+
+Reutiliza la navegación por conexiones reales (`demo/best/street-walk.js`), el player local (`screen-player.js`) y el modelo óptico (`demo/js/dooh-surfaces.js`) de CanalKiosk. La homografía de `mapping.js` es el mismo cálculo de cuatro esquinas del renderer de CanalKiosk. No se modifica el circuito de Barcelona.
+
+## Las nueve superficies
+
+| Nº | Superficie del gemelo | Contenido existente |
+|---|---|---|
+| 01 | El Corte Inglés | #CallaoECI |
+| 02 | Fnac | #callaoFNAC |
+| 03 | Cines Callao, plaza | #callaoCines |
+| 04 | Cines Callao, Gran Vía | #callaoGranVia |
+| 05 | Palacio de la Prensa, marquesina | #callaoPalacioPrensa |
+| 06 | Lateral oeste de marquesina | misma playlist de la marquesina |
+| 07 | Lateral este de marquesina | misma playlist de la marquesina |
+| 08 | Taquilla oeste | #callaoTaquillaOeste |
+| 09 | Taquilla este | #callaoTaquillaEste |
+
+Los identificadores `callao-*` y `virtual-callao-*` son los del visor. Las caras 06/07 se nombran localmente por su orientación; no se inventan dos hashtags nuevos. Las nueve caras de la maqueta no se presentan como nueve contratos, pantallas LED comerciales independientes ni inventario certificado del operador.
+
+La lectura es exclusivamente GET `/api/emision?screen=virtual-callao-…&tag=…`. Sólo se reproduce una decisión de hashtag coincidente. Si falta contenido se muestra ese estado, sin tomar la parrilla de Barcelona ni piezas ajenas del Stock. Refresco cada minuto sin reiniciar una playlist que no haya cambiado. Los vídeos conservan su relación de aspecto. Los controles no envían órdenes, latidos ni cambios de playlist a equipos físicos. No hay audiencia conectada ni se atribuyen afluencias de Gràcia a Callao.
+
+## Calibración y procedencia
+
+Medición manual de las esquinas visibles en Google Maps, 21-dic-2026. `measurements.json` conserva panorama, fecha fotográfica, encuadre, tamaño del visor y píxeles medidos; `surfaces.js` contiene sus rayos angulares, calculados con `DoohSurfaces.unproject`. Es una calibración visual de demostración, no una medición topográfica. Las superposiciones sólo aparecen en su panorama exacto y desaparecen al caminar a otro. La fecha visible se obtiene del panorama activo, no del documento.
+
+- [Punto norte de la plaza, mayo de 2025](https://www.google.com/maps/@?api=1&map_action=pano&pano=Xp-W2Sg8aqWnAyiw6uV6hA&heading=22&pitch=7&fov=45): ECI, Gran Vía, frente y oeste de Prensa, taquillas.
+- [Punto central, mayo de 2025](https://www.google.com/maps/@?api=1&map_action=pano&pano=6WwMpgKoMc6l0kIKtGz76w&heading=165&pitch=20&fov=90): Fnac.
+- [Punto sur, mayo de 2025](https://www.google.com/maps/@?api=1&map_action=pano&pano=nRbBW__sXBEelt45n_DouQ&heading=320&pitch=30&fov=90): Cines, fachada de la plaza.
+- [Miguel Moya, marzo de 2022](https://www.google.com/maps/@?api=1&map_action=pano&pano=oJNVPM5LsMUEMDU2D7d27A&heading=305&pitch=15&fov=75): lateral este de Prensa. Su fecha diferente se muestra al entrar.
+
+Google sirve las imágenes y su atribución en vivo. No se almacenan fotografías, teselas o capturas de Google en el repositorio. El visor usa la clave de navegador compartida ya existente, sin cambiar sus restricciones. `?cal=1` muestra un panel de medición manual: encuadre visible, cuatro clics TL/TR/BR/BL y rayos resultantes; no escribe en el servidor.
+
+El botón de recorrido cambia explícitamente entre encuadres calibrados y espera la llegada real antes de contar nueve segundos. No representa desplazamientos a pie entre esos puntos. Para caminar se usan las flechas y conexiones nativas de Google. Arrastrar, usar rueda, cambiar pantalla o salir de la pestaña cancela el recorrido. La atribución inferior queda fuera de la capa de emisión.
+
+Referencia sobre las dos fachadas de Cines Callao: [Callao City Lights](https://callaocitylights.es/conoce-callao-city-lights/). El alcance de esta integración es toda la plaza de la demo, incluyendo Fnac, ECI y Prensa; no los quince soportes del circuito comercial de Gran Vía.
+
+Pruebas: `node --test adcelerate/callao/tests/*.test.cjs` y las pruebas compartidas de StreetWalk/ScreenPlayer. Verificación visual pendiente de registrar tras el despliegue; localhost no es un referrer permitido de la clave compartida.
