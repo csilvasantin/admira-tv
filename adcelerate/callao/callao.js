@@ -19,7 +19,7 @@ function jumpTo(pano,pov){walk.setSite({homePano:pano,homePov:pov});return walk.
 function navigate(s){
  if(!panorama||!walk){status('Espera a que termine de cargar la plaza.');return Promise.resolve(false)}
  if(!s.pano||!s.corners){status(s.label+' · superficie pendiente de calibración; se conserva en el inventario de la demo.');return Promise.resolve(false)}
- selected=s;screenSelect.value=s.id;const generation=++focusGeneration;
+ selected=s;screenSelect.value=s.id;renderMediaStatus();const generation=++focusGeneration;
  const pov=DoohSurfaces.fit(s,innerWidth,innerHeight,{top:220,bottom:95,side:80});
  panorama.setPov({heading:pov.heading,pitch:pov.pitch});panorama.setZoom(pov.zoom);
  if(panorama.getPano()!==s.pano||walk.getState().status==='error')jumpTo(s.pano,pov);
