@@ -1,0 +1,134 @@
+{
+  "tipo": "plantilla-editorial-callao-4d",
+  "version": 1,
+  "titulo": "CallaoCityLight 4D",
+  "fecha_documento": "2026-12-21",
+  "base_visor_commit": "812771fccbe21c8479aa062567f5cc35830b820b",
+  "estado": "borrador-para-revision",
+  "activar": false,
+  "importable_en_api": false,
+  "nota": "Documento editorial. El visor no lo carga. No contiene asignaciones activas ni modifica Stock, playlists o equipos.",
+  "referencia_catalogo_studio": "https://github.com/csilvasantin/admira-studio/pull/207",
+  "protegidas": [
+    { "superficie": "callao-eci", "pantalla": "virtual-callao-eci", "hashtag": "CallaoECI", "accion": "conservar-emision" },
+    { "superficie": "callao-fnac", "pantalla": "virtual-callao-fnac", "hashtag": "callaoFNAC", "accion": "conservar-emision" }
+  ],
+  "superficies": [
+    {
+      "id": "callao-cines",
+      "pantalla": "virtual-callao-cines",
+      "nombre": "Cines Callao · plaza",
+      "hashtag": "callaoCines",
+      "lienzo_demo_px": [1696, 1664],
+      "grupo": "cines-plaza",
+      "formato_studio": "callao-city-lights-cines-callao-plaza"
+    },
+    {
+      "id": "callao-granvia",
+      "pantalla": "virtual-callao-granvia",
+      "nombre": "Cines Callao · Gran Vía",
+      "hashtag": "callaoGranVia",
+      "lienzo_demo_px": [2144, 1664],
+      "grupo": "cines-granvia",
+      "formato_studio": "callao-city-lights-cines-callao-gran-via"
+    },
+    {
+      "id": "callao-prensa",
+      "pantalla": "virtual-callao-prensa",
+      "nombre": "Palacio de la Prensa · marquesina",
+      "hashtag": "callaoPalacioPrensa",
+      "lienzo_demo_px": [1920, 360],
+      "grupo": "prensa-marquesina",
+      "formato_studio": null
+    },
+    {
+      "id": "callao-prensa-oeste",
+      "pantalla": "virtual-callao-prensa-oeste",
+      "nombre": "Palacio de la Prensa · lateral oeste",
+      "hashtag": "callaoPalacioPrensa",
+      "lienzo_demo_px": [640, 360],
+      "grupo": "prensa-marquesina",
+      "formato_studio": null
+    },
+    {
+      "id": "callao-prensa-este",
+      "pantalla": "virtual-callao-prensa-este",
+      "nombre": "Palacio de la Prensa · lateral este",
+      "hashtag": "callaoPalacioPrensa",
+      "lienzo_demo_px": [640, 360],
+      "grupo": "prensa-marquesina",
+      "formato_studio": null
+    },
+    {
+      "id": "callao-taquilla-oeste",
+      "pantalla": "virtual-callao-taquilla-oeste",
+      "nombre": "Palacio de la Prensa · taquilla oeste",
+      "hashtag": "callaoTaquillaOeste",
+      "lienzo_demo_px": [1080, 1200],
+      "grupo": "taquilla-oeste",
+      "formato_studio": null
+    },
+    {
+      "id": "callao-taquilla-este",
+      "pantalla": "virtual-callao-taquilla-este",
+      "nombre": "Palacio de la Prensa · taquilla este",
+      "hashtag": "callaoTaquillaEste",
+      "lienzo_demo_px": [1080, 1200],
+      "grupo": "taquilla-este",
+      "formato_studio": null
+    }
+  ],
+  "grupos": [
+    {
+      "id": "cines-plaza", "hashtag": "callaoCines",
+      "intencion_creativa": "Identidad Admira, movimiento y profundidad adaptados a la fachada de la plaza.",
+      "stock_por_bloque": { "apertura": null, "demostracion": null, "cierre": null }
+    },
+    {
+      "id": "cines-granvia", "hashtag": "callaoGranVia",
+      "intencion_creativa": "La misma identidad en una composicion adaptada a la fachada mas ancha.",
+      "stock_por_bloque": { "apertura": null, "demostracion": null, "cierre": null }
+    },
+    {
+      "id": "prensa-marquesina", "hashtag": "callaoPalacioPrensa",
+      "intencion_creativa": "Una sola fuente compartida: marca y motivos grandes legibles en el frente y los dos laterales, sin mural dividido.",
+      "stock_por_bloque": { "apertura": null, "demostracion": null, "cierre": null }
+    },
+    {
+      "id": "taquilla-oeste", "hashtag": "callaoTaquillaOeste",
+      "intencion_creativa": "Identidad vertical y detalle de la propuesta con cierre breve.",
+      "stock_por_bloque": { "apertura": null, "demostracion": null, "cierre": null }
+    },
+    {
+      "id": "taquilla-este", "hashtag": "callaoTaquillaEste",
+      "intencion_creativa": "Identidad vertical y detalle complementario; sin asumir sincronizacion con la otra taquilla.",
+      "stock_por_bloque": { "apertura": null, "demostracion": null, "cierre": null }
+    }
+  ],
+  "programacion_propuesta": {
+    "zona_horaria": "Europe/Madrid",
+    "fecha_desde": null,
+    "fecha_hasta": null,
+    "dias": null,
+    "franjas": [],
+    "ejemplo_bucle": {
+      "aprobado": false,
+      "duracion_total_s": 30,
+      "offsets_relativos_no_horarios": true,
+      "sincronizacion_entre_grupos": false,
+      "bloques": [
+        { "id": "apertura", "desde_s": 0, "duracion_propuesta_s": 10 },
+        { "id": "demostracion", "desde_s": 10, "duracion_propuesta_s": 10 },
+        { "id": "cierre", "desde_s": 20, "duracion_propuesta_s": 10 }
+      ]
+    }
+  },
+  "revision": {
+    "aprobado_por": null,
+    "fecha_aprobacion": null,
+    "derechos_comprobados": false,
+    "siete_vistas_revisadas": false,
+    "fuente_compartida_prensa_revisada": false,
+    "emision_eci_fnac_preservada_tras_activacion": null
+  }
+}
