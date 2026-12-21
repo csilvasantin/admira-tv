@@ -13,13 +13,16 @@ for(const s of inventory.all){
 }
 function status(text){$('status').textContent=text}
 function cancelTour(){++tourGeneration;clearTimeout(tourTimer);tourTimer=null;$('tour').setAttribute('aria-pressed','false');$('tour').textContent='▶ Recorrer pantallas'}
+// Explicit catalogue visits are returns, not walking links. Re-seeding also
+// invalidates a pending hop; StreetWalk must not invent a neighbouring connection.
+function jumpTo(pano,pov){walk.setSite({homePano:pano,homePov:pov});return walk.command({action:'home'})}
 function navigate(s){
  if(!panorama||!walk){status('Espera a que termine de cargar la plaza.');return Promise.resolve(false)}
  if(!s.pano||!s.corners){status(s.label+' · superficie pendiente de calibración; se conserva en el inventario de la demo.');return Promise.resolve(false)}
  selected=s;screenSelect.value=s.id;const generation=++focusGeneration;
  const pov=DoohSurfaces.fit(s,innerWidth,innerHeight,{top:220,bottom:95,side:80});
  panorama.setPov({heading:pov.heading,pitch:pov.pitch});panorama.setZoom(pov.zoom);
- if(panorama.getPano()!==s.pano)walk.command({action:'link',pano:s.pano});
+ if(panorama.getPano()!==s.pano||walk.getState().status==='error')jumpTo(s.pano,pov);
  status('Buscando '+s.label+'…');loadFeed(s);
  return new Promise(resolve=>{
   const start=performance.now();
@@ -103,14 +106,14 @@ async function boot(){
  }catch(error){status('No se pudo abrir Google Street View.');$('retry').hidden=false}
 }
 screenSelect.onchange=()=>focus(inventory.get(screenSelect.value));$('focus').onclick=()=>focus(inventory.get(screenSelect.value));
-$('home').onclick=()=>{cancelTour();++focusGeneration;walk?.command({action:'home'});panorama?.setPov(inventory.entry.pov);panorama?.setZoom(inventory.entry.pov.zoom)};
+$('home').onclick=()=>{cancelTour();++focusGeneration;if(walk)jumpTo(inventory.entry.pano,inventory.entry.pov)};
 $('overlays').onclick=()=>{emission=!emission;$('overlays').textContent=emission?'Ocultar emisión':'Mostrar emisión';$('overlays').setAttribute('aria-pressed',String(emission));layout()};
 $('tour').onclick=()=>{
  if($('tour').getAttribute('aria-pressed')==='true')return cancelTour();
  cancelTour();const generation=tourGeneration;$('tour').setAttribute('aria-pressed','true');$('tour').textContent='Ⅱ Detener recorrido';let index=Math.max(0,inventory.all.indexOf(selected));
  async function next(){if(stopped||generation!==tourGeneration)return;const ok=await navigate(inventory.all[index]);if(generation!==tourGeneration)return;if(!ok)return cancelTour();index=(index+1)%inventory.all.length;tourTimer=setTimeout(next,9000)}next();
 };
-$('retry').onclick=()=>{const p=players.get(selected.tag);if(p&&['blocked','error'].includes(p.state().status))p.command({action:'play'});else if(!panorama)boot();else{walk.command({action:'home'});loadFeed(selected,true)}};
+$('retry').onclick=()=>{const p=players.get(selected.tag);if(p&&['blocked','error'].includes(p.state().status))p.command({action:'play'});else if(!panorama)boot();else{jumpTo(inventory.entry.pano,inventory.entry.pov);loadFeed(selected,true)}};
 $('help').onclick=()=>{const open=$('help-panel').hidden;$('help-panel').hidden=!open;$('help').setAttribute('aria-expanded',String(open))};
 for(const type of ['pointerdown','wheel','keydown'])$('plaza').addEventListener(type,()=>{cancelTour();++focusGeneration},{passive:true});
 addEventListener('resize',layout);
@@ -122,7 +125,7 @@ if(new URLSearchParams(location.search).has('cal')){
  $('cal-view').onsubmit=e=>{e.preventDefault();cancelTour();++focusGeneration;
   const pano=$('cal-pano').value.trim(),heading=Number($('cal-heading').value),pitch=Number($('cal-pitch').value),zoom=Number($('cal-zoom').value);
   if(!panorama||!walk||!pano||pano.length>250||![heading,pitch,zoom].every(Number.isFinite)||pitch< -85||pitch>85||zoom<0||zoom>5)return;
-  if(panorama.getPano()!==pano)walk.command({action:'link',pano});panorama.setPov({heading,pitch});panorama.setZoom(zoom);layout();
+  if(panorama.getPano()!==pano)jumpTo(pano,{heading,pitch,zoom});panorama.setPov({heading,pitch});panorama.setZoom(zoom);layout();
  };
  $('mark').onclick=()=>{marking=!marking;mapping.classList.toggle('marking',marking);$('mark').textContent=marking?'Cancelar marcas':'Marcar TL → TR → BR → BL'};
  $('clear').onclick=()=>{marks=[];$('corners').textContent='';mapping.querySelectorAll('.cal-point').forEach(p=>p.remove())};
