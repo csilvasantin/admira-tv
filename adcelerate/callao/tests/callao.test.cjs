@@ -45,3 +45,15 @@ test('Fnac sigue el borde fotográfico al girar ocho grados en el renderer publi
  const s=surfaces.get('callao-fnac'),expected=[[616,226],[653,225],[656,490],[605,491]];
  ['tl','tr','br','bl'].forEach((key,i)=>{const actual=optics.project(...s.corners[key],{heading:145,pitch:15},.7,1280,720);assert.ok(Math.hypot(actual[0]-expected[i][0],actual[1]-expected[i][1])<5,key)});
 });
+
+test('Fnac&Palacio4d reúne sólo seis fuentes y conserva Palacio 01 como principal',()=>{
+ const p=surfaces.forDemo('fnacpalacio4d'),palace=surfaces.forDemo('palacioprensa4d');
+ assert.equal(p.title,'Fnac&Palacio4d');assert.equal(p.id,'fnacpalacio4d');
+ assert.deepEqual(p.all.map(s=>s.id),[...palace.all.map(s=>s.id),'callao-fnac']);
+ assert.equal(p.primary,palace.primary);assert.equal(p.primary.segment,1);
+ assert.equal(p.get('callao-fnac').tag,'FnacCallao');assert.equal(p.get('callao-fnac').groupTag,undefined);
+ for(const id of ['callao-eci','callao-cines','callao-granvia'])assert.equal(p.get(id),null);
+ for(const s of p.all){assert.equal(p.get(s.id),surfaces.get(s.id));assert.ok(p.at(s.pano).includes(s));}
+ assert.ok(p.at(surfaces.get('callao-cines').pano).length===0);assert.ok(Object.isFrozen(p.all));
+ assert.equal(palace.all.length,5);assert.equal(surfaces.all.length,9);
+});
