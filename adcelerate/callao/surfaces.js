@@ -6,14 +6,14 @@
  const entry={pano:'Xp-W2Sg8aqWnAyiw6uV6hA',position:{lat:40.4201459,lng:-3.706147},pov:{heading:120,pitch:12,zoom:.8}};
  const screens=[
  {id:'callao-eci',number:1,label:'El Corte Inglés',screen:'virtual-callao-eci',tag:'CallaoECI',width:1080,height:1920},
- {id:'callao-fnac',number:2,label:'Fnac',screen:'virtual-callao-fnac',tag:'callaoFNAC',width:1080,height:1920},
+ {id:'callao-fnac',number:2,label:'Fnac · stretch',screen:'virtual-callao-fnac',tag:'FnacCallao',width:1080,height:1920},
  {id:'callao-cines',number:3,label:'Cines Callao · plaza',screen:'virtual-callao-cines',tag:'callaoCines',width:1696,height:1664},
  {id:'callao-granvia',number:4,label:'Cines Callao · Gran Vía',screen:'virtual-callao-granvia',tag:'callaoGranVia',width:2144,height:1664},
- {id:'callao-prensa',number:5,label:'Palacio de la Prensa · marquesina',screen:'virtual-callao-prensa',tag:'callaoPalacioPrensa',width:1920,height:360},
- {id:'callao-prensa-oeste',number:6,label:'Palacio de la Prensa · lateral oeste',screen:'virtual-callao-prensa-oeste',tag:'callaoPalacioPrensa',width:640,height:360},
- {id:'callao-prensa-este',number:7,label:'Palacio de la Prensa · lateral este',screen:'virtual-callao-prensa-este',tag:'callaoPalacioPrensa',width:640,height:360},
- {id:'callao-taquilla-oeste',number:8,label:'Palacio de la Prensa · taquilla oeste',screen:'virtual-callao-taquilla-oeste',tag:'callaoTaquillaOeste',width:1080,height:1200},
- {id:'callao-taquilla-este',number:9,label:'Palacio de la Prensa · taquilla este',screen:'virtual-callao-taquilla-este',tag:'callaoTaquillaEste',width:1080,height:1200}
+ {id:'callao-prensa',number:5,label:'Palacio de la Prensa · marquesina',screen:'virtual-callao-prensa',tag:'palacioPrensaCallao',width:1920,height:360},
+ {id:'callao-prensa-oeste',number:6,label:'Palacio de la Prensa · lateral oeste',screen:'virtual-callao-prensa-oeste',tag:'palacioPrensaCallao',width:640,height:360},
+ {id:'callao-prensa-este',number:7,label:'Palacio de la Prensa · lateral este',screen:'virtual-callao-prensa-este',tag:'palacioPrensaCallao',width:640,height:360},
+ {id:'callao-taquilla-oeste',number:8,label:'Palacio de la Prensa · taquilla oeste',screen:'virtual-callao-taquilla-oeste',tag:'palacioPrensaCallao',width:1080,height:1200},
+ {id:'callao-taquilla-este',number:9,label:'Palacio de la Prensa · taquilla este',screen:'virtual-callao-taquilla-este',tag:'palacioPrensaCallao',width:1080,height:1200}
  ];
  function freeze(o){if(o&&typeof o==='object'){Object.values(o).forEach(freeze);Object.freeze(o)}return o}
  const poses={

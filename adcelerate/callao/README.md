@@ -11,16 +11,16 @@ Reutiliza la navegación por conexiones reales (`demo/best/street-walk.js`), el 
 | Nº | Superficie del gemelo | Contenido existente |
 |---|---|---|
 | 01 | El Corte Inglés | #CallaoECI |
-| 02 | Fnac | #callaoFNAC |
+| 02 | Fnac · stretch | #FnacCallao |
 | 03 | Cines Callao, plaza | #callaoCines |
 | 04 | Cines Callao, Gran Vía | #callaoGranVia |
-| 05 | Palacio de la Prensa, marquesina | #callaoPalacioPrensa |
+| 05 | Palacio de la Prensa, marquesina | #palacioPrensaCallao |
 | 06 | Lateral oeste de marquesina | misma playlist de la marquesina |
 | 07 | Lateral este de marquesina | misma playlist de la marquesina |
-| 08 | Taquilla oeste | #callaoTaquillaOeste |
-| 09 | Taquilla este | #callaoTaquillaEste |
+| 08 | Taquilla oeste | misma playlist de Palacio |
+| 09 | Taquilla este | misma playlist de Palacio |
 
-Los identificadores `callao-*` y `virtual-callao-*` son los del visor. Las caras 06/07 se nombran localmente por su orientación; no se inventan dos hashtags nuevos. Las nueve caras de la maqueta no se presentan como nueve contratos, pantallas LED comerciales independientes ni inventario certificado del operador.
+Los identificadores `callao-*` y `virtual-callao-*` son los del visor. Las caras 06/07 se nombran localmente por su orientación. Las cinco superficies de Palacio comparten ahora #palacioPrensaCallao (Carlos, 21-dic-2026). Los hashtags anteriores callaoPalacioPrensa, callaoTaquillaOeste y callaoTaquillaEste son alias de ese destino; callaoFNAC es alias de FnacCallao. No hace falta reetiquetar las piezas existentes. Las nueve caras de la maqueta no se presentan como nueve contratos, pantallas LED comerciales independientes ni inventario certificado del operador.
 
 La lectura es exclusivamente GET `/api/emision?screen=virtual-callao-…&tag=…`. Sólo se reproduce una decisión de hashtag coincidente. Si falta contenido se muestra ese estado, sin tomar la parrilla de Barcelona ni piezas ajenas del Stock. Refresco cada minuto sin reiniciar una playlist que no haya cambiado. Los vídeos conservan su relación de aspecto. Los controles no envían órdenes, latidos ni cambios de playlist a equipos físicos. No hay audiencia conectada ni se atribuyen afluencias de Gràcia a Callao.
 
@@ -39,8 +39,12 @@ El botón de recorrido cambia explícitamente entre encuadres calibrados y esper
 
 Referencia sobre las dos fachadas de Cines Callao: [Callao City Lights](https://callaocitylights.es/conoce-callao-city-lights/). El alcance de esta integración es toda la plaza de la demo, incluyendo Fnac, ECI y Prensa; no los quince soportes del circuito comercial de Gran Vía.
 
-El Stock consultado el 21-dic sólo contiene playlists específicas para ECI y Fnac. Las siete caras restantes conservan su hashtag y muestran «Sin contenido asignado»; esta integración no crea ni modifica piezas del Stock.
+El Stock consultado el 21-dic sólo contiene playlists específicas para ECI y Fnac. Al preparar la integración, las siete caras restantes estaban sin contenido. Desde la importación por los nuevos hashtags, las cinco caras de Palacio reciben su contenido común; si no hay piezas muestran «Sin contenido asignado»; esta integración no crea ni modifica piezas del Stock.
 
 Pruebas: `node --test adcelerate/callao/tests/*.test.cjs` y las pruebas compartidas de StreetWalk/ScreenPlayer. Verificación visual en admira.tv, 21-dic-2026: las nueve superficies encajan en sus fachadas; las visitas cambian al panorama correcto; el lateral este muestra marzo de 2022 y el resto mayo de 2025; ECI y Fnac reproducen y avanzan sus vídeos (cartela del local → contenido de PortAventura). El dominio local no está autorizado por la clave compartida.
 
 Retornos comprobados dentro del historial de Webmaster: `vuelta-tv-pre-callao-google-maps-20261221` (a3c34cc, admira.tv anterior) y `vuelta-r726-pre-callao-plaza-real-20261221` (a762131, Win95 anterior).
+
+## Importar desde Studio
+
+En la ventana de importar de admira.studio, el campo Etiquetas admite `#palacioPrensaCallao` para las cinco superficies de PalacioPrensa4D y `#FnacCallao` para la pantalla stretch de Fnac. Las etiquetas también se conservan cuando están en título o comentario. Se pueden usar ambas para ambos destinos; no cambian la cuenta ni la propiedad de la pieza. El visor lee el Stock y refresca cada minuto, sin copiar ni reasignar manualmente las playlists. Sólo proyecta vídeo e imagen y conserva la relación de aspecto. Los lienzos del gemelo no certifican el formato de entrega del operador.

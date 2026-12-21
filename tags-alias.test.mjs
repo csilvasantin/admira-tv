@@ -4,8 +4,21 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import { TAG_ALIAS, norm, resolveContent, cleanLive, deduceScreenTags } from "./functions/api/_playlist-live.js";
+import { canonicalPlayTag, tagNeedles } from "./functions/api/_emision.js";
 
 const tabla = file => { const s = fs.readFileSync(new URL(file, import.meta.url), "utf8"), m = s.match(/const TAG_ALIAS\s?=\s?(\{[^}]+\});/); assert.ok(m, file + " tiene la tabla"); return JSON.parse(JSON.stringify(vm.runInNewContext("(" + m[1] + ")"))); };
+
+test('Callao: los destinos nuevos admiten sus nombres anteriores sin mezclar Fnac, Palacio y ECI',()=>{
+ for(const t of ['#FnacCallao','FNACCALLAO','callaoFNAC'])assert.equal(canonicalPlayTag(t),'fnaccallao');
+ for(const t of ['#palacioPrensaCallao','PALACIOPRENSACALLAO','callaoPalacioPrensa','callaoTaquillaOeste','callaoTaquillaEste'])assert.equal(canonicalPlayTag(t),'palacioprensacallao');
+ assert.ok(tagNeedles('FnacCallao').includes('callaofnac'));
+ assert.ok(tagNeedles('palacioPrensaCallao').includes('callaotaquillaeste'));
+ const stock=[{id:'p',type:'video',url:'https://example.com/p.mp4',tags:['palacioPrensaCallao']},{id:'f',type:'video',url:'https://example.com/f.mp4',tags:['FnacCallao']},{id:'e',type:'video',url:'https://example.com/e.mp4',tags:['CallaoECI']}];
+ for(const [tag,id] of [['callaoPalacioPrensa','p'],['callaoFNAC','f'],['CallaoECI','e']]){
+  const c=cleanLive({name:'Callao',content:{all:[tag]},target:{all:['todas']}}).content;
+  assert.deepEqual(resolveContent(c,stock).map(p=>p.stockId),[id]);
+ }
+});
 
 test("canal, previo del mando, parrilla y servidor comparten las mismas equivalencias", () => {
   assert.deepEqual(tabla("./canal.html"), { ...TAG_ALIAS });
