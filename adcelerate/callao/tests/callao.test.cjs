@@ -6,6 +6,18 @@ test('Las nueve caras de la demo tienen una calibración ligada a un panorama y 
  for(const s of surfaces.all){assert.match(s.screen,/^virtual-callao-/);assert.ok(s.tag);assert.ok(s.pano);assert.equal(Object.keys(s.corners).length,4);assert.ok(measurements[s.id]);assert.ok(surfaces.at(s.pano).includes(s));assert.ok(!surfaces.at('another-panorama').includes(s));}
  assert.ok(Object.isFrozen(surfaces.all));
 });
+test('PalacioPrensa4D tiene cinco superficies y no permite elegir ni cargar ECI, Fnac o Cines',()=>{
+ const p=surfaces.forDemo('palacioprensa4d');
+ assert.equal(p.title,'PalacioPrensa4D');assert.equal(p.all.length,5);
+ assert.deepEqual(p.all.map(s=>s.id),['callao-prensa','callao-prensa-oeste','callao-prensa-este','callao-taquilla-oeste','callao-taquilla-este']);
+ assert.deepEqual([...new Set(p.all.map(s=>s.tag))],['callaoPalacioPrensa','callaoTaquillaOeste','callaoTaquillaEste']);
+ for(const s of p.all){assert.equal(p.get(s.id),surfaces.get(s.id));assert.ok(p.at(s.pano).includes(s));}
+ for(const id of ['callao-eci','callao-fnac','callao-cines','callao-granvia'])assert.equal(p.get(id),null);
+ assert.ok(p.at(p.entry.pano).every(s=>p.all.includes(s)));
+ assert.ok(Object.isFrozen(p.all));assert.ok(Object.isFrozen(p.entry.pov));
+ assert.equal(surfaces.forDemo(null),surfaces);assert.equal(surfaces.forDemo('otra-demo'),surfaces);
+ assert.equal(surfaces.all.length,9);
+});
 test('Las cuatro esquinas reproducen la medición fotográfica con error inferior a un píxel',()=>{
  for(const s of surfaces.all){const m=measurements[s.id],z=m.zoom??1-Math.log2(Math.tan(m.fov*Math.PI/360));
   ['tl','tr','br','bl'].forEach((key,i)=>{const p=optics.project(...s.corners[key],m,z,m.width,m.height);assert.ok(Math.hypot(p[0]-m.points[i][0],p[1]-m.points[i][1])<1,s.id+' '+key)});

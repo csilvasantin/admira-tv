@@ -1,7 +1,14 @@
 /* Callao uses the CanalKiosk optical model, linked walk and isolated player.
  * Only public GET reads are performed. Nothing controls physical screens. */
 'use strict';
-const $=id=>document.getElementById(id),inventory=CallaoSurfaces;
+const $=id=>document.getElementById(id),inventory=CallaoSurfaces.forDemo(new URLSearchParams(location.search).get('demo'));
+if(inventory.title==='PalacioPrensa4D'){
+ document.title='PalacioPrensa4D · Admira';
+ $('demo-title').textContent=inventory.title;$('demo-summary').textContent='Madrid · 5 superficies del gemelo';
+ $('back').textContent='← '+inventory.title;$('back').href='https://www.admira.live/windows95/?abrir=palacioprensa4d';
+ $('help-scope').textContent='Son las cinco superficies de Palacio de la Prensa de esta demo, no un inventario comercial del operador.';
+ $('plaza').setAttribute('aria-label','Palacio de la Prensa en Street View');
+}
 let panorama,walk,stopped=false,emission=true,tourTimer=null,tourGeneration=0,focusGeneration=0,selected=inventory.all[0];
 let marking=false,marks=[];
 const panels=new Map(),players=new Map(),feeds=new Map(),loads=new Map();

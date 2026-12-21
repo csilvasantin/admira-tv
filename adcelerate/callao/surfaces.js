@@ -217,12 +217,18 @@
  }
 };
  for(const screen of screens)Object.assign(screen,poses[screen.id]||{});
+ const prensaScreens=screens.filter(s=>['callao-prensa','callao-prensa-oeste','callao-prensa-este','callao-taquilla-oeste','callao-taquilla-este'].includes(s.id));
  const api=freeze({entry,all:screens,get:id=>screens.find(s=>s.id===id)||null,
   at:pano=>screens.filter(s=>s.pano===pano&&s.corners),
+  forDemo:id=>id==='palacioprensa4d'?prensa:api,
   mediaItems(data,tag){if(data?.ok!==true||data.fuente!=='hashtag')return [];
    const canonical=s=>String(s||'').replace(/^#/,'').toLowerCase();
    return (data.piezas||[]).filter(p=>canonical(p.procedencia?.tag)===canonical(tag)&&['video','image','imagen'].includes(p.tipo)&&/^https:\/\//.test(p.url||''))
     .map(p=>({id:String(p.id),title:String(p.titulo||p.id),type:p.tipo==='video'?'video':'image',url:p.url,seconds:Number(p.duracion)>0?Number(p.duracion):10}));
   }});
+ const prensa=freeze({title:'PalacioPrensa4D',
+  entry:{pano:entry.pano,position:entry.position,pov:{heading:36,pitch:6,zoom:1.2}},
+  all:prensaScreens,get:id=>prensaScreens.find(s=>s.id===id)||null,
+  at:pano=>prensaScreens.filter(s=>s.pano===pano&&s.corners),mediaItems:api.mediaItems});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CallaoSurfaces=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
