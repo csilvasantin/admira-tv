@@ -28,30 +28,61 @@
   },
   "callao-fnac": {
     "pano": "6WwMpgKoMc6l0kIKtGz76w",
-    "heading": 153,
-    "pitch": 15,
-    "zoom": 0.7,
-    "width": 1280,
-    "height": 720,
+    "heading": 144.3,
+    "pitch": 19.5,
+    "zoom": 2.2,
+    "width": 1085,
+    "height": 1185,
     "points": [
       [
-        550,
-        224
+        494,
+        382
       ],
       [
-        588,
-        226
+        583,
+        377
       ],
       [
-        581,
-        489
+        598,
+        1009
       ],
       [
-        531,
-        490
+        478,
+        1009
       ]
     ],
-    "imageDate": "2025-05"
+    "imageDate": "2025-05",
+    "measuredAt": "2026-12-21",
+    "method": "Native Street View API; active LED area inside the frame",
+    "verificationViews": [
+      {
+        "heading": 148,
+        "pitch": 19.5,
+        "zoom": 2.2,
+        "width": 1085,
+        "height": 1185,
+        "points": [
+          [
+            423,
+            380
+          ],
+          [
+            511,
+            377
+          ],
+          [
+            515,
+            1009
+          ],
+          [
+            395,
+            1007
+          ]
+        ],
+        "pano": "6WwMpgKoMc6l0kIKtGz76w",
+        "imageDate": "2025-05"
+      }
+    ]
   },
   "callao-cines": {
     "pano": "nRbBW__sXBEelt45n_DouQ",
@@ -113,147 +144,176 @@
   },
   "callao-prensa": {
     "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
-    "heading": 22,
-    "pitch": 7,
-    "fov": 45,
-    "width": 1280,
-    "height": 720,
+    "heading": 37.1,
+    "pitch": 8.5,
+    "zoom": 3.3,
+    "width": 1085,
+    "height": 1185,
     "points": [
       [
-        727,
-        319
-      ],
-      [
-        1033,
-        336
-      ],
-      [
-        1033,
-        374
-      ],
-      [
-        726,
-        369
-      ]
-    ],
-    "imageDate": "2025-05",
-    "zoom": 1.4414783046059243,
-    "fovAxis": "vertical in observed Google Maps viewer"
-  },
-  "callao-prensa-oeste": {
-    "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
-    "heading": 22,
-    "pitch": 7,
-    "fov": 45,
-    "width": 1280,
-    "height": 720,
-    "points": [
-      [
-        693,
-        333
-      ],
-      [
-        726,
-        319
-      ],
-      [
-        726,
-        369
-      ],
-      [
-        694,
-        377
-      ]
-    ],
-    "imageDate": "2025-05",
-    "zoom": 1.4414783046059243,
-    "fovAxis": "vertical in observed Google Maps viewer"
-  },
-  "callao-taquilla-oeste": {
-    "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
-    "heading": 22,
-    "pitch": 7,
-    "fov": 45,
-    "width": 1280,
-    "height": 720,
-    "points": [
-      [
-        699,
-        382
-      ],
-      [
-        771,
-        382
-      ],
-      [
-        772,
-        441
-      ],
-      [
-        699,
-        446
-      ]
-    ],
-    "imageDate": "2025-05",
-    "zoom": 1.4414783046059243,
-    "fovAxis": "vertical in observed Google Maps viewer"
-  },
-  "callao-taquilla-este": {
-    "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
-    "heading": 22,
-    "pitch": 7,
-    "fov": 45,
-    "width": 1280,
-    "height": 720,
-    "points": [
-      [
-        915,
-        385
-      ],
-      [
-        980,
-        385
+        108,
+        536
       ],
       [
         981,
-        443
+        615
       ],
       [
-        915,
-        441
+        981,
+        727
+      ],
+      [
+        108,
+        678
       ]
     ],
     "imageDate": "2025-05",
-    "zoom": 1.4414783046059243,
-    "fovAxis": "vertical in observed Google Maps viewer"
+    "measuredAt": "2026-12-21",
+    "method": "Native Street View API; active LED area inside the frame"
+  },
+  "callao-prensa-oeste": {
+    "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
+    "heading": 26.6,
+    "pitch": 8.5,
+    "zoom": 4,
+    "width": 1085,
+    "height": 1185,
+    "points": [
+      [
+        459,
+        568
+      ],
+      [
+        615,
+        509
+      ],
+      [
+        614,
+        737
+      ],
+      [
+        458,
+        778
+      ]
+    ],
+    "imageDate": "2025-05",
+    "measuredAt": "2026-12-21",
+    "method": "Native Street View API; active LED area inside the frame"
+  },
+  "callao-taquilla-oeste": {
+    "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
+    "heading": 28.459433411660935,
+    "pitch": 4.527053434314354,
+    "zoom": 4,
+    "width": 1085,
+    "height": 1185,
+    "points": [
+      [
+        345,
+        485
+      ],
+      [
+        731,
+        501
+      ],
+      [
+        730,
+        811
+      ],
+      [
+        344,
+        808
+      ]
+    ],
+    "imageDate": "2025-05",
+    "measuredAt": "2026-12-21",
+    "method": "Native Street View API; active LED area inside the frame",
+    "verificationViews": [
+      {
+        "heading": 30.2,
+        "pitch": 5,
+        "zoom": 3.2,
+        "width": 1085,
+        "height": 1185,
+        "points": [
+          [
+            353,
+            552
+          ],
+          [
+            575,
+            563
+          ],
+          [
+            575,
+            737
+          ],
+          [
+            353,
+            736
+          ]
+        ],
+        "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
+        "imageDate": "2025-05"
+      }
+    ]
+  },
+  "callao-taquilla-este": {
+    "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
+    "heading": 41.48,
+    "pitch": 4.5,
+    "zoom": 4,
+    "width": 1085,
+    "height": 1185,
+    "points": [
+      [
+        398,
+        535
+      ],
+      [
+        691,
+        551
+      ],
+      [
+        692,
+        819
+      ],
+      [
+        398,
+        817
+      ]
+    ],
+    "imageDate": "2025-05",
+    "measuredAt": "2026-12-21",
+    "method": "Native Street View API; active LED area inside the frame"
   },
   "callao-prensa-este": {
     "pano": "oJNVPM5LsMUEMDU2D7d27A",
-    "heading": 305,
-    "pitch": 15,
-    "fov": 75,
-    "width": 1280,
-    "height": 720,
+    "heading": 304,
+    "pitch": 23,
+    "zoom": 2.2,
+    "width": 1085,
+    "height": 1185,
     "points": [
       [
-        556,
-        248
+        349,
+        476
       ],
       [
-        710,
-        285
+        748,
+        571
       ],
       [
-        714,
-        364
+        763,
+        777
       ],
       [
-        553,
-        340
+        333,
+        714
       ]
     ],
     "imageDate": "2022-03",
-    "zoom": 0.5520115989050594,
-    "fovAxis": "vertical in observed Google Maps viewer"
+    "measuredAt": "2026-12-21",
+    "method": "Native Street View API; active LED area inside the frame"
   }
 }

@@ -57,3 +57,17 @@ test('Fnac&Palacio4d reúne sólo seis fuentes y conserva Palacio 01 como princi
  assert.ok(p.at(surfaces.get('callao-cines').pano).length===0);assert.ok(Object.isFrozen(p.all));
  assert.equal(palace.all.length,5);assert.equal(surfaces.all.length,9);
 });
+
+test('01 y Fnac ajustan el borde fotografiado en encuadres independientes, con menos de cuatro píxeles',()=>{
+ for(const id of ['callao-taquilla-oeste','callao-fnac']){
+  const s=surfaces.get(id),views=measurements[id].verificationViews;
+  assert.ok(views?.length,id+' tiene una segunda lectura fotográfica');
+  for(const v of views){
+   assert.equal(s.pano,v.pano);
+   ['tl','tr','br','bl'].forEach((key,i)=>{
+    const p=optics.project(...s.corners[key],v,v.zoom,v.width,v.height);
+    assert.ok(Math.hypot(p[0]-v.points[i][0],p[1]-v.points[i][1])<4,id+' '+key+' en vista independiente');
+   });
+  }
+ }
+});
