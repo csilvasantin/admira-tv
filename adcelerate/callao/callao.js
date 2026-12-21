@@ -1,5 +1,5 @@
 /* Callao uses the CanalKiosk optical model, linked walk and isolated player.
- * Only public GET reads are performed. Nothing controls physical screens. */
+ * Playback is read-only. Adjustment writes affect virtual geometry only. */
 'use strict';
 const $=id=>document.getElementById(id),inventory=CallaoSurfaces.forDemo(new URLSearchParams(location.search).get('demo'));
 if(inventory.title){
@@ -12,7 +12,9 @@ if(inventory.title){
  $('demo-places').hidden=inventory.id!=='fnacpalacio4d';
 }
 let panorama,walk,stopped=false,emission=true,tourTimer=null,tourGeneration=0,focusGeneration=0,selected=inventory.all[0];
-let marking=false,marks=[];
+let marking=false,marks=[],editor;
+const adjustments=SurfaceAdjustmentStore.create({inventory,storage:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},onChange:()=>{editor?.changed();layout()}});
+const adjusted=s=>editor?editor.geometry(s):SurfaceAdjustment.geometry(s,adjustments.value(s));
 const panels=new Map();
 const router=CallaoFeedRouter.create({
  async read(s,tag,signal){
@@ -37,6 +39,15 @@ for(const s of inventory.all){
 }
 function status(text){$('status').textContent=text}
 function cancelTour(){++tourGeneration;clearTimeout(tourTimer);tourTimer=null;$('tour').setAttribute('aria-pressed','false');$('tour').textContent='▶ Recorrer pantallas'}
+function syncControls(locked=editor?.active()||false,state=walk?.getState()){
+ const ready=!!state&&['ready','unavailable'].includes(state.status);
+ for(const id of ['screen','focus','tour','overlays','place-fnac','place-palacio','home'])$(id).disabled=locked||!ready;
+ $('adjust').disabled=!ready;
+}
+function view(){
+ if(!panorama||!hasRenderedPanorama(panorama,panorama.getPano()))return null;
+ return {pano:panorama.getPano(),...panorama.getPov(),zoom:panorama.getZoom(),width:innerWidth,height:innerHeight};
+}
 // Explicit catalogue visits are returns, not walking links. Re-seeding also
 // invalidates a pending hop; StreetWalk must not invent a neighbouring connection.
 function jumpTo(pano,pov){walk.setSite({homePano:pano,homePov:pov});return walk.command({action:'home'})}
@@ -46,7 +57,7 @@ function navigate(s){
  selected=s;screenSelect.value=s.id;renderMediaStatus();const generation=++focusGeneration;
  const top=document.querySelector('header').getBoundingClientRect().bottom+16;
  const bottom=Math.max(50,innerHeight-document.querySelector('footer').getBoundingClientRect().top+12);
- const pov=DoohSurfaces.fit(s,innerWidth,innerHeight,{top,bottom,side:Math.min(80,innerWidth*.04)});
+ const pov=DoohSurfaces.fit(adjusted(s),innerWidth,innerHeight,{top,bottom,side:Math.min(80,innerWidth*.04)});
  panorama.setPov({heading:pov.heading,pitch:pov.pitch});panorama.setZoom(pov.zoom);
  if(panorama.getPano()!==s.pano||walk.getState().status==='error')jumpTo(s.pano,pov);
  status('Buscando '+s.label+'…');loadFeed(s);
@@ -70,8 +81,11 @@ function layout(){
  const pano=panorama.getPano(),pov=panorama.getPov(),zoom=panorama.getZoom(),here=inventory.at(pano);
  if(!pov||!Number.isFinite(zoom))return;
  for(const s of inventory.all){
-  const {host,tiles}=panels.get(s.id),visible=emission&&here.includes(s)&&hasRenderedPanorama(panorama,pano);host.hidden=!visible;if(!visible)continue;
-  for(const tile of tiles){
+  const {host,tiles}=panels.get(s.id),editing=editor?.active()&&s.id===selected.id,visible=(emission||editing)&&here.includes(s)&&hasRenderedPanorama(panorama,pano);host.hidden=!visible;if(!visible)continue;
+  host.style.opacity=editing?editor.opacity():1;
+  const strips=surfaceStrips(adjusted(s));
+  for(const [i,tile] of tiles.entries()){
+   tile.corners=strips[i].corners;
    const points=tile.corners.map(p=>DoohSurfaces.project(...p,pov,zoom,innerWidth,innerHeight));
    tile.canvas.hidden=points.some(p=>!p);if(tile.canvas.hidden)continue;
    tile.canvas.style.transform=quadWarp(s.width,tile.height,points);
@@ -79,6 +93,7 @@ function layout(){
   loadFeed(s);
  }
  if(new URLSearchParams(location.search).has('cal'))$('pose').textContent=JSON.stringify({pano,heading:pov.heading,pitch:pov.pitch,zoom,width:innerWidth,height:innerHeight},null,2);
+ editor?.layout();
 }
 function loadFeed(s,retry=false){return router.load(s,retry)}
 function renderMediaStatus(){
@@ -97,8 +112,12 @@ function paint(){
   if(tile.canvas.hidden)continue;const ctx=tile.canvas.getContext('2d');ctx.save();ctx.translate(0,-tile.y);
   ctx.fillStyle='#10212a';ctx.fillRect(0,0,W,H);
   const sw=src?.videoWidth||src?.naturalWidth,sh=src?.videoHeight||src?.naturalHeight;
-  if(sw&&sh){const scale=Math.min(W/sw,H/sh);try{ctx.drawImage(src,(W-sw*scale)/2,(H-sh*scale)/2,sw*scale,sh*scale)}catch(_){}}
+  if(sw&&sh){const r=SurfaceAdjustment.contentRect(sw,sh,W,H,adjusted(s).fit);try{ctx.drawImage(src,r.x,r.y,r.w,r.h)}catch(_){}}
   else{ctx.fillStyle='#bafd6f';ctx.textAlign='center';ctx.font='bold '+Math.min(W*.09,H*.2)+'px system-ui';ctx.fillText('admira.tv',W/2,H*.43);ctx.font=Math.min(W*.04,H*.09)+'px system-ui';ctx.fillText('#'+s.tag,W/2,H*.61);ctx.fillText(feed.status==='error'?'Emisión no disponible':feed.status==='ready'?'Sin contenido asignado':'Cargando emisión…',W/2,H*.76)}
+  if(editor?.grid()&&s.id===selected.id){
+   ctx.strokeStyle='#e7ff83';ctx.lineWidth=Math.max(2,W/250);ctx.beginPath();
+   for(let i=0;i<=8;i++){const x=W*i/8,y=H*i/8;ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.moveTo(0,y);ctx.lineTo(W,y)}ctx.stroke();
+  }
   ctx.restore();
   }
  }
@@ -118,11 +137,20 @@ async function boot(){
    $('date').textContent=state.date?'Fotografía: '+state.date:'';$('retry').hidden=state.status!=='error';
    if(state.status==='error')status('No se puede cargar este panorama. Reintenta o vuelve a la plaza.');else if(state.status==='loading')status('Cargando panorama…');
    else if(!tourTimer)status(state.links.length?'Plaza del Callao · arrastra para mirar y sigue las flechas para caminar.':'Vista panorámica · sin conexiones para caminar.');
-   for(const id of ['screen','focus','tour','overlays','place-fnac','place-palacio'])$(id).disabled=!['ready','unavailable'].includes(state.status);
-   $('home').disabled=state.status==='loading';layout();
+   syncControls(editor?.active()||false,state);layout();
   }});
   for(const name of ['pov_changed','zoom_changed','pano_changed','status_changed'])panorama.addListener(name,layout);
-  requestAnimationFrame(paint);layout();if(inventory.primary)navigate(inventory.primary);
+  await adjustmentLoad;
+  requestAnimationFrame(paint);layout();
+  const editId=new URLSearchParams(location.search).get('ajuste');
+  if(editId&&inventory.get(editId)){
+   let imported;try{imported=JSON.parse(new URLSearchParams(location.hash.slice(1)).get('ajuste')||'null')}catch{}
+   if(SurfaceAdjustment.validate(inventory.get(editId),imported)){
+    const fragment=new URLSearchParams(location.hash.slice(1));fragment.delete('ajuste');
+    history.replaceState(history.state,'',location.pathname+location.search+(fragment.size?'#'+fragment.toString():''));
+   }
+   if(await navigate(inventory.get(editId)))await editor.open(imported);
+  }else if(inventory.primary)navigate(inventory.primary);
  }catch(error){status('No se pudo abrir Google Street View.');$('retry').hidden=false}
 }
 if(inventory.id==='fnacpalacio4d'){
@@ -168,7 +196,13 @@ if(new URLSearchParams(location.search).has('cal')){
  },true);
 }
 const refreshTimer=setInterval(()=>{
- if(!stopped&&!document.hidden)router.refresh();
+ if(!stopped&&!document.hidden){router.refresh();if(!editor.active())adjustments.load()}
 },60000);
 addEventListener('pagehide',()=>clearInterval(refreshTimer));
+editor=SurfaceAdjustmentEditor.create({inventory,store:adjustments,getView:view,visit:focus,render:layout,readOnlyControls:syncControls,camera:({zoom,point})=>{
+ if(!panorama)return;cancelTour();++focusGeneration;
+ if(point)panorama.setPov({heading:point[0],pitch:point[1]});
+ if(zoom)panorama.setZoom(Math.max(.5,Math.min(4,panorama.getZoom()+zoom)));layout();
+}});
+const adjustmentLoad=adjustments.load();
 boot();
