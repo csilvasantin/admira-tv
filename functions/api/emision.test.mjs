@@ -204,6 +204,23 @@ test("hashtag del mando simulado con ?tag=: manda sobre «Por defecto» y la par
   assert.ok(r.body.piezas.length === 9 && r.body.piezas.every(p => p.procedencia.tipo === "hashtag-mando"));
 });
 
+test('las cinco superficies de Palacio reciben su hashtag y Fnac sólo el suyo, también con nombres antiguos',async()=>{
+ const piece=(id,tag)=>({id,type:'video',url:'https://example.com/'+id+'.mp4',title:id,tags:[tag],createdAt:iso(20)});
+ mundo({stock:{items:[piece('palacio-nuevo','palacioPrensaCallao'),piece('palacio-anterior','callaoPalacioPrensa'),piece('fnac-nuevo','FnacCallao'),piece('fnac-anterior','callaoFNAC'),piece('eci','CallaoECI')]}});
+ const store=kv();
+ for(const screen of ['prensa','prensa-oeste','prensa-este','taquilla-oeste','taquilla-este']){
+  const r=await get('screen=virtual-callao-'+screen+'&tag=palacioPrensaCallao', {ACCESS:store},false);
+  assert.equal(r.status,200);assert.equal(r.body.fuente,'hashtag');
+  assert.deepEqual(r.body.piezas.map(p=>p.titulo).sort(),['palacio-anterior','palacio-nuevo']);
+  assert.ok(r.body.piezas.every(p=>p.procedencia.tag==='palacioprensacallao'));
+ }
+ for(const tag of ['FnacCallao','callaoFNAC']){
+  const r=await get('screen=virtual-callao-fnac&tag='+tag,{ACCESS:store},false);
+  assert.deepEqual(r.body.piezas.map(p=>p.titulo).sort(),['fnac-anterior','fnac-nuevo']);
+ }
+ assert.deepEqual(store.writes,[]);assert.ok(calls.every(c=>c.method==='GET'));
+});
+
 test("Stock con #default cuando no hay nada decidido; ?resumen=1 no trae piezas", async () => {
   const vertical = { [TAGS_PREFIX + "alcampo-alcala"]: { tags: ["orientacion:vertical", "todas"], w: 1080, h: 1920 } };
   const r = await get("screen=alcampo-alcala&at=" + encodeURIComponent(AT), { ACCESS: kv(session(), vertical) });

@@ -4,6 +4,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { stockConTag } from "./functions/api/emision.js";
 
+test('el indice completo encuentra los destinos de Callao y sus alias sin tomar otras fachadas',async()=>{
+ const get=async()=>({items:[{id:'p',tags:['palacioPrensaCallao']},{id:'p-old',tags:['callaoTaquillaOeste']},{id:'f',tags:['FnacCallao']},{id:'f-old',tags:['callaoFNAC']},{id:'eci',tags:['CallaoECI']}]});
+ assert.deepEqual((await stockConTag([],'palacioPrensaCallao',get)).map(p=>p.id),['p','p-old']);
+ assert.deepEqual((await stockConTag([],'callaoFNAC',get)).map(p=>p.id),['f','f-old']);
+});
+
 test("stockConTag suma del índice completo las piezas del tag (y sus alias) que no estaban, sin repetir", async () => {
   const pedidas = [];
   const get = async (u) => {
