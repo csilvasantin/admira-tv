@@ -4,6 +4,10 @@
     "Sello de versión con novedades al pasar el ratón",
     "Marca NUEVO cuando hay una versión que aún no has visto"
   ],
+  "v.21.12.2026.r7.20:27": [
+    "PalacioPrensa4D: 01 principal abajo izquierda, 02 abajo derecha, 03 lateral superior izquierdo, 04 central y 05 lateral superior derecho.",
+    "Contenido por pantalla desde Studio; el grupo comun se usa cuando no hay contenido especifico."
+  ],
   "v.21.12.2026.r6.20:09": [
     "Importacion desde Studio: palacioPrensaCallao a PalacioPrensa4D y FnacCallao a Fnac stretch"
   ],

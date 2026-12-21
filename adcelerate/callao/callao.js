@@ -4,6 +4,7 @@
 const $=id=>document.getElementById(id),inventory=CallaoSurfaces.forDemo(new URLSearchParams(location.search).get('demo'));
 if(inventory.title==='PalacioPrensa4D'){
  document.title='PalacioPrensa4D · Admira';
+ $('home').textContent='Pantalla principal';
  $('demo-title').textContent=inventory.title;$('demo-summary').textContent='Madrid · 5 superficies del gemelo';
  $('back').textContent='← '+inventory.title;$('back').href='https://www.admira.live/windows95/?abrir=palacioprensa4d';
  $('help-scope').textContent='Son las cinco superficies de Palacio de la Prensa de esta demo, no un inventario comercial del operador.';
@@ -11,10 +12,20 @@ if(inventory.title==='PalacioPrensa4D'){
 }
 let panorama,walk,stopped=false,emission=true,tourTimer=null,tourGeneration=0,focusGeneration=0,selected=inventory.all[0];
 let marking=false,marks=[];
-const panels=new Map(),players=new Map(),feeds=new Map(),loads=new Map();
+const panels=new Map();
+const router=CallaoFeedRouter.create({
+ async read(s,tag,signal){
+  const url=new URL('/api/emision',location.origin);url.search=new URLSearchParams({screen:s.screen,tag});
+  const response=await fetch(url,{signal,cache:'no-store'});if(!response.ok)throw Error('emision');
+  const data=await response.json();if(data?.ok!==true||data.fuente!=='hashtag')throw Error('emision');
+  return inventory.mediaItems(data,tag);
+ },
+ createPlayer:(items,onState)=>ScreenPlayer.create({items,createVideo:()=>document.createElement('video'),createImage:()=>new Image(),onState}),
+ onChange:renderMediaStatus
+});
 const screenSelect=$('screen'),mapping=$('mapping');
 for(const s of inventory.all){
- const option=document.createElement('option');option.value=s.id;option.textContent=String(s.number).padStart(2,'0')+' · '+s.label;screenSelect.append(option);
+ const option=document.createElement('option');option.value=s.id;option.textContent=String(inventory.primary?s.segment:s.number).padStart(2,'0')+' · '+s.label;screenSelect.append(option);
  const canvas=document.createElement('canvas');canvas.width=s.width;canvas.height=s.height;canvas.className='screen';canvas.dataset.screenId=s.id;canvas.hidden=true;canvas.tabIndex=0;canvas.setAttribute('role','button');canvas.setAttribute('aria-label','Ver '+s.label);
  canvas.onclick=()=>focus(s);canvas.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focus(s)}};mapping.append(canvas);panels.set(s.id,canvas);
 }
@@ -60,36 +71,23 @@ function layout(){
  }
  if(new URLSearchParams(location.search).has('cal'))$('pose').textContent=JSON.stringify({pano,heading:pov.heading,pitch:pov.pitch,zoom,width:innerWidth,height:innerHeight},null,2);
 }
-async function loadFeed(s,retry=false){
- if(stopped)return;if(loads.has(s.tag))return loads.get(s.tag);if(feeds.has(s.tag)&&!retry)return;
- const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),22000);
- const promise=(async()=>{
-  try{
-   const url=new URL('/api/emision',location.origin);url.search=new URLSearchParams({screen:s.screen,tag:s.tag});
-   const response=await fetch(url,{signal:controller.signal,cache:'no-store'});if(!response.ok)throw Error('emision');
-   const data=await response.json(),items=inventory.mediaItems(data,s.tag);if(stopped)return;
-   const unchanged=JSON.stringify(feeds.get(s.tag))===JSON.stringify(items);
-   feeds.set(s.tag,items);if(unchanged){renderMediaStatus();return}
-   const old=players.get(s.tag);old?.dispose();players.delete(s.tag);
-   if(items.length)players.set(s.tag,ScreenPlayer.create({items,createVideo:()=>document.createElement('video'),createImage:()=>new Image(),onState:()=>renderMediaStatus()}));
-   renderMediaStatus();
-  }catch(error){if(!stopped){feeds.delete(s.tag);$('retry').hidden=false;if(selected.tag===s.tag)$('media-status').textContent='Emisión no disponible · reintentar'}}
-  finally{clearTimeout(timeout);loads.delete(s.tag)}
- })();loads.set(s.tag,{promise,controller});return promise;
-}
+function loadFeed(s,retry=false){return router.load(s,retry)}
 function renderMediaStatus(){
- const player=players.get(selected.tag),items=feeds.get(selected.tag);
- $('media-status').textContent=player?({playing:'Emitiendo',blocked:'Pulsa Reintentar para reproducir',error:'Contenido no disponible',loading:'Cargando contenido',paused:'Pausado'}[player.state().status]||'')+' · '+(player.item?.title||'#'+selected.tag):items?'Sin contenido con #'+selected.tag:'Cargando #'+selected.tag+'…';
- $('retry').hidden=!(player&&['blocked','error'].includes(player.state().status));
+ const feed=router.get(selected),player=feed.player;
+ const source='#'+selected.tag+(feed.fallback?' · común #'+feed.sourceTag:'');
+ $('media-status').textContent=feed.status==='error'?'Emisión no disponible · #'+selected.tag+' · reintentar':
+  player?({playing:'Emitiendo',blocked:'Pulsa Reintentar para reproducir',error:'Contenido no disponible',loading:'Cargando contenido',paused:'Pausado'}[player.state().status]||'')+' · '+(player.item?.title||'')+' · '+source:
+  feed.status==='ready'?'Sin contenido con '+source:'Cargando #'+selected.tag+'…';
+ $('retry').hidden=!(feed.status==='error'||player&&['blocked','error'].includes(player.state().status));
 }
 function paint(){
  if(stopped)return;requestAnimationFrame(paint);
  for(const s of inventory.at(panorama?.getPano())){
-  const canvas=panels.get(s.id);if(canvas.hidden)continue;const ctx=canvas.getContext('2d'),player=players.get(s.tag),src=player?.source,W=s.width,H=s.height;
+  const canvas=panels.get(s.id);if(canvas.hidden)continue;const ctx=canvas.getContext('2d'),feed=router.get(s),player=feed.player,src=player?.source,W=s.width,H=s.height;
   ctx.fillStyle='#10212a';ctx.fillRect(0,0,W,H);
   const sw=src?.videoWidth||src?.naturalWidth,sh=src?.videoHeight||src?.naturalHeight;
   if(sw&&sh){const scale=Math.min(W/sw,H/sh);try{ctx.drawImage(src,(W-sw*scale)/2,(H-sh*scale)/2,sw*scale,sh*scale)}catch(_){}}
-  else{ctx.fillStyle='#bafd6f';ctx.textAlign='center';ctx.font='bold '+Math.min(W*.09,H*.2)+'px system-ui';ctx.fillText('admira.tv',W/2,H*.43);ctx.font=Math.min(W*.04,H*.09)+'px system-ui';ctx.fillText('#'+s.tag,W/2,H*.61);ctx.fillText(feeds.has(s.tag)?'Sin contenido asignado':'Cargando emisión…',W/2,H*.76)}
+  else{ctx.fillStyle='#bafd6f';ctx.textAlign='center';ctx.font='bold '+Math.min(W*.09,H*.2)+'px system-ui';ctx.fillText('admira.tv',W/2,H*.43);ctx.font=Math.min(W*.04,H*.09)+'px system-ui';ctx.fillText('#'+s.tag,W/2,H*.61);ctx.fillText(feed.status==='error'?'Emisión no disponible':feed.status==='ready'?'Sin contenido asignado':'Cargando emisión…',W/2,H*.76)}
  }
 }
 async function boot(){
@@ -111,23 +109,23 @@ async function boot(){
    $('home').disabled=state.status==='loading';layout();
   }});
   for(const name of ['pov_changed','zoom_changed','pano_changed','status_changed'])panorama.addListener(name,layout);
-  requestAnimationFrame(paint);layout();
+  requestAnimationFrame(paint);layout();if(inventory.primary)navigate(inventory.primary);
  }catch(error){status('No se pudo abrir Google Street View.');$('retry').hidden=false}
 }
 screenSelect.onchange=()=>focus(inventory.get(screenSelect.value));$('focus').onclick=()=>focus(inventory.get(screenSelect.value));
-$('home').onclick=()=>{cancelTour();++focusGeneration;if(walk)jumpTo(inventory.entry.pano,inventory.entry.pov)};
+$('home').onclick=()=>{if(inventory.primary)return focus(inventory.primary);cancelTour();++focusGeneration;if(walk)jumpTo(inventory.entry.pano,inventory.entry.pov)};
 $('overlays').onclick=()=>{emission=!emission;$('overlays').textContent=emission?'Ocultar emisión':'Mostrar emisión';$('overlays').setAttribute('aria-pressed',String(emission));layout()};
 $('tour').onclick=()=>{
  if($('tour').getAttribute('aria-pressed')==='true')return cancelTour();
  cancelTour();const generation=tourGeneration;$('tour').setAttribute('aria-pressed','true');$('tour').textContent='Ⅱ Detener recorrido';let index=Math.max(0,inventory.all.indexOf(selected));
  async function next(){if(stopped||generation!==tourGeneration)return;const ok=await navigate(inventory.all[index]);if(generation!==tourGeneration)return;if(!ok)return cancelTour();index=(index+1)%inventory.all.length;tourTimer=setTimeout(next,9000)}next();
 };
-$('retry').onclick=()=>{const p=players.get(selected.tag);if(p&&['blocked','error'].includes(p.state().status))p.command({action:'play'});else if(!panorama)boot();else{jumpTo(inventory.entry.pano,inventory.entry.pov);loadFeed(selected,true)}};
+$('retry').onclick=()=>{const p=router.get(selected).player;if(p&&['blocked','error'].includes(p.state().status))p.command({action:'play'});else if(!panorama)boot();else{jumpTo(inventory.entry.pano,inventory.entry.pov);loadFeed(selected,true)}};
 $('help').onclick=()=>{const open=$('help-panel').hidden;$('help-panel').hidden=!open;$('help').setAttribute('aria-expanded',String(open))};
 for(const type of ['pointerdown','wheel','keydown'])$('plaza').addEventListener(type,()=>{cancelTour();++focusGeneration},{passive:true});
 addEventListener('resize',layout);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelTour();++focusGeneration;for(const player of players.values())player.command({action:'pause'})}else for(const player of players.values())player.command({action:'play'})});
-addEventListener('pagehide',()=>{stopped=true;cancelTour();++focusGeneration;walk?.dispose();for(const player of players.values())player.dispose();for(const load of loads.values())load.controller.abort()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelTour();++focusGeneration;for(const player of router.players())player.command({action:'pause'})}else for(const player of router.players())player.command({action:'play'})});
+addEventListener('pagehide',()=>{stopped=true;cancelTour();++focusGeneration;walk?.dispose();router.dispose()});
 if(new URLSearchParams(location.search).has('cal')){
  $('calibration').hidden=false;
  $('cal-pano').value=inventory.entry.pano;
@@ -146,9 +144,7 @@ if(new URLSearchParams(location.search).has('cal')){
  },true);
 }
 const refreshTimer=setInterval(()=>{
- if(!stopped&&!document.hidden)for(const tag of feeds.keys()){
-  const s=inventory.all.find(s=>s.tag===tag);if(s)loadFeed(s,true);
- }
+ if(!stopped&&!document.hidden)router.refresh();
 },60000);
 addEventListener('pagehide',()=>clearInterval(refreshTimer));
 boot();

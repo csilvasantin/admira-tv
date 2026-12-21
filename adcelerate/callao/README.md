@@ -2,7 +2,7 @@
 
 Entrada: https://admira.tv/adcelerate/callao/. La aplicación CallaoCityLights de Win95 conserva las fotos y los enlaces a Unreal y añade esta plaza real.
 
-**PalacioPrensa4D** es una demo independiente en Inicio → Documentos → Demos de Win95. Abre `https://admira.tv/adcelerate/callao/?demo=palacioprensa4d`: sólo las tres caras de la marquesina y las dos taquillas de Palacio de la Prensa, con sus hashtags existentes. Empieza mirando Prensa; selección, recorrido, superposiciones y lecturas de emisión quedan limitados a esas cinco superficies. La entrada sin parámetro conserva la plaza completa de CallaoCityLights. El perfil no asigna contenido ni modifica Stock, playlists o equipos físicos.
+**PalacioPrensa4D** es una demo independiente en Inicio → Documentos → Demos de Win95. Abre `https://admira.tv/adcelerate/callao/?demo=palacioprensa4d`: sólo las tres caras de la marquesina y las dos taquillas de Palacio de la Prensa. Empieza en la 01, abajo a la izquierda, marcada como principal; selección, recorrido, superposiciones y lecturas de emisión quedan limitados a esas cinco superficies. La entrada sin parámetro conserva la plaza completa de CallaoCityLights. El perfil no asigna contenido ni modifica Stock, playlists o equipos físicos.
 
 Reutiliza la navegación por conexiones reales (`demo/best/street-walk.js`), el player local (`screen-player.js`) y el modelo óptico (`demo/js/dooh-surfaces.js`) de CanalKiosk. La homografía de `mapping.js` es el mismo cálculo de cuatro esquinas del renderer de CanalKiosk. No se modifica el circuito de Barcelona.
 
@@ -14,15 +14,15 @@ Reutiliza la navegación por conexiones reales (`demo/best/street-walk.js`), el 
 | 02 | Fnac · stretch | #FnacCallao |
 | 03 | Cines Callao, plaza | #callaoCines |
 | 04 | Cines Callao, Gran Vía | #callaoGranVia |
-| 05 | Palacio de la Prensa, marquesina | #palacioPrensaCallao |
-| 06 | Lateral oeste de marquesina | misma playlist de la marquesina |
-| 07 | Lateral este de marquesina | misma playlist de la marquesina |
-| 08 | Taquilla oeste | misma playlist de Palacio |
-| 09 | Taquilla este | misma playlist de Palacio |
+| 05 | Palacio, arriba central (segmento 04) | #palacioPrensaCallao04 |
+| 06 | Palacio, arriba lateral izquierdo (segmento 03) | #palacioPrensaCallao03 |
+| 07 | Palacio, arriba lateral derecho (segmento 05) | #palacioPrensaCallao05 |
+| 08 | Palacio, abajo izquierda, principal (segmento 01) | #palacioPrensaCallao01 |
+| 09 | Palacio, abajo derecha (segmento 02) | #palacioPrensaCallao02 |
 
-Los identificadores `callao-*` y `virtual-callao-*` son los del visor. Las caras 06/07 se nombran localmente por su orientación. Las cinco superficies de Palacio comparten ahora #palacioPrensaCallao (Carlos, 21-dic-2026). Los hashtags anteriores callaoPalacioPrensa, callaoTaquillaOeste y callaoTaquillaEste son alias de ese destino; callaoFNAC es alias de FnacCallao. No hace falta reetiquetar las piezas existentes. Las nueve caras de la maqueta no se presentan como nueve contratos, pantallas LED comerciales independientes ni inventario certificado del operador.
+Los identificadores `callao-*` y `virtual-callao-*` son los del visor. Las caras 06/07 se nombran localmente por su orientación. PalacioPrensa4D ordena su selector y recorrido del 01 al 05 con la numeración de Carlos (21-dic-2026); conserva los IDs, números globales y las calibraciones de la plaza. «Pantalla principal» vuelve a la 01; principal indica la entrada de la demo, no un máster de sincronización. La segmentación es por pantalla, no por público. Los hashtags anteriores callaoPalacioPrensa, callaoTaquillaOeste y callaoTaquillaEste son alias de ese destino; callaoFNAC es alias de FnacCallao. El destino común #palacioPrensaCallao sólo se usa cuando el hashtag específico 01–05 no tiene imágenes o vídeos. Una lectura fallida muestra un error y no activa ese fallback. Las etiquetas numeradas no son alias del grupo ni entre sí. No hace falta reetiquetar las piezas comunes existentes. Las nueve caras de la maqueta no se presentan como nueve contratos, pantallas LED comerciales independientes ni inventario certificado del operador.
 
-La lectura es exclusivamente GET `/api/emision?screen=virtual-callao-…&tag=…`. Sólo se reproduce una decisión de hashtag coincidente. Si falta contenido se muestra ese estado, sin tomar la parrilla de Barcelona ni piezas ajenas del Stock. Refresco cada minuto sin reiniciar una playlist que no haya cambiado. Los vídeos conservan su relación de aspecto. Los controles no envían órdenes, latidos ni cambios de playlist a equipos físicos. No hay audiencia conectada ni se atribuyen afluencias de Gràcia a Callao.
+La lectura es exclusivamente GET `/api/emision?screen=virtual-callao-…&tag=…`. Sólo se reproduce una decisión de hashtag coincidente. Si falta contenido se muestra ese estado, sin tomar la parrilla de Barcelona ni piezas ajenas del Stock. Refresco cada minuto sin reiniciar una playlist que no haya cambiado. Los destinos específicos tienen players independientes; las pantallas que usan contenido común comparten el mismo player. Al aparecer o retirarse contenido específico se vuelve a resolver sólo su destino. Salir cancela las lecturas y los players; los errores no se reintentan por cada frame. Los vídeos conservan su relación de aspecto. Los controles no envían órdenes, latidos ni cambios de playlist a equipos físicos. No hay audiencia conectada ni se atribuyen afluencias de Gràcia a Callao.
 
 ## Calibración y procedencia
 
@@ -39,7 +39,7 @@ El botón de recorrido cambia explícitamente entre encuadres calibrados y esper
 
 Referencia sobre las dos fachadas de Cines Callao: [Callao City Lights](https://callaocitylights.es/conoce-callao-city-lights/). El alcance de esta integración es toda la plaza de la demo, incluyendo Fnac, ECI y Prensa; no los quince soportes del circuito comercial de Gran Vía.
 
-El Stock consultado el 21-dic sólo contiene playlists específicas para ECI y Fnac. Al preparar la integración, las siete caras restantes estaban sin contenido. Desde la importación por los nuevos hashtags, las cinco caras de Palacio reciben su contenido común; si no hay piezas muestran «Sin contenido asignado»; esta integración no crea ni modifica piezas del Stock.
+El Stock consultado el 21-dic sólo contiene playlists específicas para ECI y Fnac. Al preparar la integración, las siete caras restantes estaban sin contenido. Desde la importación por los nuevos hashtags, cada cara de Palacio recibe su contenido específico o el común cuando falta el específico; si no hay piezas muestran «Sin contenido asignado»; esta integración no crea ni modifica piezas del Stock.
 
 Pruebas: `node --test adcelerate/callao/tests/*.test.cjs` y las pruebas compartidas de StreetWalk/ScreenPlayer. Verificación visual en admira.tv, 21-dic-2026: las nueve superficies encajan en sus fachadas; las visitas cambian al panorama correcto; el lateral este muestra marzo de 2022 y el resto mayo de 2025; ECI y Fnac reproducen y avanzan sus vídeos (cartela del local → contenido de PortAventura). El dominio local no está autorizado por la clave compartida.
 
@@ -47,4 +47,4 @@ Retornos comprobados dentro del historial de Webmaster: `vuelta-tv-pre-callao-go
 
 ## Importar desde Studio
 
-En la ventana de importar de admira.studio, el campo Etiquetas admite `#palacioPrensaCallao` para las cinco superficies de PalacioPrensa4D y `#FnacCallao` para la pantalla stretch de Fnac. Las etiquetas también se conservan cuando están en título o comentario. Se pueden usar ambas para ambos destinos; no cambian la cuenta ni la propiedad de la pieza. El visor lee el Stock y refresca cada minuto, sin copiar ni reasignar manualmente las playlists. Sólo proyecta vídeo e imagen y conserva la relación de aspecto. Los lienzos del gemelo no certifican el formato de entrega del operador.
+En la ventana de importar de admira.studio, el campo Etiquetas admite `#palacioPrensaCallao01` a `#palacioPrensaCallao05` para el destino específico, `#palacioPrensaCallao` para el contenido común y `#FnacCallao` para la pantalla stretch de Fnac. Las etiquetas también se conservan cuando están en título o comentario. Se pueden usar ambas para ambos destinos; no cambian la cuenta ni la propiedad de la pieza. El visor lee el Stock y refresca cada minuto, sin copiar ni reasignar manualmente las playlists. Sólo proyecta vídeo e imagen y conserva la relación de aspecto. Los lienzos del gemelo no certifican el formato de entrega del operador.
