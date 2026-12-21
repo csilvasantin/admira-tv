@@ -2,13 +2,14 @@
  * Only public GET reads are performed. Nothing controls physical screens. */
 'use strict';
 const $=id=>document.getElementById(id),inventory=CallaoSurfaces.forDemo(new URLSearchParams(location.search).get('demo'));
-if(inventory.title==='PalacioPrensa4D'){
- document.title='PalacioPrensa4D · Admira';
+if(inventory.title){
+ document.title=inventory.title+' · Admira';
  $('home').textContent='Pantalla principal';
- $('demo-title').textContent=inventory.title;$('demo-summary').textContent='Madrid · 5 superficies del gemelo';
- $('back').textContent='← '+inventory.title;$('back').href='https://www.admira.live/windows95/?abrir=palacioprensa4d';
- $('help-scope').textContent='Son las cinco superficies de Palacio de la Prensa de esta demo, no un inventario comercial del operador.';
- $('plaza').setAttribute('aria-label','Palacio de la Prensa en Street View');
+ $('demo-title').textContent=inventory.title;$('demo-summary').textContent=inventory.summary;
+ $('back').textContent='← '+inventory.title;$('back').href='https://www.admira.live/windows95/?abrir='+inventory.id;
+ $('help-scope').textContent=inventory.scope;
+ $('plaza').setAttribute('aria-label',inventory.title+' en Street View');
+ $('demo-places').hidden=inventory.id!=='fnacpalacio4d';
 }
 let panorama,walk,stopped=false,emission=true,tourTimer=null,tourGeneration=0,focusGeneration=0,selected=inventory.all[0];
 let marking=false,marks=[];
@@ -25,7 +26,7 @@ const router=CallaoFeedRouter.create({
 });
 const screenSelect=$('screen'),mapping=$('mapping');
 for(const s of inventory.all){
- const option=document.createElement('option');option.value=s.id;option.textContent=String(inventory.primary?s.segment:s.number).padStart(2,'0')+' · '+s.label;screenSelect.append(option);
+ const option=document.createElement('option');option.value=s.id;option.textContent=(inventory.primary?(s.segment?String(s.segment).padStart(2,'0')+' · ':''):String(s.number).padStart(2,'0')+' · ')+s.label;screenSelect.append(option);
  const canvas=document.createElement('canvas');canvas.width=s.width;canvas.height=s.height;canvas.className='screen';canvas.dataset.screenId=s.id;canvas.hidden=true;canvas.tabIndex=0;canvas.setAttribute('role','button');canvas.setAttribute('aria-label','Ver '+s.label);
  canvas.onclick=()=>focus(s);canvas.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focus(s)}};mapping.append(canvas);panels.set(s.id,canvas);
 }
@@ -105,12 +106,16 @@ async function boot(){
    $('date').textContent=state.date?'Fotografía: '+state.date:'';$('retry').hidden=state.status!=='error';
    if(state.status==='error')status('No se puede cargar este panorama. Reintenta o vuelve a la plaza.');else if(state.status==='loading')status('Cargando panorama…');
    else if(!tourTimer)status(state.links.length?'Plaza del Callao · arrastra para mirar y sigue las flechas para caminar.':'Vista panorámica · sin conexiones para caminar.');
-   for(const id of ['screen','focus','tour','overlays'])$(id).disabled=!['ready','unavailable'].includes(state.status);
+   for(const id of ['screen','focus','tour','overlays','place-fnac','place-palacio'])$(id).disabled=!['ready','unavailable'].includes(state.status);
    $('home').disabled=state.status==='loading';layout();
   }});
   for(const name of ['pov_changed','zoom_changed','pano_changed','status_changed'])panorama.addListener(name,layout);
   requestAnimationFrame(paint);layout();if(inventory.primary)navigate(inventory.primary);
  }catch(error){status('No se pudo abrir Google Street View.');$('retry').hidden=false}
+}
+if(inventory.id==='fnacpalacio4d'){
+ $('place-fnac').onclick=()=>focus(inventory.get('callao-fnac'));
+ $('place-palacio').onclick=()=>focus(inventory.primary);
 }
 screenSelect.onchange=()=>focus(inventory.get(screenSelect.value));$('focus').onclick=()=>focus(inventory.get(screenSelect.value));
 $('home').onclick=()=>{if(inventory.primary)return focus(inventory.primary);cancelTour();++focusGeneration;if(walk)jumpTo(inventory.entry.pano,inventory.entry.pov)};

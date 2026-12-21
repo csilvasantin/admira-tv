@@ -4,6 +4,8 @@ Entrada: https://admira.tv/adcelerate/callao/. La aplicación CallaoCityLights d
 
 **PalacioPrensa4D** es una demo independiente en Inicio → Documentos → Demos de Win95. Abre `https://admira.tv/adcelerate/callao/?demo=palacioprensa4d`: sólo las tres caras de la marquesina y las dos taquillas de Palacio de la Prensa. Empieza en la 01, abajo a la izquierda, marcada como principal; selección, recorrido, superposiciones y lecturas de emisión quedan limitados a esas cinco superficies. La entrada sin parámetro conserva la plaza completa de CallaoCityLights. El perfil no asigna contenido ni modifica Stock, playlists o equipos físicos.
 
+**Fnac&Palacio4d** se abre desde Demos de Win95 o `?demo=fnacpalacio4d`. Reúne sólo Fnac y Palacio 01–05, empieza en la principal 01 y añade «Ver Fnac» y «Ver Palacio». Cada superficie mantiene su panorama, calibración y hashtag; Fnac no recibe el contenido común de Palacio. PalacioPrensa4D y la plaza completa conservan sus perfiles.
+
 Reutiliza la navegación por conexiones reales (`demo/best/street-walk.js`), el player local (`screen-player.js`) y el modelo óptico (`demo/js/dooh-surfaces.js`) de CanalKiosk. La homografía de `mapping.js` es el mismo cálculo de cuatro esquinas del renderer de CanalKiosk. No se modifica el circuito de Barcelona.
 
 ## Las nueve superficies

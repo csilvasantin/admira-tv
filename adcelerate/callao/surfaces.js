@@ -220,15 +220,20 @@
  const prensaScreens=screens.filter(s=>['callao-prensa','callao-prensa-oeste','callao-prensa-este','callao-taquilla-oeste','callao-taquilla-este'].includes(s.id)).sort((a,b)=>a.segment-b.segment);
  const api=freeze({entry,all:screens,get:id=>screens.find(s=>s.id===id)||null,
   at:pano=>screens.filter(s=>s.pano===pano&&s.corners),
-  forDemo:id=>id==='palacioprensa4d'?prensa:api,
+  forDemo:id=>id==='palacioprensa4d'?prensa:id==='fnacpalacio4d'?fnacPrensa:api,
   mediaItems(data,tag){if(data?.ok!==true||data.fuente!=='hashtag')return [];
    const canonical=s=>String(s||'').replace(/^#/,'').toLowerCase();
    return (data.piezas||[]).filter(p=>canonical(p.procedencia?.tag)===canonical(tag)&&['video','image','imagen'].includes(p.tipo)&&/^https:\/\//.test(p.url||''))
     .map(p=>({id:String(p.id),title:String(p.titulo||p.id),type:p.tipo==='video'?'video':'image',url:p.url,seconds:Number(p.duracion)>0?Number(p.duracion):10}));
   }});
- const prensa=freeze({title:'PalacioPrensa4D',
+ function profile(id,title,items,summary,scope){return freeze({id,title,summary,scope,
   entry:{pano:entry.pano,position:entry.position,pov:{heading:36,pitch:6,zoom:1.2}},
-  primary:prensaScreens[0],all:prensaScreens,get:id=>prensaScreens.find(s=>s.id===id)||null,
-  at:pano=>prensaScreens.filter(s=>s.pano===pano&&s.corners),mediaItems:api.mediaItems});
+  primary:prensaScreens[0],all:items,get:id=>items.find(s=>s.id===id)||null,
+  at:pano=>items.filter(s=>s.pano===pano&&s.corners),mediaItems:api.mediaItems})}
+ const prensa=profile('palacioprensa4d','PalacioPrensa4D',prensaScreens,'Madrid · 5 superficies del gemelo',
+  'Son las cinco superficies de Palacio de la Prensa de esta demo, no un inventario comercial del operador.');
+ const fnacPrensa=profile('fnacpalacio4d','Fnac&Palacio4d',[...prensaScreens,screens.find(s=>s.id==='callao-fnac')],
+  'Madrid · Fnac y 5 pantallas de Palacio',
+  'Esta demo reúne la pantalla stretch de Fnac y las cinco superficies de Palacio de la Prensa; los lienzos son del gemelo, no una ficha comercial del operador.');
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CallaoSurfaces=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
