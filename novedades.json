@@ -4,6 +4,10 @@
     "Sello de versión con novedades al pasar el ratón",
     "Marca NUEVO cuando hay una versión que aún no has visto"
   ],
+  "v.21.12.2026.r9.21:13": [
+    "Fnac y Palacio 01–05: ajustar las cuatro esquinas al area LED activa y conservar el marco.",
+    "Medicion nativa y contraste en otros encuadres para mejorar el ajuste al girar y acercar."
+  ],
   "v.21.12.2026.r8.20:48": [
     "Fnac&Palacio4d: demo conjunta de la stretch de Fnac y las cinco pantallas segmentadas de Palacio.",
     "Entrada en la principal 01, botones Ver Fnac y Ver Palacio y recorrido de las seis superficies."
