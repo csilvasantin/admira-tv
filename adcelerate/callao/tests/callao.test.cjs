@@ -7,7 +7,7 @@ test('Las nueve caras de la demo tienen una calibración ligada a un panorama y 
  assert.ok(Object.isFrozen(surfaces.all));
 });
 test('Las cuatro esquinas reproducen la medición fotográfica con error inferior a un píxel',()=>{
- for(const s of surfaces.all){const m=measurements[s.id],z=1-Math.log2(Math.tan(m.fov*Math.PI/360));
+ for(const s of surfaces.all){const m=measurements[s.id],z=m.zoom??1-Math.log2(Math.tan(m.fov*Math.PI/360));
   ['tl','tr','br','bl'].forEach((key,i)=>{const p=optics.project(...s.corners[key],m,z,m.width,m.height);assert.ok(Math.hypot(p[0]-m.points[i][0],p[1]-m.points[i][1])<1,s.id+' '+key)});
   const fit=optics.fit(s,1280,720,{top:220,bottom:95,side:80});assert.ok(Number.isFinite(fit.heading));assert.ok(fit.zoom<=s.maxZoom);
  }
