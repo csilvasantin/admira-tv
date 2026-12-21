@@ -27,8 +27,13 @@ const router=CallaoFeedRouter.create({
 const screenSelect=$('screen'),mapping=$('mapping');
 for(const s of inventory.all){
  const option=document.createElement('option');option.value=s.id;option.textContent=(inventory.primary?(s.segment?String(s.segment).padStart(2,'0')+' · ':''):String(s.number).padStart(2,'0')+' · ')+s.label;screenSelect.append(option);
- const canvas=document.createElement('canvas');canvas.width=s.width;canvas.height=s.height;canvas.className='screen';canvas.dataset.screenId=s.id;canvas.hidden=true;canvas.tabIndex=0;canvas.setAttribute('role','button');canvas.setAttribute('aria-label','Ver '+s.label);
- canvas.onclick=()=>focus(s);canvas.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focus(s)}};mapping.append(canvas);panels.set(s.id,canvas);
+ const host=document.createElement('div');host.className='surface';host.dataset.screenId=s.id;host.hidden=true;
+ const tiles=surfaceStrips(s).map((strip,i)=>{
+  const canvas=document.createElement('canvas');canvas.width=s.width;canvas.height=strip.height;canvas.className='screen';canvas.tabIndex=i===0?0:-1;
+  if(i===0){canvas.setAttribute('role','button');canvas.setAttribute('aria-label','Ver '+s.label)}else canvas.setAttribute('aria-hidden','true');
+  host.append(canvas);return {...strip,canvas};
+ });
+ host.onclick=()=>focus(s);host.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focus(s)}};mapping.append(host);panels.set(s.id,{host,tiles});
 }
 function status(text){$('status').textContent=text}
 function cancelTour(){++tourGeneration;clearTimeout(tourTimer);tourTimer=null;$('tour').setAttribute('aria-pressed','false');$('tour').textContent='▶ Recorrer pantallas'}
@@ -50,7 +55,7 @@ function navigate(s){
   function ready(){
    if(stopped||generation!==focusGeneration)return resolve(false);
    const state=walk.getState();
-   if(state.pano===s.pano&&['ready','unavailable'].includes(state.status)&&panorama.getStatus()==='OK'){
+   if(state.pano===s.pano&&['ready','unavailable'].includes(state.status)&&hasRenderedPanorama(panorama,s.pano)){
     panorama.setPov({heading:pov.heading,pitch:pov.pitch});panorama.setZoom(pov.zoom);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{if(generation!==focusGeneration)return resolve(false);layout();status(s.label+' · #'+s.tag);resolve(true)}));return;
    }
@@ -65,10 +70,13 @@ function layout(){
  const pano=panorama.getPano(),pov=panorama.getPov(),zoom=panorama.getZoom(),here=inventory.at(pano);
  if(!pov||!Number.isFinite(zoom))return;
  for(const s of inventory.all){
-  const canvas=panels.get(s.id),visible=emission&&here.includes(s)&&panorama.getStatus()==='OK';canvas.hidden=!visible;if(!visible)continue;
-  const points=['tl','tr','br','bl'].map(k=>DoohSurfaces.project(...s.corners[k],pov,zoom,innerWidth,innerHeight));
-  if(points.some(p=>!p)){canvas.hidden=true;continue}
-  canvas.style.transform=quadWarp(s.width,s.height,points);loadFeed(s);
+  const {host,tiles}=panels.get(s.id),visible=emission&&here.includes(s)&&hasRenderedPanorama(panorama,pano);host.hidden=!visible;if(!visible)continue;
+  for(const tile of tiles){
+   const points=tile.corners.map(p=>DoohSurfaces.project(...p,pov,zoom,innerWidth,innerHeight));
+   tile.canvas.hidden=points.some(p=>!p);if(tile.canvas.hidden)continue;
+   tile.canvas.style.transform=quadWarp(s.width,tile.height,points);
+  }
+  loadFeed(s);
  }
  if(new URLSearchParams(location.search).has('cal'))$('pose').textContent=JSON.stringify({pano,heading:pov.heading,pitch:pov.pitch,zoom,width:innerWidth,height:innerHeight},null,2);
 }
@@ -84,11 +92,15 @@ function renderMediaStatus(){
 function paint(){
  if(stopped)return;requestAnimationFrame(paint);
  for(const s of inventory.at(panorama?.getPano())){
-  const canvas=panels.get(s.id);if(canvas.hidden)continue;const ctx=canvas.getContext('2d'),feed=router.get(s),player=feed.player,src=player?.source,W=s.width,H=s.height;
+  const {host,tiles}=panels.get(s.id);if(host.hidden)continue;const feed=router.get(s),player=feed.player,src=player?.source,W=s.width,H=s.height;
+  for(const tile of tiles){
+  if(tile.canvas.hidden)continue;const ctx=tile.canvas.getContext('2d');ctx.save();ctx.translate(0,-tile.y);
   ctx.fillStyle='#10212a';ctx.fillRect(0,0,W,H);
   const sw=src?.videoWidth||src?.naturalWidth,sh=src?.videoHeight||src?.naturalHeight;
   if(sw&&sh){const scale=Math.min(W/sw,H/sh);try{ctx.drawImage(src,(W-sw*scale)/2,(H-sh*scale)/2,sw*scale,sh*scale)}catch(_){}}
   else{ctx.fillStyle='#bafd6f';ctx.textAlign='center';ctx.font='bold '+Math.min(W*.09,H*.2)+'px system-ui';ctx.fillText('admira.tv',W/2,H*.43);ctx.font=Math.min(W*.04,H*.09)+'px system-ui';ctx.fillText('#'+s.tag,W/2,H*.61);ctx.fillText(feed.status==='error'?'Emisión no disponible':feed.status==='ready'?'Sin contenido asignado':'Cargando emisión…',W/2,H*.76)}
+  ctx.restore();
+  }
  }
 }
 async function boot(){
@@ -102,7 +114,7 @@ async function boot(){
   if(stopped)return;
   const e=inventory.entry;
   panorama=new google.maps.StreetViewPanorama($('plaza'),{pano:e.pano,pov:e.pov,zoom:e.pov.zoom,disableDefaultUI:true,linksControl:true,clickToGo:true,scrollwheel:true,showRoadLabels:false,imageDateControl:true,fullscreenControl:false,motionTracking:false,motionTrackingControl:false});
-  walk=StreetWalk.create({panorama,service:new google.maps.StreetViewService(),initialPano:e.pano,homePano:e.pano,homePov:e.pov,onPanoChange:()=>{for(const panel of panels.values())panel.hidden=true},onState:state=>{
+  walk=StreetWalk.create({panorama,service:new google.maps.StreetViewService(),initialPano:e.pano,homePano:e.pano,homePov:e.pov,onPanoChange:()=>{for(const panel of panels.values())panel.host.hidden=true},onState:state=>{
    $('date').textContent=state.date?'Fotografía: '+state.date:'';$('retry').hidden=state.status!=='error';
    if(state.status==='error')status('No se puede cargar este panorama. Reintenta o vuelve a la plaza.');else if(state.status==='loading')status('Cargando panorama…');
    else if(!tourTimer)status(state.links.length?'Plaza del Callao · arrastra para mirar y sigue las flechas para caminar.':'Vista panorámica · sin conexiones para caminar.');
@@ -134,10 +146,17 @@ addEventListener('pagehide',()=>{stopped=true;cancelTour();++focusGeneration;wal
 if(new URLSearchParams(location.search).has('cal')){
  $('calibration').hidden=false;
  $('cal-pano').value=inventory.entry.pano;
- $('cal-view').onsubmit=e=>{e.preventDefault();cancelTour();++focusGeneration;
+ $('calibration').ontoggle=()=>{if(!$('calibration').open||!panorama)return;const pov=panorama.getPov();$('cal-pano').value=panorama.getPano();$('cal-heading').value=pov.heading;$('cal-pitch').value=pov.pitch;$('cal-zoom').value=panorama.getZoom()};
+ $('cal-view').onsubmit=e=>{e.preventDefault();cancelTour();const generation=++focusGeneration;
   const pano=$('cal-pano').value.trim(),heading=Number($('cal-heading').value),pitch=Number($('cal-pitch').value),zoom=Number($('cal-zoom').value);
   if(!panorama||!walk||!pano||pano.length>250||![heading,pitch,zoom].every(Number.isFinite)||pitch< -85||pitch>85||zoom<0||zoom>5)return;
-  if(panorama.getPano()!==pano)jumpTo(pano,{heading,pitch,zoom});panorama.setPov({heading,pitch});panorama.setZoom(zoom);layout();
+  if(panorama.getPano()!==pano||walk.getState().status==='loading')jumpTo(pano,{heading,pitch,zoom});
+  const start=performance.now();
+  function apply(){
+   if(stopped||generation!==focusGeneration)return;
+   if(hasRenderedPanorama(panorama,pano)&&['ready','unavailable'].includes(walk.getState().status)){panorama.setPov({heading,pitch});panorama.setZoom(zoom);layout();return}
+   if(performance.now()-start<15000)setTimeout(apply,100);else status('No se pudo fijar el panorama de calibración. Reintenta el encuadre.');
+  }apply();
  };
  $('mark').onclick=()=>{marking=!marking;mapping.classList.toggle('marking',marking);$('mark').textContent=marking?'Cancelar marcas':'Marcar TL → TR → BR → BL'};
  $('clear').onclick=()=>{marks=[];$('corners').textContent='';mapping.querySelectorAll('.cal-point').forEach(p=>p.remove())};

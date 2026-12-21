@@ -15,4 +15,16 @@ function quadWarp(w, h, d){
 }
 
 
-if(typeof module!=="undefined"&&module.exports)module.exports={quadWarp};
+// Some long LED faces have stitched/stepped edges in the named photograph.
+// Adjacent strips share their measured angular row, and contiguous source pixels.
+function surfaceStrips(surface){
+  const c=surface.corners,rows=surface.mesh||[{v:0,left:c.tl,right:c.tr},{v:1,left:c.bl,right:c.br}];
+  return rows.slice(0,-1).map((row,i)=>{
+    const next=rows[i+1],y=Math.round(row.v*surface.height),end=Math.round(next.v*surface.height);
+    return {y,height:end-y,corners:[row.left,row.right,next.right,next.left]};
+  });
+}
+function hasRenderedPanorama(panorama,pano){
+  return panorama.getStatus()==='OK'&&panorama.getLocation()?.pano===pano;
+}
+if(typeof module!=="undefined"&&module.exports)module.exports={quadWarp,surfaceStrips,hasRenderedPanorama};
