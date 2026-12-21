@@ -24,3 +24,7 @@ test('Una emisión vacía o con otro hashtag nunca toma contenido de Barcelona n
  assert.equal(surfaces.mediaItems({ok:true,fuente:'hashtag',piezas:[item]},'#CallaoFNAC').length,1);
  for(const data of [{ok:false},{ok:true,fuente:'stock',piezas:[item]},{ok:true,fuente:'hashtag',piezas:[{...item,procedencia:{tag:'bcn-kiosk'}}]},{ok:true,fuente:'hashtag',piezas:[{...item,url:'javascript:alert(1)'}]}])assert.deepEqual(surfaces.mediaItems(data,'callaoFNAC'),[]);
 });
+test('Fnac sigue el borde fotográfico al girar ocho grados en el renderer publicado',()=>{
+ const s=surfaces.get('callao-fnac'),expected=[[616,226],[653,225],[656,490],[605,491]];
+ ['tl','tr','br','bl'].forEach((key,i)=>{const actual=optics.project(...s.corners[key],{heading:145,pitch:15},.7,1280,720);assert.ok(Math.hypot(actual[0]-expected[i][0],actual[1]-expected[i][1])<5,key)});
+});

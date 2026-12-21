@@ -78,7 +78,9 @@
         462
       ]
     ],
-    "imageDate": "2025-05"
+    "imageDate": "2025-05",
+    "zoom": 0.1699250014423126,
+    "fovAxis": "vertical in observed Google Maps viewer"
   },
   "callao-granvia": {
     "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
@@ -105,7 +107,9 @@
         463
       ]
     ],
-    "imageDate": "2025-05"
+    "imageDate": "2025-05",
+    "zoom": 0.5520115989050594,
+    "fovAxis": "vertical in observed Google Maps viewer"
   },
   "callao-prensa": {
     "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
@@ -132,7 +136,9 @@
         369
       ]
     ],
-    "imageDate": "2025-05"
+    "imageDate": "2025-05",
+    "zoom": 1.4414783046059243,
+    "fovAxis": "vertical in observed Google Maps viewer"
   },
   "callao-prensa-oeste": {
     "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
@@ -159,7 +165,9 @@
         377
       ]
     ],
-    "imageDate": "2025-05"
+    "imageDate": "2025-05",
+    "zoom": 1.4414783046059243,
+    "fovAxis": "vertical in observed Google Maps viewer"
   },
   "callao-taquilla-oeste": {
     "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
@@ -186,7 +194,9 @@
         446
       ]
     ],
-    "imageDate": "2025-05"
+    "imageDate": "2025-05",
+    "zoom": 1.4414783046059243,
+    "fovAxis": "vertical in observed Google Maps viewer"
   },
   "callao-taquilla-este": {
     "pano": "Xp-W2Sg8aqWnAyiw6uV6hA",
@@ -213,7 +223,9 @@
         441
       ]
     ],
-    "imageDate": "2025-05"
+    "imageDate": "2025-05",
+    "zoom": 1.4414783046059243,
+    "fovAxis": "vertical in observed Google Maps viewer"
   },
   "callao-prensa-este": {
     "pano": "oJNVPM5LsMUEMDU2D7d27A",
@@ -240,6 +252,8 @@
         340
       ]
     ],
-    "imageDate": "2022-03"
+    "imageDate": "2022-03",
+    "zoom": 0.5520115989050594,
+    "fovAxis": "vertical in observed Google Maps viewer"
   }
 }
