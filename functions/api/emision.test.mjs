@@ -204,6 +204,23 @@ test("hashtag del mando simulado con ?tag=: manda sobre «Por defecto» y la par
   assert.ok(r.body.piezas.length === 9 && r.body.piezas.every(p => p.procedencia.tipo === "hashtag-mando"));
 });
 
+test('los tags 01–05 se consultan por separado y no heredan ni se convierten en el grupo común',async()=>{
+ const piece=(id,tag)=>({id,type:'video',url:'https://example.com/'+id+'.mp4',title:id,tags:[tag],createdAt:iso(20)});
+ mundo({stock:{items:[piece('comun','palacioPrensaCallao'),piece('fnac','FnacCallao'),...[1,2,3,4,5].map(n=>piece('solo-0'+n,'palacioPrensaCallao0'+n))]}});
+ const store=kv(),ids=['taquilla-oeste','taquilla-este','prensa-oeste','prensa','prensa-este'];
+ for(let n=1;n<=5;n++){
+  const r=await get('screen=virtual-callao-'+ids[n-1]+'&tag=PALACIOPRENSACALLAO0'+n,{ACCESS:store},false);
+  assert.equal(r.status,200);assert.equal(r.body.fuente,'hashtag');
+  assert.deepEqual(r.body.piezas.map(p=>p.titulo),['solo-0'+n]);
+  assert.equal(r.body.piezas[0].procedencia.tag,'palacioprensacallao0'+n);
+ }
+ const empty=await get('screen=virtual-callao-prensa&tag=palacioPrensaCallao06',{ACCESS:store},false);
+ assert.deepEqual(empty.body.piezas,[]);
+ const common=await get('screen=virtual-callao-prensa&tag=palacioPrensaCallao',{ACCESS:store},false);
+ assert.deepEqual(common.body.piezas.map(p=>p.titulo),['comun']);
+ assert.deepEqual(store.writes,[]);assert.ok(calls.every(c=>c.method==='GET'));
+});
+
 test('las cinco superficies de Palacio reciben su hashtag y Fnac sólo el suyo, también con nombres antiguos',async()=>{
  const piece=(id,tag)=>({id,type:'video',url:'https://example.com/'+id+'.mp4',title:id,tags:[tag],createdAt:iso(20)});
  mundo({stock:{items:[piece('palacio-nuevo','palacioPrensaCallao'),piece('palacio-anterior','callaoPalacioPrensa'),piece('fnac-nuevo','FnacCallao'),piece('fnac-anterior','callaoFNAC'),piece('eci','CallaoECI')]}});

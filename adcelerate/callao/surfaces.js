@@ -9,11 +9,11 @@
  {id:'callao-fnac',number:2,label:'Fnac · stretch',screen:'virtual-callao-fnac',tag:'FnacCallao',width:1080,height:1920},
  {id:'callao-cines',number:3,label:'Cines Callao · plaza',screen:'virtual-callao-cines',tag:'callaoCines',width:1696,height:1664},
  {id:'callao-granvia',number:4,label:'Cines Callao · Gran Vía',screen:'virtual-callao-granvia',tag:'callaoGranVia',width:2144,height:1664},
- {id:'callao-prensa',number:5,label:'Palacio de la Prensa · marquesina',screen:'virtual-callao-prensa',tag:'palacioPrensaCallao',width:1920,height:360},
- {id:'callao-prensa-oeste',number:6,label:'Palacio de la Prensa · lateral oeste',screen:'virtual-callao-prensa-oeste',tag:'palacioPrensaCallao',width:640,height:360},
- {id:'callao-prensa-este',number:7,label:'Palacio de la Prensa · lateral este',screen:'virtual-callao-prensa-este',tag:'palacioPrensaCallao',width:640,height:360},
- {id:'callao-taquilla-oeste',number:8,label:'Palacio de la Prensa · taquilla oeste',screen:'virtual-callao-taquilla-oeste',tag:'palacioPrensaCallao',width:1080,height:1200},
- {id:'callao-taquilla-este',number:9,label:'Palacio de la Prensa · taquilla este',screen:'virtual-callao-taquilla-este',tag:'palacioPrensaCallao',width:1080,height:1200}
+ {id:'callao-prensa',number:5,label:'Palacio · arriba · central',screen:'virtual-callao-prensa',tag:'palacioPrensaCallao04',groupTag:'palacioPrensaCallao',segment:4,primary:false,width:1920,height:360},
+ {id:'callao-prensa-oeste',number:6,label:'Palacio · arriba · lateral izquierdo',screen:'virtual-callao-prensa-oeste',tag:'palacioPrensaCallao03',groupTag:'palacioPrensaCallao',segment:3,primary:false,width:640,height:360},
+ {id:'callao-prensa-este',number:7,label:'Palacio · arriba · lateral derecho',screen:'virtual-callao-prensa-este',tag:'palacioPrensaCallao05',groupTag:'palacioPrensaCallao',segment:5,primary:false,width:640,height:360},
+ {id:'callao-taquilla-oeste',number:8,label:'Palacio · abajo · izquierda · principal',screen:'virtual-callao-taquilla-oeste',tag:'palacioPrensaCallao01',groupTag:'palacioPrensaCallao',segment:1,primary:true,width:1080,height:1200},
+ {id:'callao-taquilla-este',number:9,label:'Palacio · abajo · derecha',screen:'virtual-callao-taquilla-este',tag:'palacioPrensaCallao02',groupTag:'palacioPrensaCallao',segment:2,primary:false,width:1080,height:1200}
  ];
  function freeze(o){if(o&&typeof o==='object'){Object.values(o).forEach(freeze);Object.freeze(o)}return o}
  const poses={
@@ -217,7 +217,7 @@
  }
 };
  for(const screen of screens)Object.assign(screen,poses[screen.id]||{});
- const prensaScreens=screens.filter(s=>['callao-prensa','callao-prensa-oeste','callao-prensa-este','callao-taquilla-oeste','callao-taquilla-este'].includes(s.id));
+ const prensaScreens=screens.filter(s=>['callao-prensa','callao-prensa-oeste','callao-prensa-este','callao-taquilla-oeste','callao-taquilla-este'].includes(s.id)).sort((a,b)=>a.segment-b.segment);
  const api=freeze({entry,all:screens,get:id=>screens.find(s=>s.id===id)||null,
   at:pano=>screens.filter(s=>s.pano===pano&&s.corners),
   forDemo:id=>id==='palacioprensa4d'?prensa:api,
@@ -228,7 +228,7 @@
   }});
  const prensa=freeze({title:'PalacioPrensa4D',
   entry:{pano:entry.pano,position:entry.position,pov:{heading:36,pitch:6,zoom:1.2}},
-  all:prensaScreens,get:id=>prensaScreens.find(s=>s.id===id)||null,
+  primary:prensaScreens[0],all:prensaScreens,get:id=>prensaScreens.find(s=>s.id===id)||null,
   at:pano=>prensaScreens.filter(s=>s.pano===pano&&s.corners),mediaItems:api.mediaItems});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CallaoSurfaces=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

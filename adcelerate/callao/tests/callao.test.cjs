@@ -9,8 +9,11 @@ test('Las nueve caras de la demo tienen una calibración ligada a un panorama y 
 test('PalacioPrensa4D tiene cinco superficies y no permite elegir ni cargar ECI, Fnac o Cines',()=>{
  const p=surfaces.forDemo('palacioprensa4d');
  assert.equal(p.title,'PalacioPrensa4D');assert.equal(p.all.length,5);
- assert.deepEqual(p.all.map(s=>s.id),['callao-prensa','callao-prensa-oeste','callao-prensa-este','callao-taquilla-oeste','callao-taquilla-este']);
- assert.deepEqual([...new Set(p.all.map(s=>s.tag))],['palacioPrensaCallao']);
+ assert.deepEqual(p.all.map(s=>s.id),['callao-taquilla-oeste','callao-taquilla-este','callao-prensa-oeste','callao-prensa','callao-prensa-este']);
+ assert.deepEqual(p.all.map(s=>s.tag),[1,2,3,4,5].map(n=>'palacioPrensaCallao0'+n));
+ assert.deepEqual(p.all.map(s=>s.segment),[1,2,3,4,5]);
+ assert.equal(p.primary,p.all[0]);assert.equal(p.primary.id,'callao-taquilla-oeste');
+ assert.equal(p.all.filter(s=>s.primary).length,1);assert.ok(p.all.every(s=>s.groupTag==='palacioPrensaCallao'));
  assert.equal(surfaces.get('callao-fnac').tag,'FnacCallao');
  assert.equal(surfaces.get('callao-eci').tag,'CallaoECI');
  for(const s of p.all){assert.equal(p.get(s.id),surfaces.get(s.id));assert.ok(p.at(s.pano).includes(s));}
