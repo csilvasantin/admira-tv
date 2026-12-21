@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const surfaces=require('../surfaces.js'),optics=require('../../demo/js/dooh-surfaces.js'),measurements=require('../measurements.json'),{quadWarp}=require('../mapping.js');
+const surfaces=require('../surfaces.js'),optics=require('../../demo/js/dooh-surfaces.js'),measurements=require('../measurements.json'),{quadWarp,surfaceStrips,hasRenderedPanorama}=require('../mapping.js');
 test('Las nueve caras de la demo tienen una calibración ligada a un panorama y una fuente virtual',()=>{
  assert.equal(surfaces.all.length,9);assert.equal(new Set(surfaces.all.map(s=>s.id)).size,9);
  assert.deepEqual(surfaces.all.map(s=>s.number),[1,2,3,4,5,6,7,8,9]);
@@ -70,4 +70,37 @@ test('01 y Fnac ajustan el borde fotografiado en encuadres independientes, con m
    });
   }
  }
+});
+
+test('Fnac cubre los laterales intermedios medidos en otro encuadre, no sólo las cuatro esquinas',()=>{
+ const s=surfaces.get('callao-fnac'),views=measurements[s.id].meshVerificationViews;
+ assert.equal(s.mesh.length,4);assert.ok(views.length);
+ for(const view of views)for(const row of view.rows){
+  const measured=s.mesh.find(r=>r.v===row.v);assert.ok(measured);
+  for(const side of ['left','right']){
+   const p=optics.project(...measured[side],view,view.zoom,view.width,view.height);
+   assert.ok(Math.hypot(p[0]-row[side][0],p[1]-row[side][1])<3,side+' en '+row.v);
+  }
+ }
+});
+
+test('Los tramos de Fnac recortan una sola imagen completa, sin saltar ni repetir píxeles de origen',()=>{
+ const s=surfaces.get('callao-fnac'),tiles=surfaceStrips(s);assert.equal(tiles.length,3);
+ assert.equal(tiles[0].y,0);assert.equal(tiles.at(-1).y+tiles.at(-1).height,s.height);
+ assert.equal(tiles.reduce((n,t)=>n+t.height,0),s.height);
+ for(let i=0;i<tiles.length;i++){
+  assert.ok(tiles[i].height>0);
+  if(i){assert.equal(tiles[i-1].y+tiles[i-1].height,tiles[i].y);assert.deepEqual(tiles[i-1].corners[3],tiles[i].corners[0]);assert.deepEqual(tiles[i-1].corners[2],tiles[i].corners[1]);}
+ }
+ for(const other of surfaces.all.filter(s=>s.id!=='callao-fnac')){
+  assert.deepEqual(surfaceStrips(other),[{y:0,height:other.height,corners:['tl','tr','br','bl'].map(k=>other.corners[k])}]);
+ }
+});
+
+test('La emisión espera a que el panorama solicitado y la fotografía del SDK coincidan',()=>{
+ const pano='fnac',sdk={getStatus:()=> 'OK',getLocation:()=>({pano:'palacio'})};
+ assert.equal(hasRenderedPanorama(sdk,pano),false);
+ sdk.getLocation=()=>null;assert.equal(hasRenderedPanorama(sdk,pano),false);
+ sdk.getLocation=()=>({pano});assert.equal(hasRenderedPanorama(sdk,pano),true);
+ sdk.getStatus=()=> 'ZERO_RESULTS';assert.equal(hasRenderedPanorama(sdk,pano),false);
 });

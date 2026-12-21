@@ -28,59 +28,157 @@
   },
   "callao-fnac": {
     "pano": "6WwMpgKoMc6l0kIKtGz76w",
-    "heading": 144.3,
-    "pitch": 19.5,
+    "heading": 144.1,
+    "pitch": 15.4,
     "zoom": 2.2,
     "width": 1085,
     "height": 1185,
     "points": [
       [
-        494,
-        382
+        497.5759594025137,
+        288.46748647403905
       ],
       [
-        583,
-        377
+        587.1765372541561,
+        282.3355626234408
       ],
       [
-        598,
-        1009
+        602.5291047675279,
+        912.4271088908415
       ],
       [
-        478,
-        1009
+        482.4808201801709,
+        911.5092474728444
       ]
     ],
-    "imageDate": "2025-05",
+    "method": "Split high-zoom measurements, top and base at zoom 4; two intermediate LED seams at zoom 3.2",
     "measuredAt": "2026-12-21",
-    "method": "Native Street View API; active LED area inside the frame",
+    "imageDate": "2025-05",
+    "calibrationViews": [
+      {
+        "heading": 144.15271698846811,
+        "pitch": 30.212152980792624,
+        "zoom": 4,
+        "width": 1085,
+        "height": 1185,
+        "points": {
+          "tl": [
+            387,
+            676
+          ],
+          "tr": [
+            690,
+            656
+          ]
+        }
+      },
+      {
+        "heading": 144.1,
+        "pitch": 2,
+        "zoom": 4,
+        "width": 1085,
+        "height": 1185,
+        "points": {
+          "bl": [
+            340,
+            665
+          ],
+          "br": [
+            745,
+            668
+          ]
+        }
+      },
+      {
+        "heading": 144.1,
+        "pitch": 16,
+        "zoom": 3.2,
+        "width": 1085,
+        "height": 1185,
+        "rows": [
+          {
+            "left": [
+              432,
+              452
+            ],
+            "right": [
+              653,
+              443
+            ]
+          },
+          {
+            "left": [
+              429,
+              835
+            ],
+            "right": [
+              658,
+              831
+            ]
+          }
+        ]
+      }
+    ],
     "verificationViews": [
       {
-        "heading": 148,
-        "pitch": 19.5,
+        "pano": "6WwMpgKoMc6l0kIKtGz76w",
+        "heading": 144.1,
+        "pitch": 15.4,
         "zoom": 2.2,
         "width": 1085,
         "height": 1185,
         "points": [
           [
-            423,
-            380
+            498,
+            289
           ],
           [
-            511,
-            377
+            587,
+            283
           ],
           [
-            515,
-            1009
+            600,
+            913
           ],
           [
-            395,
-            1007
+            483,
+            913
           ]
-        ],
+        ]
+      }
+    ],
+    "meshVerificationViews": [
+      {
         "pano": "6WwMpgKoMc6l0kIKtGz76w",
-        "imageDate": "2025-05"
+        "heading": 147,
+        "pitch": 16,
+        "zoom": 3.2,
+        "width": 1085,
+        "height": 1185,
+        "rows": [
+          {
+            "v": 0.422845,
+            "left": [
+              312,
+              450
+            ],
+            "right": [
+              534,
+              444
+            ]
+          },
+          {
+            "v": 0.723234,
+            "left": [
+              303,
+              835
+            ],
+            "right": [
+              534,
+              831
+            ]
+          }
+        ]
       }
     ]
   },
