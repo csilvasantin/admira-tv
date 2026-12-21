@@ -20,7 +20,9 @@ function navigate(s){
  if(!panorama||!walk){status('Espera a que termine de cargar la plaza.');return Promise.resolve(false)}
  if(!s.pano||!s.corners){status(s.label+' · superficie pendiente de calibración; se conserva en el inventario de la demo.');return Promise.resolve(false)}
  selected=s;screenSelect.value=s.id;renderMediaStatus();const generation=++focusGeneration;
- const pov=DoohSurfaces.fit(s,innerWidth,innerHeight,{top:220,bottom:95,side:80});
+ const top=document.querySelector('header').getBoundingClientRect().bottom+16;
+ const bottom=Math.max(50,innerHeight-document.querySelector('footer').getBoundingClientRect().top+12);
+ const pov=DoohSurfaces.fit(s,innerWidth,innerHeight,{top,bottom,side:Math.min(80,innerWidth*.04)});
  panorama.setPov({heading:pov.heading,pitch:pov.pitch});panorama.setZoom(pov.zoom);
  if(panorama.getPano()!==s.pano||walk.getState().status==='error')jumpTo(s.pano,pov);
  status('Buscando '+s.label+'…');loadFeed(s);
