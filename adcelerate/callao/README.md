@@ -24,7 +24,7 @@ La lectura es exclusivamente GET `/api/emision?screen=virtual-callao-…&tag=…
 
 ## Calibración y procedencia
 
-Medición manual de las esquinas visibles en Google Maps, 21-dic-2026. `measurements.json` conserva panorama, fecha fotográfica, encuadre, tamaño del visor y píxeles medidos; `surfaces.js` contiene sus rayos angulares, calculados con `DoohSurfaces.unproject`. Es una calibración visual de demostración, no una medición topográfica. Las superposiciones sólo aparecen en su panorama exacto y desaparecen al caminar a otro. La fecha visible se obtiene del panorama activo, no del documento.
+Medición manual de las esquinas visibles en Google Maps, 21-dic-2026. `measurements.json` conserva panorama, fecha fotográfica, encuadre, tamaño del visor y píxeles medidos; las medidas del visor de Google se convierten desde su campo vertical observado y se contrastan con el zoom nativo del renderer; `surfaces.js` contiene sus rayos angulares, calculados con `DoohSurfaces.unproject`. Es una calibración visual de demostración, no una medición topográfica. Las superposiciones sólo aparecen en su panorama exacto y desaparecen al caminar a otro. La fecha visible se obtiene del panorama activo, no del documento.
 
 - [Punto norte de la plaza, mayo de 2025](https://www.google.com/maps/@?api=1&map_action=pano&pano=Xp-W2Sg8aqWnAyiw6uV6hA&heading=22&pitch=7&fov=45): ECI, Gran Vía, frente y oeste de Prensa, taquillas.
 - [Punto central, mayo de 2025](https://www.google.com/maps/@?api=1&map_action=pano&pano=6WwMpgKoMc6l0kIKtGz76w&heading=165&pitch=20&fov=90): Fnac.
@@ -36,5 +36,7 @@ Google sirve las imágenes y su atribución en vivo. No se almacenan fotografía
 El botón de recorrido cambia explícitamente entre encuadres calibrados y espera la llegada real antes de contar nueve segundos. No representa desplazamientos a pie entre esos puntos. Para caminar se usan las flechas y conexiones nativas de Google. Arrastrar, usar rueda, cambiar pantalla o salir de la pestaña cancela el recorrido. La atribución inferior queda fuera de la capa de emisión.
 
 Referencia sobre las dos fachadas de Cines Callao: [Callao City Lights](https://callaocitylights.es/conoce-callao-city-lights/). El alcance de esta integración es toda la plaza de la demo, incluyendo Fnac, ECI y Prensa; no los quince soportes del circuito comercial de Gran Vía.
+
+El Stock consultado el 21-dic sólo contiene playlists específicas para ECI y Fnac. Las siete caras restantes conservan su hashtag y muestran «Sin contenido asignado»; esta integración no crea ni modifica piezas del Stock.
 
 Pruebas: `node --test adcelerate/callao/tests/*.test.cjs` y las pruebas compartidas de StreetWalk/ScreenPlayer. Verificación visual pendiente de registrar tras el despliegue; localhost no es un referrer permitido de la clave compartida.
