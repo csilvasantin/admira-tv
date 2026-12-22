@@ -66,3 +66,20 @@ test('paired Xtore holds its outgoing frame before releasing the video',()=>{
  assert.match(play,/if\(pairedXtoreTransition\)\{[^}]*coffeeTransitions\.freeze\(\)[^}]*\}\s*if\(xtoreMusicEnabled\(\)\)xtoreMusicRelease\(\)/);
  assert.match(play,/const seamless=.*\(coffeeVideo\|\|pairedXtoreTransition\)/);
 });
+
+test('instant mode swaps decoded frame in a single rAF with no fade transition',()=>{
+ const f=fixture(),canvas=f.c.freeze();assert(canvas);
+ f.c.attach();const next=new f.Node('video');next.style.opacity='0';f.stage.appendChild(next);
+ f.c.reveal(next,()=>true,()=>0,{instant:true});
+ next.currentTime=0;f.frames.shift()(0,{mediaTime:0});
+ assert.equal(next.style.opacity,'1');assert.equal(canvas.style.transition,'none');
+ assert.equal(f.timers.length,0);
+ f.animation.shift()();assert(!canvas.parent);
+});
+
+test('vertical kiosks (admiranext0X-b) opt into precision clock sync, single-item native loop and instant seamless reveal',()=>{
+ const canal=readFileSync(new URL('./canal.html',import.meta.url),'utf8');
+ assert.match(canal,/VERTICAL_KIOSK_SYNC=qs\.get\('embed'\)==='mupi'/);
+ assert.match(canal,/if\(verticalKioskSingleLoop\(\)\)\{ v\.loop=true; v\.onended=null; \}/);
+ assert.match(canal,/\{instant:verticalKioskSeamless\}/);
+});

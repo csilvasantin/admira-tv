@@ -1165,11 +1165,15 @@ function syncNow(){
   if(typeof _precisionClock!=='undefined'&&_precisionClock&&_precisionClock.ready) return _precisionClock.now();
   return Date.now()+(SYNC_REMOTE?SYNC_REMOTE.offset:syncTimeOffset);
 }
+const VERTICAL_KIOSK_SYNC=qs.get('embed')==='mupi'&&/^admiranext0[0-9]-b$/i.test(scr.screen||qs.get('screen')||'');
+function verticalKioskSyncActive(){ return VERTICAL_KIOSK_SYNC&&!syncOn&&!_extendedAssignment&&!paused&&!_standby&&!directOn&&!PREVIEW.on&&playlist.length>0; }
+function verticalKioskNow(){ return _precisionClock&&_precisionClock.ready?_precisionClock.now():syncNow(); }
+function verticalKioskSingleLoop(){ return VERTICAL_KIOSK_SYNC&&!syncOn&&!_extendedAssignment&&playlist.length===1; }
 function extendedSyncNow(){ return _precisionClock&&_precisionClock.ready?_precisionClock.now():Date.now()+_extendedClockOffset; }
 async function refreshPrecisionClock(){
   if(!_precisionClock||_precisionRefreshing)return;
   clearTimeout(_precisionRefreshTimer);
-  if(!syncOn&&!_extendedAssignment){_precisionRefreshTimer=setTimeout(refreshPrecisionClock,10000);return;}
+  if(!syncOn&&!_extendedAssignment&&!VERTICAL_KIOSK_SYNC){_precisionRefreshTimer=setTimeout(refreshPrecisionClock,10000);return;}
   _precisionRefreshing=true;
   const ok=await _precisionClock.synchronize(window.fetch.bind(window),PRECISION_CLOCK_URL).catch(()=>false);
   _precisionRefreshing=false;
@@ -1197,12 +1201,16 @@ function precisionSyncStatus(){
 // A common clock drives video/audio; the measured WebKit adapter keeps rate fixed.
 function precisionSyncTick(){
   if(!_precisionServo)return;
-  const eligible=(syncOn||!!_extendedAssignment)&&!paused&&!_standby&&!directOn&&!PREVIEW.on;
-  let targetSec=NaN;
+  const vkSync=typeof verticalKioskSyncActive==='function'&&verticalKioskSyncActive()&&typeof _precisionClock!=='undefined'&&!!(_precisionClock&&_precisionClock.ready);
+  const eligible=(syncOn||!!_extendedAssignment||vkSync)&&!paused&&!_standby&&!directOn&&!PREVIEW.on;
+  let targetSec=NaN, circular=!!_extendedAssignment;
   if(eligible&&_extendedAssignment&&mediaEl&&mediaEl.duration>0)targetSec=(extendedSyncNow()/1000)%mediaEl.duration;
-  else if(eligible&&playlist.length){
+  else if(eligible&&vkSync&&playlist.length===1&&mediaEl&&mediaEl.duration>0){
+    circular=true;
+    targetSec=((verticalKioskNow()/1000)%mediaEl.duration+mediaEl.duration)%mediaEl.duration;
+  }else if(eligible&&playlist.length){
     const line=syncTimeline();
-    if(line.index!==cur&&SYNC_REMOTE){
+    if(line.index!==cur&&(SYNC_REMOTE||vkSync)){
       // Reacquire after buffering/background suspension or a new clock lock, without
       // advancing a paused operator or repeatedly remounting an in-flight async play().
       if(performance.now()-_precisionBoundaryAt>1000){_precisionBoundaryAt=performance.now();play(line.index);}
@@ -1211,7 +1219,7 @@ function precisionSyncTick(){
   const syncAsset=playlist[cur],publishedSec=Number(syncAsset&&(syncAsset._dur||syncAsset.dur))||0;
   const assetKey=syncAsset&&publishedSec>0?JSON.stringify([String(syncAsset.id),syncAsset.url,Math.ceil(publishedSec)]):null;
   _precisionServo.tick({media:mediaEl,enabled:eligible,targetSec,nowMs:performance.now(),assetKey,
-    identity:_playTok,circular:!!_extendedAssignment});
+    identity:_playTok,circular});
 }
 function syncFallbackSlotMs(){ return (SYNC_REMOTE&&SYNC_REMOTE.slotMs)?SYNC_REMOTE.slotMs:syncSlotSec*1000; }
 function syncItemDurationMs(it){
@@ -2004,7 +2012,7 @@ window.addEventListener('offline',()=>refreshDeviceTelemetry(true));
 // Sin keepalive (r7): en WebKit de iOS 17 la cuota de 64 KiB de cuerpos keepalive no se libera
 // y, tras unos POST, todos los siguientes se rechazan en silencio → el iPad latía UNA vez por
 // carga y perdía proof-of-play. Estos envíos ocurren con la página viva: fetch normal.
-function _postNow(item){ if(XTORE_PARENT&&xtoreMusicEnabled())return; try{ if(item){item.audio=playerAudioState();try{item.playlist=playlistInfo();}catch(_){}if(item.sinc&&item.sinc.on&&typeof precisionSyncStatus==='function')item.sinc.precision=precisionSyncStatus();} DEVICE_TELEMETRY.audio=playerAudioState();
+function _postNow(item){ if(XTORE_PARENT&&xtoreMusicEnabled())return; try{ if(item){item.audio=playerAudioState();try{item.playlist=playlistInfo();}catch(_){}if(item.sinc&&(item.sinc.on||(typeof verticalKioskSyncActive==='function'&&verticalKioskSyncActive()))&&typeof precisionSyncStatus==='function')item.sinc.precision=precisionSyncStatus();} DEVICE_TELEMETRY.audio=playerAudioState();
   // Lo pintado se MIDE justo antes de serializar: refreshDeviceTelemetry sustituye DEVICE_TELEMETRY tras
   // esperar a storage.estimate y podía publicar la medida de antes de un giro (Creador de incidencias).
   try{ if(DEVICE_TELEMETRY.display) Object.assign(DEVICE_TELEMETRY.display,measuredPaint()); }catch(_){}
@@ -2061,6 +2069,7 @@ function guardTick(){
       if(now-g.lastProgressAt<=2*GUARD_STALL_S*1000){ try{ v.play().catch(()=>{}); }catch(_){} }
       else { g.stalls++; guardRecover('video pausado sin motivo '+Math.round((now-g.lastProgressAt)/1000)+'s'); return; }
     }
+    if(v.loop){ g.lastPlayAt=now; }
     if(v.duration>0&&isFinite(v.duration)) slotMax=Math.max(slotMax,v.duration*1.5);
   }
   slotMax=Math.max(slotMax,((cfg&&cfg.imgSec)||9)*3,((cfg&&cfg.audioSec)||18)*3);
@@ -3440,7 +3449,8 @@ async function play(i, forced){
   // Keep the previous surface while probing the optional codec variant.
   if(DEFAULT_DRAFT.music&&!xtoreMusicEnabled())xtoreMusicRelease();
   const coffeeVideo=coffeeItem(it);
-  const seamless=!!window.AdmiraSeamlessVideo&&(coffeeVideo||pairedXtoreTransition)&&k==='video'&&!codecCard;
+  const verticalKioskSeamless=VERTICAL_KIOSK_SYNC;
+  const seamless=!!window.AdmiraSeamlessVideo&&((coffeeVideo||pairedXtoreTransition)||verticalKioskSeamless)&&k==='video'&&!codecCard;
   if(seamless&&!pairedXtoreTransition)coffeeTransitions.freeze();
   if(!seamless)coffeeTransitions.clear();
   stage.innerHTML='';
@@ -3490,6 +3500,16 @@ async function play(i, forced){
         // Pausa de grupo que cayó en otra pieza: ya está montada en la posición de pausedAt → se congela.
         if(_groupFreezePending){ _groupFreezePending=false; setPaused(true); groupSeekFrozen(v); }
       }
+      else if(verticalKioskSyncActive()&&_precisionClock?.ready&&v.duration>1){
+        if(playlist.length===1){
+          try{ v.currentTime=Math.min(v.duration-0.02,((verticalKioskNow()/1000)%v.duration+v.duration)%v.duration); }catch(_){}
+        }else{
+          const line=syncTimeline();
+          if(line.index!==cur){ play(line.index); return; }
+          try{ v.currentTime=Math.min(v.duration-0.02,line.elapsed/1000); }catch(_){}
+          clearTimeout(timer); timer=setTimeout(next,Math.max(300,line.remaining));
+        }
+      }
       else if(it._playatSeek&&_precisionClock?.ready&&v.duration>1){
         // playat que arrancó tarde: entra en el punto en que va el resto de pantallas, no desde 0.
         const seekAt=it._playatSeek, off=(_precisionClock.now()-seekAt)/1000; delete it._playatSeek;
@@ -3499,7 +3519,8 @@ async function play(i, forced){
     }
       if(xtoreMusicApplyStart(v,it,_tok))xtoreMusicPlayAudio(v,it,_tok);
     };
-    v.onended=()=>mediaAdvance(_tok,true);
+    if(verticalKioskSingleLoop()){ v.loop=true; v.onended=null; }
+    else v.onended=()=>mediaAdvance(_tok,true);
     v.onerror=()=>{ if(_tok!==_playTok||paused)return; const ec=v.error&&v.error.code; if((ec===4||ec===3)&&!_codecBad.has(String(it.id))&&VSRC===SRC){ codecBadMark(it,'err'+ec); play(cur,it); return; }   // códec no soportado → respaldo (variante H.264 o portada), sin romper la sincro
       if(!_coRetry && v.crossOrigin){ _coRetry=true; try{ v.removeAttribute('crossorigin'); if(xtoreMusicEnabled())xtoreMusicPrepareStart(v,it,_tok); v.load(); if(xtoreMusicEnabled())xtoreMusicPlayAudio(v,it,_tok);else v.play().catch(()=>{}); }catch(_){} return; }   // asset sin CORS: reintenta sin crossorigin (orta la emisión)
       setTimeout(()=>mediaAdvance(_tok),600); };
@@ -3507,13 +3528,22 @@ async function play(i, forced){
     v.addEventListener('play',()=>{if(paused)v.pause();});
     mediaEl=v; applyAudio(); stage.appendChild(v); precisionObserveVideo(v,_tok);
     if(seamless){
-      const revealVideo=()=>{if(_tok===_playTok)coffeeTransitions.reveal(v,()=>_tok===_playTok&&!_standby&&!paused,()=>syncOn?Math.min(v.duration-.25,(syncElapsedMs()/1000)%v.duration):v.currentTime);};
+      const revealTarget=()=>{
+        if(syncOn) return Math.min(v.duration-.25,(syncElapsedMs()/1000)%v.duration);
+        if(verticalKioskSyncActive()&&_precisionClock?.ready&&v.duration>1){
+          return playlist.length===1
+            ? Math.min(v.duration-.05,((verticalKioskNow()/1000)%v.duration+v.duration)%v.duration)
+            : Math.min(v.duration-.25,(syncTimeline().elapsed/1000)%v.duration);
+        }
+        return v.currentTime;
+      };
+      const revealVideo=()=>{if(_tok===_playTok)coffeeTransitions.reveal(v,()=>_tok===_playTok&&!_standby&&!paused,revealTarget,{instant:verticalKioskSeamless});};
       if(v._xtoreClockPending)v.addEventListener('playing',revealVideo,{once:true});
       else revealVideo();
       // Adopted warm videos have already fired their metadata event.
       if(v.readyState>=1){v.onloadedmetadata();if(_tok!==_playTok||paused)return;}
       const following=playlist[(cur+1)%playlist.length];
-      if(coffeeVideo&&coffeeItem(following)&&(KIND[following.type]||'image')==='video')cachedSrc(following).then(src=>{if(_tok===_playTok&&!_standby&&!paused)coffeeTransitions.prepare(String(following.id)+'|'+following.url,src||following.url);});
+      if(((coffeeVideo&&coffeeItem(following))||(verticalKioskSeamless&&playlist.length>1&&following&&following.id!==it.id))&&(KIND[following.type]||'image')==='video')cachedSrc(following).then(src=>{if(_tok===_playTok&&!_standby&&!paused)coffeeTransitions.prepare(String(following.id)+'|'+following.url,src||following.url);});
     }
     if(xtoreMusicEnabled())xtoreMusicPlayAudio(v,it,_tok);
     else v.play().then(()=>tap.classList.remove('show')).catch(()=>{

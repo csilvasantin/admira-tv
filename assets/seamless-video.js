@@ -20,8 +20,8 @@
       return hold;
     }
     function attach(){if(hold)stage.appendChild(hold);}
-    function reveal(video, valid, target){
-      const turn=serial;
+    function reveal(video, valid, target, opts){
+      const turn=serial, instant=!!(opts&&opts.instant);
       function frame(now,metadata){
         if(turn!==serial||!valid())return;
         // A pre-seek frame is not the next programme frame. Wait for the
@@ -34,6 +34,11 @@
         }
         video._admiraDecodedFrameSeen=true;video.style.opacity='1';
         const previous=hold;if(!previous)return;
+        if(instant){
+          previous.style.transition='none';
+          raf(()=>{if(turn===serial&&valid()){previous.remove();if(hold===previous)hold=null;}});
+          return;
+        }
         previous.style.transition='opacity 320ms linear';
         raf(()=>{if(turn===serial&&valid())previous.style.opacity='0';});
         later(()=>{previous.remove();if(hold===previous)hold=null;},360);
