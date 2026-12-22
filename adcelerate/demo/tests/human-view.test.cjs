@@ -141,7 +141,7 @@ test('a route target changes the destination and radar without lending Vila audi
 
 test('Lesseps appears as a third destination with its own empty audience state and can be the initial visit',t=>{
   const h=hudHarness(t);h.hud.enter('lesseps');
-  assert.deepEqual(h.elements.get('#human-site-select').children.map(option=>option.value),['vila','starbucks','jardinets','lesseps']);
+  assert.deepEqual(h.elements.get('#human-site-select').children.map(option=>option.value),['vila','starbucks','jardinets','lesseps','portaventura','callao']);
   assert.equal(h.elements.get('#human-site-select').value,'lesseps');assert.equal(h.elements.get('#human-site-name').textContent,'Quiosco de Lesseps');
   h.hud.updateAudience({siteId:'bcn-kiosk-016',effectiveCount:460,baseCount:460,hour:18,manual:false,mix:{familias:25,jovenes:40,turistas:20,seniors:15}},{},'Vila only');
   assert.equal(h.elements.get('#human-audience').textContent,'—');assert.equal(h.elements.get('#human-time').textContent,'');
@@ -160,4 +160,18 @@ test('Destino offers on foot or direct with the shared Paseo multiplier, and a d
   const stop=h.elements.get('#human-route-stop'),hidden=[];stop.classList.toggle=(name,value)=>hidden.push(value);
   const state={status:'ready',pano:'a',heading:40,date:'2023-03',position:null,links:[],steps:0,supportVisible:false};
   h.hud.setState({...state,routeActive:true});h.hud.setState(state);assert.deepEqual(hidden,[false,true]);
+});
+
+test('PortAventura and Callao expose their own destination labels and digital twin CTA',t=>{
+  const h=hudHarness(t),sites=require('../js/outdoor-sites.js');
+  h.hud.enter('portaventura');
+  assert.equal(h.elements.get('#human-location').textContent,'HUMANO / PORTAVENTURA');
+  assert.equal(h.elements.get('#human-target-label').textContent,'PARQUE');
+  assert.equal(h.elements.get('#human-inspect').textContent,'Ficha del parque');
+  assert.equal(h.elements.get('#human-store-twin').href,'https://www.portaventuranext.com/dmz/3d/visor/?modo=interactivo');
+  h.hud.setSite(sites.get('callao'));
+  assert.equal(h.elements.get('#human-location').textContent,'HUMANO / CALLAO');
+  assert.equal(h.elements.get('#human-target-label').textContent,'PLAZA');
+  assert.equal(h.elements.get('#human-inspect').textContent,'Ficha de la plaza');
+  assert.equal(h.elements.get('#human-store-twin').href,'https://admira.tv/adcelerate/callao/');
 });

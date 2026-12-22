@@ -33,6 +33,24 @@
     position:{lat:41.406198864561055,lng:2.1499397164625704},audienceSiteId:null,
     inventoryLabel:'QUIOSCO · LESSEPS',
     entry:{pano:'FSGuPbr-GnVq2_FxQVLfkg',pov:{heading:296,pitch:1,zoom:1.4}},front:null
+  },{
+    id:'portaventura',name:'PortAventura World · PortAventuraNeXT',area:'Salou · Vila-seca · Tarragona',shortLabel:'PortAventura',targetLabel:'Parque',
+    // Panorama Google Street View conectado dentro de PortAventura Park (abril 2012,
+    // 3 enlaces reales, verificado 22-dic-2026). El gemelo 3D vive en portaventuranext.com.
+    position:{lat:41.08714129058543,lng:1.1568638105678504},audienceSiteId:null,
+    inventoryLabel:'PARQUE · PORTAVENTURANEXT',
+    entry:{pano:'JYqnwldZP2Wgq7cgcnvGVw',pov:{heading:15,pitch:4,zoom:.8}},front:null,
+    twin:{label:'Entrar en PortAventura · gemelo 3D',url:'https://www.portaventuranext.com/dmz/3d/visor/?modo=interactivo'}
+  },{
+    id:'callao',name:'Plaza del Callao · CallaoCityLights',area:'Plaza del Callao · Madrid',shortLabel:'Callao',targetLabel:'Plaza',
+    // Panorama y coordenadas verificados de adcelerate/callao/surfaces.js (9 pantallas
+    // DOOH calibradas). El gemelo completo vive en admira.tv/adcelerate/callao/.
+    position:{lat:40.4201459,lng:-3.706147},audienceSiteId:null,
+    inventoryLabel:'PLAZA · CALLAOCITYLIGHTS',
+    entry:{pano:'Xp-W2Sg8aqWnAyiw6uV6hA',pov:{heading:120,pitch:12,zoom:.8}},front:null,
+    twin:{label:'Entrar en Callao · 9 pantallas DOOH',url:'https://admira.tv/adcelerate/callao/',
+      // Fachada pulsable (El Corte Inglés, mismas esquinas calibradas que adcelerate/callao/surfaces.js).
+      door:{pano:'Xp-W2Sg8aqWnAyiw6uV6hA',corners:[[118.0315153,24.1873845],[126.844814,23.1488333],[126.809236,7.5111154],[118.2263102,8.0676875]]}}
   }];
   function freeze(value){if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;}
   freeze(sites);

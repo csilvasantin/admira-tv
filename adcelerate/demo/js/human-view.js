@@ -54,6 +54,7 @@
       button.setAttribute('aria-pressed',String(travel.mode==='walk'));
       button.title=travel.mode==='walk'?'Ir a pie por Street View · pulsa para saltar directo':'Saltar directo · pulsa para ir a pie por Street View';
     }
+    function inspectLabel(site){return !site?.twin?'Ficha del quiosco':site.targetLabel==='Parque'?'Ficha del parque':site.targetLabel==='Plaza'?'Ficha de la plaza':'Ficha de la tienda';}
     function setSite(site){
       if(!site)return;currentSite=site;
       el('human-location').textContent='HUMANO / '+(site.shortLabel||site.area).toLocaleUpperCase('es');
@@ -63,9 +64,9 @@
       el('human-inventory-label').textContent=site.inventoryLabel;
       el('human-site-note').textContent=site.area+(site.audienceSiteId?' · soporte identificado':' · punto de visita');
       const front=element.querySelector('[data-walk="front"]');front?.classList.toggle('hidden',!site.front);
-      const panels=element.querySelector('[data-walk="panels"]');if(panels)panels.textContent=site.front?'Paneles publicitarios':site.twin?'Ver fachada':'Ver quiosco';
+      const panels=element.querySelector('[data-walk="panels"]');if(panels)panels.textContent=site.front?'Paneles publicitarios':site.targetLabel==='Parque'?'Ver parque':site.targetLabel==='Plaza'?'Ver plaza':site.twin?'Ver fachada':'Ver quiosco';
       const twin=el('human-store-twin');if(twin){twin.classList.toggle('hidden',!site.twin);if(site.twin){twin.href=site.twin.url;twin.textContent=site.twin.label+' ▸';}}
-      el('human-inspect').textContent=site.twin?'Ficha de la tienda':'Ficha del quiosco';
+      el('human-inspect').textContent=inspectLabel(site);
       if(audienceArgs)updateAudience(...audienceArgs);
       renderTarget();
     }
@@ -87,7 +88,7 @@
     el('human-paths-toggle').onclick=()=>el('human-paths').classList.toggle('hidden');
     function setState(state) {
       current=state;
-      el('human-status').textContent=({loading:'Cargando el siguiente punto…',ready:'Explora el quiosco',error:'No se pudo cargar esta vista',unavailable:'Sin salida en esa dirección · gira o elige una ruta'})[state.status];
+      el('human-status').textContent=({loading:'Cargando el siguiente punto…',ready:currentSite.targetLabel==='Parque'?'Explora PortAventura':currentSite.targetLabel==='Plaza'?'Explora la plaza':currentSite.twin?'Explora la tienda':'Explora el quiosco',error:'No se pudo cargar esta vista',unavailable:'Sin salida en esa dirección · gira o elige una ruta'})[state.status];
       if(['ready','unavailable'].includes(state.status) && !state.links.length) el('human-status').textContent='Vista sin conexiones · vuelve al quiosco';
       el('human-date').textContent='Street View · '+dateLabel(state.date);
       el('human-heading').textContent=Math.round(state.heading)%360+'°';
@@ -98,7 +99,7 @@
       el('human-crossing-alternative').classList.toggle('hidden',!state.canOpenJesus2023);
       el('human-route-stop').classList.toggle('hidden',!state.routeActive);
       el('human-inspect').classList.toggle('nearby',state.supportVisible);
-      el('human-inspect').textContent=state.supportVisible?'E · Inspeccionar soporte':currentSite.twin?'Ficha de la tienda':'Ficha del quiosco';
+      el('human-inspect').textContent=state.supportVisible?'E · Inspeccionar soporte':inspectLabel(currentSite);
       element.querySelectorAll('[data-walk]').forEach(button=> {
         button.disabled=(state.status==='loading' && button!==heldButton && !['home','panels','front','release'].includes(button.dataset.walk)) || (['forward','backward'].includes(button.dataset.walk) && !state.links.length && button!==heldButton);
       });
