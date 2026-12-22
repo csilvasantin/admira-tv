@@ -458,7 +458,10 @@
 #adtvDots .poll{background:#ffd400}
 #adtvDots .dl{background:#22e05a}
 #adtvDots i.on{opacity:.7}
-  #cartelaCalle{
+  #xtoreMuteBtn{position:absolute;z-index:60;left:14px;bottom:14px;width:44px;height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(8,12,18,.62);border:1px solid rgba(255,255,255,.28);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:.85;transition:opacity .2s,background .2s}
+#xtoreMuteBtn:hover,#xtoreMuteBtn:focus-visible{opacity:1;background:rgba(8,12,18,.85);outline:2px solid #2bea86;outline-offset:2px}
+#xtoreMuteBtn svg{width:22px;height:22px;display:block}
+#cartelaCalle{
     position:fixed; right:1.5vw; bottom:1.5vw; z-index:90; pointer-events:none;
     box-sizing:border-box; max-width:30vw; padding:.65vw .9vw;
     border:1px solid #2bea86; border-radius:.5vw;
@@ -610,6 +613,29 @@ if(XTORE_PARENT){
 }
 function xtoreMusicEnabled(){
   return (!!XTORE_PARENT && qs.get('xtoreMusic')==='1' && qs.get('screen')==='xtore-virtual-zapatillas') || window.AdmiraPlayerPairing?.source?.screen==='xtore-virtual-zapatillas';
+}
+const XTORE_ICON_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>';
+const XTORE_ICON_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+// Icono mute/unmute de los players de la Sneaker Store (Carlos, 22-dic-2026): abajo a la izquierda,
+// lejos de la cartela «EN LA CALLE · HOY» (abajo a la derecha) y de la ficha local (arriba a la izquierda).
+function xtoreMuteIconPaint(){
+  const b=document.getElementById('xtoreMuteBtn'); if(!b) return;
+  const off=!!muted||volume<=0, key=off?'off':'on';
+  if(b.dataset.state===key) return; b.dataset.state=key;
+  b.innerHTML=off?XTORE_ICON_OFF:XTORE_ICON_ON;
+  const t=off?'Activar sonido':'Silenciar';
+  b.title=t; b.setAttribute('aria-label',t); b.setAttribute('aria-pressed',String(off));
+}
+function xtoreMuteIconInstall(){
+  if(document.getElementById('xtoreMuteBtn')) return;
+  const b=document.createElement('button'); b.id='xtoreMuteBtn'; b.type='button';
+  b.setAttribute('data-adm-ok','1');
+  b.addEventListener('click',e=>{ e.stopPropagation();
+    muted=!(muted||volume<=0); if(!muted&&volume<=0) volume=0.6;
+    if(!muted&&mediaEl&&mediaEl.play&&!paused&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{});
+    applyAudio(); });
+  b.addEventListener('dblclick',e=>e.stopPropagation());
+  ($('mupi')||document.body).appendChild(b); xtoreMuteIconPaint();
 }
 function xtoreDefaultMuted(){
   return xtoreMusicEnabled() || scr.screen==='xtore-virtual-zapatillas' || usesRemoteAudienceSource(window.AdmiraPlayerPairing?.source);
@@ -1086,6 +1112,7 @@ function applyAudio(){
     save('adtv_muted',muted?'1':'0'); save('adtv_vol',String(volume));
   }
   try{ localInfoAudioPaint(); }catch(_){}
+  try{ xtoreMuteIconPaint(); }catch(_){}
   try{ localInfoRemoteRender(); }catch(_){}
   pushAudioStateSoon();
   // Report the element's effective mute/volume after every local or remote control.
@@ -6251,6 +6278,7 @@ if(PREVIEW.on){
   // Sneaker Store / Xtore (Carlos, 22-dic-2026): por defecto los players virtuales y reales
   // de la segmentación arrancan muteados (también tras recarga, ignorando un adtv_muted=0
   // previo en localStorage); el usuario puede desmutear manualmente desde la UI o el mando.
+  if(xtoreDefaultMuted()) xtoreMuteIconInstall();
   if(xtoreDefaultMuted() && qs.get('muted')!=='0'){
     muted=true;
     applyAudio();
