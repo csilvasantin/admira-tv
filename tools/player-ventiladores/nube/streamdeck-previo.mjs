@@ -6,7 +6,7 @@
 //  · Aquí solo vive el ÚLTIMO fotograma de cada pantalla, en memoria del Durable Object: sin historial, sin KV,
 //    sin disco. Si el objeto se duerme se pierde y vuelve con el siguiente envío (3 s).
 //  · Nada es público: el Worker exige X-Previo-Key en todas las rutas /streamdeck/previo*.
-export const PANTALLAS_PREVIO = Object.freeze(['01', '02', '03', '04', '05', '01V']);
+export const PANTALLAS_PREVIO = Object.freeze(['01', '02', '03', '04', '05', '01V', '05V']);
 export const ESTADOS_PREVIO = Object.freeze(['vivo', 'minimizado', 'sin_player', 'sin_captura']);
 export const MAX_PREVIO_B64 = 120000;   // ~90 KB de imagen; un previo normal pesa 6–15 KB
 export const VIEJO_MS = 15000;          // imagen con más de 15 s: ya no se enseña como «en vivo»

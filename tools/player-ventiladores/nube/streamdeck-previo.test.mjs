@@ -14,6 +14,8 @@ test('tipo de imagen: solo JPEG o WebP', () => {
 test('un equipo solo sube previos de SUS pantallas (02 no puede firmar el 03; 01 sí el 01V)', () => {
   assert.equal(normalizarPrevio({ pantalla: '03', estado: 'minimizado' }, 1, '02').error, 'equipo');
   assert.equal(normalizarPrevio({ pantalla: '01V', estado: 'vivo', imagenB64: JPEG }, 1, '01').ok, true);
+  assert.equal(normalizarPrevio({ pantalla: '05V', estado: 'vivo', imagenB64: JPEG }, 1, '05').ok, true);
+  assert.equal(normalizarPrevio({ pantalla: '05V', estado: 'vivo', imagenB64: JPEG }, 1, '01').error, 'equipo');
   assert.equal(normalizarPrevio({ pantalla: '07', estado: 'vivo', imagenB64: JPEG }, 1).error, 'pantalla');
 });
 
@@ -47,6 +49,6 @@ test('imagen de más de 15 s = «imagen_vieja» (amarillo); equipo callado 1 min
   assert.equal(v.estado, 'imagen_vieja'); assert.equal(v.semaforo, 'amarillo'); assert.equal(v.vivo, false);
   const f = resumenPrevio(m.get('05'), FUERA_MS + 1);
   assert.equal(f.semaforo, 'rojo'); assert.equal(f.estado, 'fuera_de_linea');
-  assert.deepEqual(Object.keys(resumenTodos(m, 0)), ['01', '02', '03', '04', '05', '01V']);
+  assert.deepEqual(Object.keys(resumenTodos(m, 0)), ['01', '02', '03', '04', '05', '01V', '05V']);
   assert.equal(resumenTodos(m, 0)['04'].semaforo, 'rojo');
 });
