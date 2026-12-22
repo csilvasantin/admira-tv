@@ -135,7 +135,7 @@ engine off), AdmiraTvAuth.ready()/expired() for gated pages, grid on iPad, nativ
 - ID persistente xtore-virtual-zapatillas: navegador sin hardware dedicado, registrado en Flota.
 - Analizador: https://admira.tv/videoanalytics/xtore/ — música independiente del vídeo en directo.
 - Playlist propia: https://admira.tv/parrilla/?project=admiranext&xpace=admiranext&device=xtore-virtual-zapatillas&playlist=default
-- Perfil del iframe: xtoreParent=1, xtoreMusic=1, screen exacto, muted=0; sandbox opaco.
+- Perfil del iframe: xtoreParent=1, xtoreMusic=1, screen exacto, muted=1; sandbox opaco.
 - Base: playlist Por defecto asociada tiene prioridad y conserva el orden. Sin asociación usa
   los últimos cinco contenidos reproducibles Pixeria con tag exacto #musica, normalizando
   mayúsculas, acentos, espacios exteriores y prefijo #. Admite audio/music/video/animation,

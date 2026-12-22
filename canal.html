@@ -611,6 +611,9 @@ if(XTORE_PARENT){
 function xtoreMusicEnabled(){
   return (!!XTORE_PARENT && qs.get('xtoreMusic')==='1' && qs.get('screen')==='xtore-virtual-zapatillas') || window.AdmiraPlayerPairing?.source?.screen==='xtore-virtual-zapatillas';
 }
+function xtoreDefaultMuted(){
+  return xtoreMusicEnabled() || scr.screen==='xtore-virtual-zapatillas' || usesRemoteAudienceSource(window.AdmiraPlayerPairing?.source);
+}
 function xtorePublicRead(resource){
   if(!XTORE_PARENT||!['catalog','rules','playlist'].includes(resource))return Promise.reject(new Error('Public bridge unavailable'));
   return new Promise((resolve,reject)=>{
@@ -3421,7 +3424,7 @@ async function play(i, forced){
     const v=(seamless&&coffeeTransitions.take(warmKey))||document.createElement('video');
     try{ v.crossOrigin='anonymous'; }catch(_){}   // permite capturar el frame en canvas SI el asset trae CORS; si no, se reintenta sin él (onerror) → la emisión SIEMPRE se ve
     let _coRetry=false;
-    if(v.src!==VSRC)v.src=VSRC; v.autoplay=true; v.playsInline=true; v.preload='auto';
+    v.muted=muted; v.volume=volume; if(v.src!==VSRC)v.src=VSRC; v.autoplay=true; v.playsInline=true; v.preload='auto';
     if(xtoreMusicEnabled())xtoreMusicPrepareStart(v,it,_tok);
     // Oculto hasta que el vídeo PINTE frames: así nunca se ve el botón de play nativo
     // del navegador (Samsung Internet/WebView) en el hueco de carga entre contenidos.
@@ -3568,7 +3571,7 @@ async function play(i, forced){
   } else {
     stage.innerHTML='<div class="audio-card"><div class="ico">♫</div><div class="wave">'
       +Array.from({length:9},(_,i)=>'<i style="animation-delay:'+(i*0.09)+'s"></i>').join('')+'</div><strong>'+(xtoreMusicEnabled()?title.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'):title)+'</strong></div>';
-    const a=document.createElement('audio'); a._admiraFullMusic=!!it._fullMusic; a.src=SRC; a.autoplay=true; a.preload='auto'; a.onerror=()=>setTimeout(()=>mediaAdvance(_tok),600); a.onended=()=>mediaAdvance(_tok,true);
+    const a=document.createElement('audio'); a._admiraFullMusic=!!it._fullMusic; a.muted=muted; a.volume=volume; a.src=SRC; a.autoplay=true; a.preload='auto'; a.onerror=()=>setTimeout(()=>mediaAdvance(_tok),600); a.onended=()=>mediaAdvance(_tok,true);
     if(xtoreMusicEnabled())xtoreMusicPrepareStart(a,it,_tok);
     if(XTORE_PARENT)a.addEventListener('playing',()=>{if(_tok===_playTok)emitFrameState(it,'playing');},{once:true});
     // Longitud real del fichero → _dur (como el vídeo): la ranura editorial se recorta a
@@ -6244,6 +6247,13 @@ if(PREVIEW.on){
   if(xtoreMusicEnabled()){
     document.documentElement.classList.add('xtore-music');
     tap.setAttribute('role','button');tap.tabIndex=0;tap.addEventListener('keydown',xtoreMusicKeydown);
+  }
+  // Sneaker Store / Xtore (Carlos, 22-dic-2026): por defecto los players virtuales y reales
+  // de la segmentación arrancan muteados (también tras recarga, ignorando un adtv_muted=0
+  // previo en localStorage); el usuario puede desmutear manualmente desde la UI o el mando.
+  if(xtoreDefaultMuted() && qs.get('muted')!=='0'){
+    muted=true;
+    applyAudio();
   }
   const pairedSource=window.AdmiraPlayerPairing?.source;
   try{

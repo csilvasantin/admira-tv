@@ -1,4 +1,4 @@
-import {SignageBridge,playerURL} from './signage.mjs?v=sincro07-1';
+import {SignageBridge,playerURL} from './signage.mjs?v=mute-default-1';
 import {PlayerDataBridge} from './player-data.mjs';
 import {PlayerAudioBridge} from './player-audio.mjs';
 import {XTORE_VIRTUAL_SCREEN} from './virtual-player.mjs';
@@ -42,12 +42,11 @@ export function installSignageUI({document,window,onMirror=()=>{},onStop=()=>{}}
     if(status)status.textContent=text;
   });
   let iframe=null,bridge=null,dataBridge=null,eligible=false,analysisEnabled=false,emissionTimer=0,emissionSeen=false,emissionDelayed=false,mediaReported=false,manuallyOff=false,failed=false;
-  let manualAllowed=true,manualTestActive=false,audioBridge=null,playerMuted=false,audioPending=false;
+  let manualAllowed=true,manualTestActive=false,audioBridge=null,playerMuted=true,audioPending=false;
   // Sincro con la Philips07: sin análisis en esta página, el Mupi sigue el bus del analizador 24/7.
   let follower=null,manualUntil=0,followUsed=false,followerDisabled=false;
   let playback=null,playbackAt=0,playbackProgressAt=0,audioBlocked=false;
-  const audioPreference='admira.xtore.playerMuted.v1';
-  try{playerMuted=window.localStorage?.getItem(audioPreference)==='1';}catch{}
+  // Por defecto arranca muteado en carga y recarga (Carlos, 22-dic-2026); el usuario puede activar el sonido manualmente.
   function controls(){
     $('start-signage').disabled=!eligible||!!iframe;$('stop-signage').disabled=!iframe;
     $('mute-signage').disabled=!eligible||!iframe||!bridge?.ready||audioPending;
@@ -121,7 +120,6 @@ export function installSignageUI({document,window,onMirror=()=>{},onStop=()=>{}}
       audioPending=state.pending;
       if(typeof state.muted==='boolean'){
         playerMuted=state.muted;
-        try{window.localStorage?.setItem(audioPreference,playerMuted?'1':'0');}catch{}
       }
       $('signage-audio').textContent=state.error|| (state.pending?'Aplicando cambio de sonido…':playerMuted?'Player silenciado.':'Silencio desactivado en el player.');
       controls();

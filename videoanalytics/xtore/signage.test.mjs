@@ -18,7 +18,7 @@ test('virtual player URL is isolated, music-enabled, conditional and without cam
   assert.equal(url.searchParams.get('circuit'),'admiranext');assert.equal(url.searchParams.get('machine'),'');
   assert.equal(url.searchParams.get('playerType'),'virtual');
   for(const k of ['cam','shot','rtb'])assert.equal(url.searchParams.get(k),'0');
-  assert.equal(url.searchParams.get('mode'),'conditional');assert.equal(url.searchParams.get('muted'),'0');assert.equal(url.searchParams.get('xtoreMusic'),'1');
+  assert.equal(url.searchParams.get('mode'),'conditional');assert.equal(url.searchParams.get('muted'),'1');assert.equal(url.searchParams.get('xtoreMusic'),'1');
   assert.equal(url.searchParams.get('format'),null);assert.equal(url.searchParams.get('stream'),'1');assert.equal(url.searchParams.get('xtoreParent'),'1');
   assert.equal(url.searchParams.get('parentOrigin'),PLAYER_ORIGIN);
   assert.equal(new URL(playerURL('xtore-virtual-12345678','http://127.0.0.1:56594')).origin,'http://127.0.0.1:56594');
