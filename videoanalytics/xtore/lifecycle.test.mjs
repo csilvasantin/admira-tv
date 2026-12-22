@@ -498,7 +498,7 @@ test('music has one player before sharing, through capture calibration and after
   const f=await fixture(),frame=f.get('signage').children[0];
   assert.ok(frame);assert.equal(f.get('signage').hidden,false);
   assert.equal(f.get('scene').srcObject,undefined);assert.equal(f.get('analyze').disabled,false);
-  assert.match(frame.src,/xtoreMusic=1/);assert.match(frame.src,/muted=0/);
+  assert.match(frame.src,/xtoreMusic=1/);assert.match(frame.src,/muted=1/);
   await f.get('connect').emit('click');await f.calibrate();
   assert.equal(f.get('signage').children[0],frame);
   await f.get('stop').emit('click');

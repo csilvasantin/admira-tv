@@ -110,28 +110,31 @@ test('manual tests cannot cross into requested analysis or its temporary recover
   f.get('test-person').listeners.click();assert.equal(frame.sent.length,recovering);
   f.ui.setAnalysis(false,true);assert.equal(f.get('test-person').disabled,false);
 });
-test('sidebar mute leaves the same player and audience active, follows internal sound controls and survives restart',t=>{
+test('sidebar starts muted by default, allows manual unmute/mute without stopping playback and survives in-session restart',t=>{
   const f=fixture(t),frame=f.frame();
+  assert.equal(new URL(frame.src).searchParams.get('muted'),'1');
+  assert.equal(f.get('mute-signage')['aria-pressed'],'true');
+  assert.match(f.get('mute-signage').textContent,/Activar sonido/);
   assert.equal(f.get('mute-signage').disabled,true);f.ack();f.ui.setAnalysis(true);
   assert.equal(f.get('mute-signage').disabled,false);
   f.get('mute-signage').listeners.click();const audioRequest=frame.sent.at(-1).requestId;
-  assert.equal(frame.sent.at(-1).command,'audiooff');assert.equal(f.get('mute-signage').disabled,true);
+  assert.equal(frame.sent.at(-1).command,'audioon');assert.equal(f.get('mute-signage').disabled,true);
   f.ui.passage([{class:'car'}]);assert.equal(frame.sent.at(-1).command,'admiratv audiencia coche');f.ack();
-  f.emit({requestId:audioRequest,ok:true,audio:{muted:true,volume:1}});
-  assert.equal(f.frame(),frame);assert.equal(f.get('mute-signage')['aria-pressed'],'true');
-  assert.match(f.get('mute-signage').textContent,/Activar sonido/);
-  f.emit({event:'media-state',id:'new-piece',mode:'conditional',phase:'playing',muted:true,volume:1});
-  assert.equal(f.get('mute-signage')['aria-pressed'],'true');
+  f.emit({requestId:audioRequest,ok:true,audio:{muted:false,volume:1}});
+  assert.equal(f.frame(),frame);assert.equal(f.get('mute-signage')['aria-pressed'],'false');
+  assert.match(f.get('mute-signage').textContent,/Silenciar player/);
+  f.emit({event:'media-state',id:'new-piece',mode:'conditional',phase:'playing',muted:false,volume:1});
+  assert.equal(f.get('mute-signage')['aria-pressed'],'false');
   f.ui.setEligible(false);f.ui.setEligible(true);
-  assert.equal(new URL(f.frame().src).searchParams.get('muted'),'1');f.ack();
-  f.emit({event:'audio-state',muted:false,volume:0.6});
-  assert.match(f.get('mute-signage').textContent,/Silenciar player/);assert.equal(f.get('mute-signage')['aria-pressed'],'false');
-  f.emit({event:'audio-state',muted:true,volume:1},frame);assert.equal(f.get('mute-signage')['aria-pressed'],'false');
+  assert.equal(new URL(f.frame().src).searchParams.get('muted'),'0');f.ack();
+  f.emit({event:'audio-state',muted:true,volume:0.6});
+  assert.match(f.get('mute-signage').textContent,/Activar sonido/);assert.equal(f.get('mute-signage')['aria-pressed'],'true');
+  f.emit({event:'audio-state',muted:false,volume:1},frame);assert.equal(f.get('mute-signage')['aria-pressed'],'true');
 });
-test('unconfirmed sound command shows a retry without stopping or falsely muting the player',t=>{
+test('unconfirmed sound command shows a retry without stopping or falsely changing mute state',t=>{
   const f=fixture(t),frame=f.frame();f.ack();f.get('mute-signage').listeners.click();
   t.mock.timers.tick(2501);assert.equal(f.frame(),frame);assert.equal(f.get('mute-signage').disabled,false);
-  assert.equal(f.get('mute-signage')['aria-pressed'],'false');assert.match(f.get('signage-audio').textContent,/Sin confirmación/);
+  assert.equal(f.get('mute-signage')['aria-pressed'],'true');assert.match(f.get('signage-audio').textContent,/Sin confirmación/);
 });
 
 test('demo status requires current player progress and confirmed enabled audio; foreign and stopped players cannot claim readiness',t=>{
@@ -160,4 +163,21 @@ test('demo status requires current player progress and confirmed enabled audio; 
   f.ui.stop();assert.deepEqual(f.ui.snapshot(),{running:false,audioBlocked:false,playing:false,audioEnabled:false});
   f.emit({event:'mirror-state',playback:{id:'late',type:'video',position:9,paused:false}},frame);
   assert.equal(f.ui.snapshot().playing,false);
+});
+
+test('fresh load and reload start muted by default even if localStorage had an old unmuted preference',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const nodes=new Map();
+  const element=()=>({textContent:'',hidden:false,listeners:{},children:[],
+    setAttribute(k,v){this[k]=v;},addEventListener(k,fn){this.listeners[k]=fn;},
+    append(child){this.children.push(child);child.remove=()=>{child.removed=true;this.children=this.children.filter(c=>c!==child);};}});
+  const get=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
+  const document={hidden:false,getElementById:get,createElement(){const e=element();e.sent=[];e.contentWindow={postMessage:data=>e.sent.push(data)};return e;}};
+  const store=new Map([['admira.xtore.playerMuted.v1','0']]);
+  const window={...element(),location:{origin:'http://127.0.0.1:56594'},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}};
+  const ui=installSignageUI({document,window});ui.setEligible(true);t.after(()=>ui.stop());
+  const frame=get('signage').children[0];
+  assert.equal(new URL(frame.src).searchParams.get('muted'),'1');
+  assert.equal(get('mute-signage')['aria-pressed'],'true');
+  assert.match(get('mute-signage').textContent,/Activar sonido/);
 });
