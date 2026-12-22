@@ -46,6 +46,8 @@ export function installSignageUI({document,window,onMirror=()=>{},onStop=()=>{}}
   // Sincro con la Philips07: sin análisis en esta página, el Mupi sigue el bus del analizador 24/7.
   let follower=null,manualUntil=0,followUsed=false,followerDisabled=false;
   let playback=null,playbackAt=0,playbackProgressAt=0,audioBlocked=false;
+  let autoRecoverTimer=0,autoRecoverCount=0;
+  const MAX_AUTO_RECOVER=3;
   // Por defecto arranca muteado en carga y recarga (Carlos, 22-dic-2026); el usuario puede activar el sonido manualmente.
   function controls(){
     $('start-signage').disabled=!eligible||!!iframe;$('stop-signage').disabled=!iframe;
@@ -83,7 +85,16 @@ export function installSignageUI({document,window,onMirror=()=>{},onStop=()=>{}}
       f.stop();
     }
   }
+  function scheduleAutoRecover(message){
+    if(manuallyOff||!eligible||autoRecoverCount>=MAX_AUTO_RECOVER)return false;
+    autoRecoverCount+=1;failed=false;
+    const delay=2000*autoRecoverCount;
+    stop(`${message} Reintentando automáticamente (${autoRecoverCount}/${MAX_AUTO_RECOVER})…`);
+    autoRecoverTimer=setTimeout(()=>{autoRecoverTimer=0;if(!manuallyOff&&eligible&&!iframe)start();},delay);
+    return true;
+  }
   function stop(message='Player en pausa mientras la pestaña está oculta. Al volver se reanuda la música; el análisis solo se recupera si estaba activo y vuelve vídeo válido.'){
+    clearTimeout(autoRecoverTimer);autoRecoverTimer=0;
     playback=null;playbackAt=0;playbackProgressAt=0;audioBlocked=false;
     if(follower){const f=follower;follower=null;f.onKind=()=>{};f.stop();}
     onStop();clearTimeout(emissionTimer);bridge?.stop();bridge=null;dataBridge?.stop();dataBridge=null;audioBridge?.stop();audioBridge=null;audioPending=false;manualTestActive=false;
@@ -128,10 +139,11 @@ export function installSignageUI({document,window,onMirror=()=>{},onStop=()=>{}}
     // Slow media is not a dead command channel. Keep the same player alive so
     // catalogue retries can recover; only actual media may confirm playback.
     emissionTimer=setTimeout(()=>{if(!emissionSeen){emissionDelayed=true;$('signage-status').textContent='Carga demorada · sin emisión confirmada. Reintentando sin apagar el player.';}},30000);
-    bridge=new SignageBridge({target:iframe.contentWindow,relay:relayAudience,onFailure:message=>{if(followFallback(message))return;failed=true;stop(message);},onState:state=>{
+    bridge=new SignageBridge({target:iframe.contentWindow,relay:relayAudience,onFailure:message=>{if(followFallback(message))return;if(scheduleAutoRecover(message))return;failed=true;stop(message);},onState:state=>{
         if(state.type==='follow-rejected'){followStatus('Sincro Philips07 · el player no aceptó '+(LABEL[state.kind]||state.kind)+' · sigue su emisión');return;}
         if(state.type!=='ack')audioBlocked=state.phase==='audio-blocked';
         if(state.type==='ack'){
+          autoRecoverCount=0;
           $('signage-command').textContent=`${LABEL[state.kind]} · orden aceptada${state.kind==='none'?'':analysisEnabled?', presencia o cola de salida':follower&&Date.now()>=manualUntil?', decisión del bus del analizador (la misma que la Philips07)':', prueba manual de 6 s'}. No confirma una creatividad concreta.`;
           // An ACK is control-plane evidence, not a new playback event. The
           // neutral ACK after pause/expiry must not erase confirmed playback.
@@ -165,8 +177,8 @@ export function installSignageUI({document,window,onMirror=()=>{},onStop=()=>{}}
     $('signage-command').textContent='Comprobando canal de órdenes…';
     bridge.start();controls();
   }
-  $('start-signage').addEventListener('click',()=>{manuallyOff=false;failed=false;start();});
-  $('stop-signage').addEventListener('click',()=>{manuallyOff=true;stop('Player apagado manualmente. Pulsa Reanudar bucle para volver.');});
+  $('start-signage').addEventListener('click',()=>{manuallyOff=false;failed=false;autoRecoverCount=0;clearTimeout(autoRecoverTimer);autoRecoverTimer=0;start();});
+  $('stop-signage').addEventListener('click',()=>{manuallyOff=true;clearTimeout(autoRecoverTimer);autoRecoverTimer=0;stop('Player apagado manualmente. Pulsa Reanudar bucle para volver.');});
   $('mute-signage').addEventListener('click',()=>{
     if(eligible&&iframe&&bridge?.ready&&!audioPending)audioBridge?.setMuted(!playerMuted);
   });
@@ -182,7 +194,7 @@ export function installSignageUI({document,window,onMirror=()=>{},onStop=()=>{}}
   });
   controls();
   return {
-    resume(){manuallyOff=false;failed=false;start();},
+    resume(){manuallyOff=false;failed=false;autoRecoverCount=0;clearTimeout(autoRecoverTimer);autoRecoverTimer=0;start();},
     snapshot(){return {running:!!iframe,audioBlocked,playing:!!iframe&&!!bridge?.ready&&!!playback&&!playback.paused&&Date.now()-playbackAt<1500&&(playback.type==='image'||Date.now()-playbackProgressAt<1500),audioEnabled:!!audioBridge?.state&&!audioBridge.state.muted&&audioBridge.state.volume>0&&!audioBlocked};},
     setEligible(value){eligible=value;if(!value&&iframe)stop();else if(value&&!iframe&&!manuallyOff&&!failed)start();controls();},
     setAnalysis(value,allowManual=!value){

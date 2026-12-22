@@ -2114,7 +2114,7 @@ function guardRecover(reason){
   const g=guardState(); g.recoveries++; g.lastRecoveryAt=Date.now(); g.lastReason=String(reason||'').slice(0,80); guardPlayStarted();
   try{ console.warn('[canal] guardia de emisión →',reason); }catch(_){}
   try{ if(_nowItem){ _nowItem.ts=Date.now(); _postNow(_nowItem); } }catch(_){}
-  try{ next(); }catch(_){ try{ location.reload(); }catch(__){} }
+  try{ next(); }catch(_){ if(XTORE_PARENT){ try{ if(playlist.length) play(0); }catch(__){} }else{ try{ location.reload(); }catch(__){} } }
 }
 function guardTick(){
   guardBeat();
@@ -3957,6 +3957,7 @@ let _releaseRef=null, _pendingReload=0;
 function releaseIdentity(d){ if(!d||typeof d!=='object') return ''; return [d.version||d.sello||'', d.gitFull||d.git||d.gitShort||'', d.deployedAt||'', d.signature||''].map(x=>String(x).trim()).filter(Boolean).join('|'); }
 async function kioskVersionCheck(){
   if(!__adtvClean&&!philips07Paired()) return;
+  if(XTORE_PARENT) return;
   try{
     const d=await fetch('/version.json?vw='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null);
     const id=releaseIdentity(d); if(!id) return;
@@ -3966,6 +3967,7 @@ async function kioskVersionCheck(){
 }
 function kioskReloadIfDue(){
   if(!_pendingReload) return false;
+  if(XTORE_PARENT) return false;
   if((_forcedTagPlayback||_asapItemId)&&philips07Paired()) return false;
   const busy=!!_forcedTagPlayback||!!_asapItemId||_dl.size>0;
   if(busy&&Date.now()-_pendingReload<15*60000) return false;
@@ -3973,7 +3975,7 @@ function kioskReloadIfDue(){
   return true;
 }
 if(__adtvClean){
-  setTimeout(kioskVersionCheck,15000); setInterval(kioskVersionCheck,60000);
+  if(!XTORE_PARENT){ setTimeout(kioskVersionCheck,15000); setInterval(kioskVersionCheck,60000); }
   try{ const st=document.createElement('style'); st.textContent='.admira-stale{display:none!important}'; document.head.appendChild(st); }catch(_){}
 }
 
