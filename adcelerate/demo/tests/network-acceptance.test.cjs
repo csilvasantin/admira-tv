@@ -19,11 +19,13 @@ test('Jardinets preserves the verified panorama, camera position and photographi
  assert.ok(Object.isFrozen(site.entry.pov));
 });
 
-test('next kiosk closes the verified Vila, Starbucks, Jardinets and Lesseps circuit',()=>{
+test('next destination closes the verified Vila, Starbucks, Jardinets, Lesseps, PortAventura and Callao circuit',()=>{
  assert.equal(Sites.next('vila').id,'starbucks');
  assert.equal(Sites.next('starbucks').id,'jardinets');
  assert.equal(Sites.next('jardinets').id,'lesseps');
- assert.equal(Sites.next('lesseps').id,'vila');
+ assert.equal(Sites.next('lesseps').id,'portaventura');
+ assert.equal(Sites.next('portaventura').id,'callao');
+ assert.equal(Sites.next('callao').id,'vila');
  assert.equal(Sites.get('unverified'),null);
  assert.equal(new Set(Sites.all.map(s=>s.id)).size,Sites.all.length);
 });
@@ -100,4 +102,42 @@ test('la fachada del Starbucks es una puerta al gemelo Matrix sobre el panorama 
  const pts=door.corners.map(p=>Surfaces.project(...p,site.entry.pov,site.entry.pov.zoom,1512,917));
  assert.ok(pts.every(p=>p&&p[0]>0&&p[0]<1512&&p[1]>0&&p[1]<917));
  const cx=pts.reduce((a,p)=>a+p[0],0)/4;assert.ok(Math.abs(cx-756)<120);
+});
+
+test('PortAventura World is a verified CanalKiosk stop linked to the PortAventuraNeXT 3D twin',()=>{
+ const pa=Sites.get('portaventura');
+ assert.equal(pa.shortLabel,'PortAventura');
+ assert.equal(pa.targetLabel,'Parque');
+ assert.equal(pa.entry.pano,'JYqnwldZP2Wgq7cgcnvGVw');
+ assert.equal(pa.audienceSiteId,null);
+ assert.equal(pa.front,null);
+ assert.equal(pa.twin.url,'https://www.portaventuranext.com/dmz/3d/visor/?modo=interactivo');
+ assert.equal(Contract.validateWalkCommand({action:'site',siteId:'portaventura'}).siteId,'portaventura');
+ const deep=new URL(Contract.bestEntry('?walk=1&site=portaventura',false),'https://admira.tv/adcelerate/demo/best/');
+ assert.equal(deep.pathname,'/adcelerate/demo/');
+ assert.equal(deep.searchParams.get('view'),'human');
+ assert.equal(deep.searchParams.get('site'),'portaventura');
+});
+
+test('Callao is a verified CanalKiosk stop matching adcelerate/callao with clickable facade door',()=>{
+ const callao=Sites.get('callao');
+ assert.equal(callao.shortLabel,'Callao');
+ assert.equal(callao.targetLabel,'Plaza');
+ assert.equal(callao.entry.pano,'Xp-W2Sg8aqWnAyiw6uV6hA');
+ assert.deepEqual(callao.position,{lat:40.4201459,lng:-3.706147});
+ assert.equal(callao.audienceSiteId,null);
+ assert.equal(callao.front,null);
+ assert.equal(callao.twin.url,'https://admira.tv/adcelerate/callao/');
+ assert.equal(Contract.validateWalkCommand({action:'site',siteId:'callao'}).siteId,'callao');
+ const deep=new URL(Contract.bestEntry('?walk=1&site=callao',false),'https://admira.tv/adcelerate/demo/best/');
+ assert.equal(deep.pathname,'/adcelerate/demo/');
+ assert.equal(deep.searchParams.get('view'),'human');
+ assert.equal(deep.searchParams.get('site'),'callao');
+ const Door=require('../js/store-entrance.js'),Surfaces=require('../js/dooh-surfaces.js');
+ const door=Door.doors.find(d=>d.siteId==='callao');
+ assert.ok(door);
+ assert.equal(door.pano,callao.entry.pano);
+ assert.equal(door.href,callao.twin.url);
+ const pts=door.corners.map(p=>Surfaces.project(...p,callao.entry.pov,callao.entry.pov.zoom,1512,917));
+ assert.ok(pts.every(p=>p&&p[0]>0&&p[0]<1512&&p[1]>0&&p[1]<917));
 });

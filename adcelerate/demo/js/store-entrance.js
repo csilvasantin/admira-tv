@@ -11,7 +11,7 @@
  function create({getPanorama,container,warp,isAvailable=()=>true,onLeave=()=>{}}){
   const links=doors.map(door=>{
    const link=document.createElement('a');link.className='store-door';link.href=door.href;link.target='_top';link.hidden=true;
-   link.setAttribute('aria-label',document.documentElement.lang.startsWith('en')?'Enter Starbucks · Matrix digital twin':door.label);link.dataset.site=door.siteId;link.dataset.target=door.window?'window':'arch';
+   link.setAttribute('aria-label',document.documentElement.lang.startsWith('en')&&door.siteId==='starbucks'?'Enter Starbucks · Matrix digital twin':door.label);link.dataset.site=door.siteId;link.dataset.target=door.window?'window':'arch';
    if(door.window)link.setAttribute('aria-label',document.documentElement.lang.startsWith('en')?'Enter Starbucks through the storefront':'Entrar en Starbucks desde el escaparate');
    link.addEventListener('pointerdown',e=>e.stopPropagation());
    link.addEventListener('click',e=>{if(!isAvailable()||getPanorama()?.getPano()!==door.pano){e.preventDefault();return;}e.stopPropagation();onLeave();});
