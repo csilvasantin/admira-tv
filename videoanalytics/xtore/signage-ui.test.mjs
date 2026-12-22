@@ -181,3 +181,36 @@ test('fresh load and reload start muted by default even if localStorage had an o
   assert.equal(get('mute-signage')['aria-pressed'],'true');
   assert.match(get('mute-signage').textContent,/Activar sonido/);
 });
+
+test('transient bridge timeout auto-recovers without stranding Mupi virtual in Player detenido por error',t=>{
+  const f=fixture(t);
+  f.ui.setAnalysis(true);
+  const first=f.frame();
+  assert.ok(first);
+  // First startup times out (20s) without ACK -> must schedule auto-recovery instead of permanent error
+  t.mock.timers.tick(20001);
+  assert.equal(first.removed,true);
+  assert.notEqual(f.get('signage-idle-label').textContent,'Player detenido por error');
+  assert.match(f.get('signage-status').textContent,/Reintentando automáticamente \(1\/3\)/);
+  // After 2s backoff, a fresh iframe starts automatically
+  t.mock.timers.tick(2000);
+  const second=f.frame();
+  assert.ok(second&&second!==first);
+  // ACK resets recovery budget and restores normal playback
+  f.ack(second);
+  f.media('playing',second);
+  assert.equal(f.get('signage-status').textContent,'Bucle general · reproduciendo');
+  // 3 consecutive unrecovered failures eventually stop with Player detenido por error
+  for(let attempt=1;attempt<=3;attempt++){
+    const cur=f.frame();
+    if(attempt===1){f.ui.passage([{class:'car'}]);t.mock.timers.tick(2501);}
+    else t.mock.timers.tick(20001);
+    assert.equal(cur.removed,true);
+    assert.notEqual(f.get('signage-idle-label').textContent,'Player detenido por error');
+    t.mock.timers.tick(2000*attempt);
+    assert.ok(f.frame());
+  }
+  // 4th consecutive failure exhausts recovery budget
+  t.mock.timers.tick(20001);
+  assert.equal(f.get('signage-idle-label').textContent,'Player detenido por error');
+});
