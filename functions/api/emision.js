@@ -19,7 +19,7 @@
 // sesión de lectura viva (el visor, que /auth/session admite en digitalsignage-player).
 import { accessFor, authHeaders, readSession } from "../_auth-session.js";
 import { lecturaStillLive } from "../_lectura-guard.js";
-import { onRequestGet as playlistGet } from "./playlist.js";
+import { onRequestGet as playlistGet, loadStock } from "./playlist.js";
 import { onRequestGet as playoutGet } from "./playout.js";
 import { TAGS_PREFIX } from "./_playlist-live.js";
 import { decide, VIRTUAL_RE, XTORE_MUSIC_SCREEN, madridClock, bandAt, canonicalPlayTag, tagNeedles } from "./_emision.js";
@@ -173,6 +173,8 @@ export async function onRequestGet({ request, env = {}, waitUntil }) {
   const hints = new URLSearchParams({ screen });
   const w = Number(q.get("w")) || Number(meta && meta.w) || 0, h = Number(q.get("h")) || Number(meta && meta.h) || 0;
   if (w && h) { hints.set("w", String(w)); hints.set("h", String(h)); }
+  const orientation = q.get("orient") || q.get("o") || (!q.has("w") && tagVal(tags, "orientacion"));
+  if (orientation) hints.set("o",orientation);
   const lang = tagVal(tags, "idioma"); if (lang) hints.set("lang", lang);
   for (const [k, tk] of [["xpace", "xpacio"], ["project", "proyecto"], ["circuit", "circuito"]]) { const v = tagVal(tags, tk); if (v && v !== screen) hints.set(k, v); }
 
@@ -200,18 +202,21 @@ export async function onRequestGet({ request, env = {}, waitUntil }) {
   for (const c of (cache && cache.cache && Array.isArray(cache.cache.contents)) ? cache.cache.contents : []) {
     if (c && c.id) tech[String(c.id)] = { duration: Number(c.duration) || 0, width: Number(c.width) || 0, height: Number(c.height) || 0 };
   }
-  const screenDims = (w && h) ? { w, h, source: q.get("w") ? "consulta" : "player" }
-    : tagVal(tags, "orientacion") ? { orientation: tagVal(tags, "orientacion"), source: "player" } : {};
+  const target = globalThis.AdmiraStockVariants.display(w,h,orientation);
+  const screenDims = (w && h) ? { w, h, ...(target ? {orientation:target} : {}), source: q.get("w") ? "consulta" : "player" }
+    : target ? { orientation: target, source: "player" } : {};
 
   const tagPedido = canonicalPlayTag(q.get("tag") || "");
   // #8088 (2-dic-2026): /stock/list?limit=300 devuelve como mucho 200 piezas de las >2200 del índice, así que con
   // ?tag= la emisión perdía piezas antiguas (el vídeo #AdmiraMediaPlayer 1795168664695-5wdika: 3 en vez de 4).
   // Con hashtag pedido se suma el listado FILTRADO POR TAG del Stock (cada forma del alias), sin repetir id.
-  const stockItems = await stockConTag((stockResp && (stockResp.items || stockResp)) || [], tagPedido);
+  const stockIndex = target ? await loadStock() : [];
+  const stockItems = await stockConTag((stockResp && (stockResp.items || stockResp)) || [], tagPedido,
+    stockIndex.length ? () => stockIndex : undefined);
   const decision = decide({
     screen, at, circuit, xtoreMusic: screen === XTORE_MUSIC_SCREEN, playout: plan, liveTag: tagPedido, liveTagSource: tagPedido ? "simulado" : "desconocido",
     draft: playlistResp && playlistResp.ok ? playlistResp : null, grid: day && day.ok ? day : null, stock: stockItems,
-    sync, mode, tech, screenDims,
+    sync, mode, tech, screenDims, stockIndex,
   });
 
   // ── Lo que la pantalla dice que está emitiendo (sólo para «ahora») ──

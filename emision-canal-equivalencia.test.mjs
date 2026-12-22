@@ -44,7 +44,8 @@ const feed = /all=\(XTORE_PARENT\?xtoreCatalogItems\(items\):(items\.filter\(i=>
 
 const FUNCS = ["rebuild", "defaultOrder", "matchesSeg", "matches", "normTag", "canonicalPlayTag", "tagNeedles", "gridWeave",
   "injectTaggedContent", "freshTailOrder", "syncMasterOrder", "condLiveLabel", "extendedItem", "xtoreMusicItems",
-  "xtoreLatestStock", "xtoreMusicRebuild", "loadGrid", "loadDefaultDraft", "playlistAssetKind", "madridSlot"];
+  "xtoreLatestStock", "xtoreMusicRebuild", "loadGrid", "loadDefaultDraft", "playlistAssetKind", "madridSlot",
+  "screenList", "screenItem", "stockOrientation", "channelPool"];
 
 /** Ejecuta el player real con un escenario y devuelve lo que pondría en antena. */
 async function player(sc) {
@@ -57,7 +58,8 @@ async function player(sc) {
     return { ok: body != null, json: async () => body };
   };
   const context = vm.createContext({
-    console, URLSearchParams, URL, Date, Math, JSON, Map, Set, Number, String, Array, Object, Promise, Intl,
+    console, URLSearchParams, URL, Date, Math, JSON, Map, Set, Number, String, Array, Object, Promise, Intl, AbortSignal,
+    stockFormats:globalThis.AdmiraStockVariants, formatIndex:globalThis.AdmiraStockVariants.index(sc.stock||[], AT),
     fetch: fetchStub, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
     navigator: { language: "es-ES" }, innerWidth: 1920, innerHeight: 1080,
     $, labels,
@@ -84,6 +86,8 @@ async function player(sc) {
     var scr={screen:'', circuit:''}, _cortafuegos=0, _porDefecto='', _condFallback=false;
     var _xtoreMusicBase=true, _xtoreMusicItem=null, _xtoreMusicOn=false;
     var pairingReady=Promise.resolve(), qs=new URLSearchParams('');
+    var HOME_PREVIEW=false, _liveTagFallback=false, _liveTagEmpty='', URL_IDS=[], _stockFull=null, displayRotation=0;
+    function pausedNotice(){} function adtvDotPoll(){} function precioOvIngest(){}
     var stage={innerHTML:'', querySelector:()=>null}, nowEl={textContent:''}, tap={classList:{add(){},remove(){}}};
     function programScreen(){ return scr.screen; } function programCircuit(){ return scr.circuit; }
     function xtoreMusicEnabled(){ return _xtoreMusicOn; }
@@ -93,7 +97,7 @@ async function player(sc) {
     function play(){} function paintExtendedTile(){} function freshCancel(){} function resolveMatrixAssets(){}
     function rtbActive(){ return []; } function gridBadge(){} function emitFrameState(){} function stopBar(){}
     function xtoreMusicRelease(){} function syncIndex(){ return 0; }
-    function feedAll(items){ all=${feed[1]}.sort(${feed[2]}); all.forEach(it=>{ it._num=it.num; }); }
+    function feedAll(items){ items=stockFormats.feed(items); all=${feed[1]}.sort(${feed[2]}); all.forEach(it=>{ it._num=it.num; }); }
   `;
   vm.runInContext(preludio + FUNCS.map(n => functionSource(canal, n)).join("\n"), context);
   const set = (code) => vm.runInContext(code, context);
@@ -114,7 +118,7 @@ async function player(sc) {
 
 function emision(sc) {
   return decide({ screen: sc.screen, at: AT, circuit: sc.circuit || "", xtoreMusic: !!sc.xtoreMusic, playout: sc.playout || null,
-    liveTag: sc.liveTag || "", draft: sc.draft || null, grid: sc.grid || null, stock: sc.stock || [],
+    liveTag: sc.liveTag || "", draft: sc.draft || null, grid: sc.grid || null, stock: sc.stock || [],screenDims:{w:1920,h:1080},
     mode: sc.conditional ? "conditional" : sc.syncOn ? "sync" : "local",
     sync: sc.syncOn ? { on: true, why: "remoto", remote: sc.syncRemote || null, own: !!sc.syncOwn } : { on: false } });
 }
@@ -151,10 +155,14 @@ const DRAFT = { ok: true, draft: { screen: "alcampo-alcala", playlist: "default"
 const VACIO = { ok: true, draft: { screen: "alcampo-alcala", playlist: "default", items: [], rev: 0 }, screenTags: [], auto: [] };
 
 const ESCENARIOS = {
+  "Campaña de Callao con adaptación para la pantalla horizontal": {
+    screen:"callao-test", liveTag:"callaofnac", draft:VACIO, fuente:"hashtag",
+    stock:[pieza(1,{tags:["callaofnac","vertical"]}),pieza(2,{externalRef:"s1",tags:["par-s1","formato-alterno","landscape"]})]
+  },
   "Stock con #default": { screen: "alcampo-alcala", stock: STOCK_DEFAULT, grid: dia(), draft: VACIO, fuente: "stock" },
   "Stock con cortafuegos por procedencia": { screen: "alcampo-alcala", stock: STOCK_REFERENCIA, grid: dia(), draft: VACIO, fuente: "stock" },
   "Stock entero cuando el cortafuegos dejaría la pantalla muda": { screen: "alcampo-alcala", stock: STOCK_POBRE, draft: VACIO, fuente: "stock" },
-  "Stock que filtra tipos y piezas sin URL": { screen: "alcampo-alcala", stock: STOCK_RARO, fuente: "stock" },
+  "Stock que filtra tipos y piezas sin URL": { screen: "alcampo-alcala", stock: STOCK_RARO, draft: VACIO, fuente: "stock" },
   "Por defecto con piezas a mano y dirigidas": { screen: "alcampo-alcala", stock: STOCK, grid: dia(), draft: DRAFT, fuente: "defecto" },
   "Por defecto anulada por una reserva paid heredada": { screen: "alcampo-alcala", circuit: "alcampo", stock: STOCK_DEFAULT, draft: DRAFT,
     grid: dia([reserva("def-alcampo-77"), reserva("def-alcampo-77"), reserva("p2", "own")]), fuente: "stock" },
@@ -169,7 +177,7 @@ const ESCENARIOS = {
   "Tinta electrónica fuera de la sincro sin máster": { screen: "alcampo-alcala", stock: STOCK_TINTA, draft: VACIO, syncOn: true, fuente: "sincro" },
   "Tinta electrónica entra si el mando la pide por su etiqueta": { screen: "alcampo-alcala", stock: STOCK_TINTA, draft: VACIO, liveTag: "eink-sy11-ab", fuente: "hashtag" },
   "Hashtag del mando con alias": { screen: "alcampo-alcala", stock: STOCK_MUSICA, draft: DRAFT, grid: dia([reserva("p1")]), liveTag: "Music", fuente: "hashtag" },
-  "Hashtag del mando sin piezas": { screen: "alcampo-alcala", stock: STOCK, draft: DRAFT, liveTag: "inexistente", fuente: "hashtag" },
+  "Hashtag del mando sin piezas conserva su lista de respaldo": { screen: "alcampo-alcala", stock: STOCK, draft: DRAFT, liveTag: "inexistente", fuente: "defecto" },
   "Sincro con el máster anula Por defecto": { screen: "alcampo-alcala", stock: STOCK, draft: DRAFT, grid: dia([reserva("p1")]), syncOn: true,
     syncRemote: { slotMs: 20000, items: [{ id: "m1", url: "https://x/1.mp4", type: "video", dur: 12 }, { id: "m2", url: "https://x/2.jpg", type: "image" }] }, fuente: "sincro" },
   "Sincro por tema propio del kiosko": { screen: "kiosko-1", stock: STOCK, draft: DRAFT, syncOn: true, syncOwn: true,

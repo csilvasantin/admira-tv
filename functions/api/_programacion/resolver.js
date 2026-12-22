@@ -24,7 +24,7 @@
 //  10. validoHasta (próximo borde de programación, de franja de parrilla o de caducidad del mando; ≤ 48 h) y siguiente.
 // Mando en vivo: gana sobre la base hasta 2 h o el siguiente borde de franja; lo pagado se sigue intercalando.
 
-import { addressedContent, applyCircuits, deduceScreenTags, serviceBindings, norm, resolveContent, targetMatches } from "../_playlist-live.js";
+import { addressedContent, applyCircuits, deduceScreenTags, serviceBindings, norm, resolveContent, targetMatches, stockVariants } from "../_playlist-live.js";
 import { assetTypeOf as tipoAsset } from "../_asset-type.js";
 import { CADENCIA_DEFECTO, CAPAS, MAX_ITEMS, esDirecta, ordenK } from "./modelo.js";
 import { HORA_MS, HORIZONTE_MS, ZONA, aMinutos, aUtc, cubre, esFecha, partesLocales, proximoBorde, sumarDias } from "./horario.js";
@@ -279,7 +279,14 @@ function resolverEn(ctx, t) {
   cands.push(...implicitas(ctx, t));
   const mando = estadoMando(ctx, t), validoHasta = validez(ctx, t, mando);
   const local = partesLocales(t, ctx.zona);
-  const salida = (capa, items, extra) => ({ instante: t, local: local.fecha + " " + local.hhmm, capa, items, ...extra, mando, fuentes, validoHasta, rev: firma(capa, items) });
+  const salida = (capa, items, extra) => {
+    const target = globalThis.AdmiraStockVariants.display(ctx.facts.w, ctx.facts.h, ctx.facts.orientation);
+    if (target && capa !== "emergencia") {
+      const variants = stockVariants(ctx.stock,t);
+      items = items.map(it => variants.slot(it,target));
+    }
+    return { instante: t, local: local.fecha + " " + local.hhmm, capa, items, ...extra, mando, fuentes, validoHasta, rev: firma(capa, items) };
+  };
 
   // 4. Emergencia: todas fundidas, exactas, sin spots ni mando.
   const emergencias = cands.filter(c => c.capa === "emergencia").sort(ordenK);

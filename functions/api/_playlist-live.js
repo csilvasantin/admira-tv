@@ -12,6 +12,18 @@
 
 import { assetTypeOf } from "./_asset-type.js";
 import { routingTags as registeredRoutingTags } from "./_device-routing.js";
+import "../../assets/stock-variants.js";
+
+// loadStock shares the same immutable array for 45 s across screen requests.
+const formats = globalThis.AdmiraStockVariants, indexes = new WeakMap();
+export function stockVariants(stock, now = Date.now()) {
+  if (!Array.isArray(stock)) return formats.index([]);
+  const cached = indexes.get(stock);
+  if (cached && Math.abs(now - cached.at) < 30000) return cached.index;
+  const index = formats.index(stock, now);
+  indexes.set(stock, {at:now, index});
+  return index;
+}
 
 export const LIVE_KEY = "admira-tv:playlist:live:v1";
 export const TAGS_PREFIX = "admira-tv:screen:tags:v1:";
@@ -138,27 +150,31 @@ function vigente(p, now) {
 /** Piezas del Stock que cumplen la regla de contenido, ya en el formato de la playlist por defecto. */
 export function resolveContent(content, stock, facts = {}, now = Date.now(), from = "") {
   const kinds = TYPES[content.type] || TYPES.visual, orient = facts.orientation || orientationOf(facts.w, facts.h);
+  const variants = stockVariants(stock, now);
   const out = [];
   for (const p of Array.isArray(stock) ? stock : []) {
     if (!p || !p.id || p.oculto || !kinds.includes(String(p.type || "").toLowerCase())) continue;
     if (!/^https:\/\//i.test(String(p.url || ""))) continue;
-    const tags = (Array.isArray(p.tags) ? p.tags : []).map(norm).filter(Boolean);
+    if (formats.auto(p) && orient) continue;
+    const tags = variants.ruleTags(p,orient).map(norm).filter(Boolean);
     if (!content.all.every(t => tagHits(tags, t))) continue;
     if (content.any.length && !content.any.some(t => tagHits(tags, t))) continue;
     if (content.none.some(t => tagHits(tags, t))) continue;
     if (!vigente(p, now)) continue;
     // Una pieza que declara su orientación no se manda a una pantalla de la contraria.
-    const po = pieceOrientation(p);
+    const po = variants.choose(p, orient) ? orient : pieceOrientation(p);
     if (content.matchOrientation && orient && po && po !== "cuadrada" && orient !== "cuadrada" && po !== orient) continue;
     out.push(p);
   }
   out.sort((a, b) => stamp(b) - stamp(a));
-  return out.slice(0, content.limit).map(p => {
+  // Match the campaign on the requested piece. A render can lack the destination
+  // tag, and shares the original's place in the rotation, even across a limit.
+  return variants.unique(out).slice(0, content.limit).map(p => {
     const type = String(p.type || "").toLowerCase();
-    return { id: "stock-" + p.id, stockId: String(p.id), title: String(p.title || "Pieza del Stock").slice(0, 240),
+    return variants.slot({ id: "stock-" + p.id, stockId: String(p.id), title: String(p.title || "Pieza del Stock").slice(0, 240),
       sub: ("viva" + (from ? " · " + from : "")).slice(0, 300), lane: "publicidad", seconds: content.seconds,
       asset: String(p.url), assetType: assetTypeOf(type),
-      tags: (Array.isArray(p.tags) ? p.tags : []).map(t => String(t || "").slice(0, 80)).filter(Boolean).slice(0, 32) };
+      tags: tags32(p) }, orient);
   });
 }
 
@@ -317,9 +333,11 @@ export function addressedContent(stock, facts = {}, now = Date.now(), limit = 60
   const keys = addressKeys(facts), selectors = destinationSelectors(facts);
   if (selectors.identityConflict || (!keys.exact.size && !keys.centre.size && !selectors.brand.size && !registeredRoutingTags(facts.routingTags).length)) return [];
   const orient = facts.orientation || orientationOf(facts.w, facts.h), out = [];
+  const variants = stockVariants(stock, now);
   for (const p of Array.isArray(stock) ? stock : []) {
     const type = String((p && p.type) || "").toLowerCase(), audio = AUDIO_TYPES.has(type);
     if (!p || p.oculto || (!audio && !VISUAL_TYPES.has(type)) || !/^https:\/\//.test(String(p.url || "")) || !vigente(p, now)) continue;
+    if (formats.auto(p) && orient) continue;
     const tags = pieceTags(p, selectors), musical = tags.some(t => musicUse(t));
     // Un uso explícito necesita un destino configurado para ese servicio. Nunca cae al
     // reparto visual general de la marca; reconocer música en el vídeo tampoco lo activa.
@@ -336,15 +354,21 @@ export function addressedContent(stock, facts = {}, now = Date.now(), limit = 60
     const { via, exact } = destination;
     if (!exact && !musical) {
       if (audio !== keys.audioElement) continue;
-      const po = pieceOrientation(p);
+      const po = variants.choose(p, orient) ? orient : pieceOrientation(p);
       if (!audio && orient && po && po !== "cuadrada" && orient !== "cuadrada" && po !== orient) continue;
     }
     out.push({ p, via, type, musical });
   }
   out.sort((a, b) => stamp(b.p) - stamp(a.p));
-  return out.slice(0, limit).map(({ p, via, type, musical }) => ({ id: "stock-" + p.id, stockId: String(p.id), title: String(p.title || "Pieza del Stock").slice(0, 240),
+  const seen = new Set();
+  return out.filter(({p}) => {
+    const key = variants.family(p.id);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, limit).map(({ p, via, type, musical }) => variants.slot({ id: "stock-" + p.id, stockId: String(p.id), title: String(p.title || "Pieza del Stock").slice(0, 240),
     sub: ("destino · #" + via + (musical ? " · hilo musical" : "")).slice(0, 300), lane: "publicidad", seconds: musical && AUDIO_TYPES.has(type) ? 600 : 10, asset: String(p.url), assetType: assetTypeOf(type),
-    tags: tags32(p) }));
+    tags: tags32(p) }, orient));
 }
 const tags32 = p => (Array.isArray(p.tags) ? p.tags : []).map(t => String(t || "").slice(0, 80)).filter(Boolean).slice(0, 32);
 

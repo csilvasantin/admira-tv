@@ -1,4 +1,5 @@
 import { loadStock, onRequestGet as readPlaylist } from './playlist.js';
+import { stockVariants } from './_playlist-live.js';
 
 const types = new Set(['video', 'animation', 'image', 'digital-twin', 'audio', 'music', 'locucion', 'interactive', 'capsula']);
 const tag = value => String(value).trim().replace(/^#+/, '').toLowerCase();
@@ -7,6 +8,7 @@ const priority = item => Number.isInteger(item.prioridad) && item.prioridad >= 0
 export function catalogItems(stock, draft) {
   const index = new Map(stock.filter(item => item?.id).map(item => [String(item.id), item]));
   const selected = new Map();
+  const variants = stockVariants(stock);
   function add(id, entry = {}) {
     const item = index.get(id);
     if (!item || selected.has(id) || !/^[a-z0-9][a-z0-9-]{2,59}$/i.test(id)) return;
@@ -14,7 +16,14 @@ export function catalogItems(stock, draft) {
     if (!Number.isSafeInteger(num) || num < 1 || !types.has(item.type)) return;
     if (item.type === 'capsula' && (item.mime !== 'text/html' ||
         !new RegExp(`^https://stock\\.admira\\.store/stock/${id}/asset\\.bin(?:\\?v=\\d{1,12})?$`).test(item.url))) return;
+    const formats = {};
+    for (const key of ['horizontal','vertical']) {
+      const alt = variants.choose(item,key);
+      if (alt) formats[key] = {id:alt.id, num:alt.num, type:alt.type, url:alt.url, tags:alt.tags,
+        thumbnail:alt.thumbnail || alt.poster, mime:alt.mime, size:alt.size, ar:alt.ar};
+    }
     selected.set(id, { id, num, type: item.type, title: entry.title || item.title || id, url: item.url,
+      ...(Object.keys(formats).length ? {formats} : {}),
       tags: item.tags, thumbnail: item.thumbnail || item.poster, mime: item.mime, size: item.size,
       duration: item.duration, ar: item.ar });
   }
@@ -39,7 +48,9 @@ export async function onRequestGet({ env, waitUntil }) {
     const items = catalogItems(stock, draft);
     if (!items.length || new Set(items.map(item => item.num)).size !== items.length ||
         items.some(item => typeof item.url !== 'string' || !/^https:\/\//.test(item.url))) throw new Error('invalid_catalog');
-    const bytes = new TextEncoder().encode(JSON.stringify(items.map(item => [item.id, item.num, item.type, item.url])));
+    // One revision and one key per programmed item across the entire fleet.
+    const bytes = new TextEncoder().encode(JSON.stringify(items.map(item => [item.id, item.num, item.type, item.url,
+      ...Object.entries(item.formats || {}).map(([key,v]) => [key,v.id,v.num,v.url])])));
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
     const revision = [...digest].map(n => n.toString(16).padStart(2, '0')).join('');
     return Response.json({ revision, name: draft.name || 'PortAventuraNeXT', items }, {

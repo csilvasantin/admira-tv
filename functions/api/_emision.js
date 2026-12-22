@@ -254,7 +254,7 @@ function motivoParrilla(grid, circuit) {
 }
 
 // ── Piezas: lo que se enseña de cada una ────────────────────────────────────────────────────────────────────
-const sidOf = it => String((it._src && it._src.stockId) || (it._slot && it._slot.stockId) || it.stockId || String(it.id || "").replace(/^default:/, ""));
+const sidOf = it => String(it.stockId || (it._src && it._src.stockId) || (it._slot && it._slot.stockId) || String(it.id || "").replace(/^default:/, ""));
 function thumbOf(it, stockById) {
   const st = stockById.get(sidOf(it)) || stockById.get(String(it.id)) || null;
   const t = it.thumbnail || it.thumb || it.poster || (st && (st.thumbnail || st.poster)) || "";
@@ -267,7 +267,7 @@ function stockOf(it, stockById) {
 function pieceDims(it, stockById, tech) {
   const st = stockOf(it, stockById), tk = tech[String(it.id)] || (st && tech[String(st.id)]) || null;
   const w = Number((tk && tk.width) || (st && st.ancho)) || 0, h = Number((tk && tk.height) || (st && st.alto)) || 0;
-  const o = orientationOf(w, h, st && st.orientacion);
+  const o = orientationOf(w, h, st && st.orientacion) || (st && globalThis.AdmiraStockVariants.orientation(st));
   return { w, h, orientation: o };
 }
 function procedenciaDe(fuente, it, ctx) {
@@ -302,8 +302,13 @@ function procedenciaDe(fuente, it, ctx) {
 export function decide(input = {}) {
   const at = Number.isFinite(+input.at) ? +input.at : Date.now();
   const screen = String(input.screen || "");
-  const pool = stockPool(input.stock);
-  const stockById = new Map((Array.isArray(input.stock) ? input.stock : []).filter(Boolean).map(s => [String(s.id), s]));
+  const formats=globalThis.AdmiraStockVariants, recent=Array.isArray(input.stock)?input.stock:[];
+  const full=Array.isArray(input.stockIndex)?input.stockIndex:[];
+  const pool = stockPool(formats.feed(recent,full));
+  const stockById = new Map([...full,...recent].filter(Boolean).map(s => [String(s.id), s]));
+  const variants=formats.index(stockById.values(),at);
+  const dims = input.screenDims || {};
+  const screenO = formats.display(dims.w,dims.h,dims.orientation) || orientationOf(dims.w,dims.h);
   const tech = input.tech && typeof input.tech === "object" ? input.tech : {};
   const xtoreMusic = !!input.xtoreMusic;
   const sync = input.sync || {};
@@ -357,16 +362,22 @@ export function decide(input = {}) {
   if (!fuente && liveTag) {
     fuente = "hashtag";
     const alt = { medio: "all", audience: "all", category: "all", age: "all", slot: "all", tag: liveTag, format: "", ids: [] };
-    playlist = defaultOrder(pool.filter(it => it && !it._grid && matchesSeg(it, alt)));
+    playlist = variants.unique(defaultOrder(pool.filter(it => it && !it._grid &&
+      matchesSeg({...it,tags:variants.ruleTags(it,screenO)}, alt))));
     motivo = T(`El mando ha puesto la playlist alternativa #${liveTag}: manda sobre «Por defecto», la sincro, la parrilla y el Stock (${piezasTxt(playlist.length).es}).`,
       `The remote set the alternative playlist #${liveTag}: it overrides the default playlist, sync, bookings and Stock (${piezasTxt(playlist.length).en}).`);
     etiqueta = T(`PLAYLIST ALTERNATIVA #${liveTag} · ${playlist.length} en loop`, `ALTERNATIVE PLAYLIST #${liveTag} · ${playlist.length} in loop`);
-    if (!playlist.length) avisos.push({ nivel: "aviso", ...T(`Ninguna pieza del Stock lleva #${liveTag}: la pantalla se queda vacía.`, `No Stock piece is tagged #${liveTag}: the screen goes blank.`) });
+    if (!playlist.length && draftItems.length && !syncOn && !grid.items.length && input.liveTagSource !== "simulado") {
+      // Real remotes can fall back to their assigned list. A simulated tag lookup
+      // (e.g. an individual Callao surface) must never borrow unrelated media.
+      fuente = "";
+      avisos.push({ nivel: "aviso", ...T(`Sin contenidos para #${liveTag}. Se mantiene la programación habitual.`, `No content for #${liveTag}. Regular programming continues.`) });
+    } else if (!playlist.length) avisos.push({nivel:"aviso",...T(`Sin contenidos para #${liveTag}.`,`No matching content for #${liveTag}.`)});
   }
   capa("hashtag", liveTag ? (fuente === "hashtag" ? "activa" : "anulada") : "inactiva",
-    liveTag ? (fuente === "hashtag" ? motivo : T(`#${liveTag} no sale: manda ${REF[fuente].es}.`, `#${liveTag} does not play: ${REF[fuente].en} rules.`))
+    liveTag ? (fuente === "hashtag" ? motivo : !fuente ? T("Sin contenidos para la etiqueta.", "No matching content.") : T(`#${liveTag} no sale: manda ${REF[fuente].es}.`, `#${liveTag} does not play: ${REF[fuente].en} rules.`))
       : T(input.liveTagSource === "desconocido" ? "El mando no ha puesto ningún hashtag que sepamos (vive en el propio player)." : "Sin hashtag del mando.", input.liveTagSource === "desconocido" ? "No known remote hashtag (it lives in the player itself)." : "No remote hashtag."),
-    { ...(liveTag && fuente !== "hashtag" ? { anuladaPor: fuente } : {}), ...(liveTag ? { tag: liveTag, origen: input.liveTagSource || "simulado" } : {}) });
+    { ...(liveTag && fuente && fuente !== "hashtag" ? { anuladaPor: fuente } : {}), ...(liveTag ? { tag: liveTag, origen: input.liveTagSource || "simulado" } : {}) });
 
   // 4 · «Por defecto»
   const defectoTiene = draftItems.length > 0;
@@ -455,8 +466,10 @@ export function decide(input = {}) {
 
   // ── Piezas ──
   const ctx = { circuit, band: grid.band, tag: liveTag, syncTxt, porDefecto };
-  const dims = input.screenDims || {};
-  const screenO = dims.orientation || orientationOf(dims.w, dims.h);
+  if (fuente !== "mural") {
+    if (fuente === "sincro" && !sync.remote) playlist=variants.unique(playlist);
+    playlist=playlist.map(it=>variants.slot(it,screenO));
+  }
   let segundos = 0, desconocidas = 0, malOrientadas = 0;
   const piezas = playlist.map((it0, i) => {
     const tk = tech[String(it0.id)] || null;

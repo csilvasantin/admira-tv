@@ -12,6 +12,7 @@ import {leerPlaylist} from './_programacion/almacen.js';
 import {replaceBoundDraft,verifyPlaylistGrant} from './_programacion/xpace-playlist.js';
 import {deviceRoutingIndex} from './_device-routing.js';
 import { canonicalScreen } from '../_screen-aliases.js';
+import { stockVariants } from './_playlist-live.js';
 
 // Exportado para el importador del legado (E5, _programacion/importar.js): lee las mismas claves, sin escribirlas.
 export const DRAFT_PREFIX = "admira-tv:playlist:default:v1:";
@@ -147,7 +148,7 @@ export function hintFacts(screen, q) {
   const circuit = cleanScreen(q.get("circuit")), w = Number(q.get("w")) || 0, h = Number(q.get("h")) || 0;
   // Identificadores únicos que el propio player puede declarar en su URL: ?project= y ?xpace= (o ?loc=).
   return { screen, circuit: circuit && circuit !== screen ? circuit : "", project: cleanScreen(q.get("project")), xpace: cleanScreen(q.get("xpace") || q.get("xpacio") || q.get("loc")), iotDeclared: cleanIdIot(q.get("iot") || q.get("idiot")),
-    w, h, orientation: orientationOf(w, h, q.get("o")), lang: String(q.get("lang") || "").slice(0, 2) };
+    w, h, orientation: orientationOf(w, h, q.get("o") || q.get("orient")), lang: String(q.get("lang") || "").slice(0, 2) };
 }
 // ¿Pregunta el player? canal.html manda siempre &w=…&h=… (y &lang= si lo sabe); otro player puede decir player=1.
 // La parrilla, Pixeria y el Adaptador piden sólo ?screen=: leen, pero no hablan por la pantalla.
@@ -359,12 +360,28 @@ export async function onRequestGet(context) {
   // Las dos fuentes necesitan la misma variante compatible para la misma pieza.
   const duo = fromPlayer(q) && [DUO_SAVER, "iphone-duo"].includes(q.get("screen"));
   const native = q.get("player") === "1" && /^AdmiraNeXTiPadPlayer\//.test(request.headers.get("User-Agent") || "");
-  if (!result.ok || (!duo && !native) || q.get("live") === "1" || q.get("preview") === "1") return result;
+  const target = globalThis.AdmiraStockVariants.display(q.get("w"),q.get("h"),q.get("o") || q.get("orient"));
+  if (!result.ok || (!duo && !native && !target) || q.get("live") === "1" || q.get("preview") === "1") return result;
 
   const doc = await result.json();
+  // Resolve only the outgoing representation, before selecting iOS codecs. Never
+  // rewrite a saved playlist, its revision, an emergency or the editor's draft.
+  if (target && doc.draft && !doc.priority?.emergency && [...doc.draft.items,...(doc.auto || [])].some(it =>
+    globalThis.AdmiraStockVariants.assetId(it?.asset) && ["video","image"].includes(it.assetType))) {
+    const variants = stockVariants(await loadStock());
+    const excluded = new Set((doc.draft.excludedStockIds || []).map(id => variants.family(id)));
+    const resolve = it => excluded.has(variants.family(it.stockId)) ? it : variants.slot(it,target);
+    doc.draft.items = doc.draft.items.map(resolve);
+    const present = new Set(doc.draft.items.map(it => variants.family(it.stockId || it.id)));
+    if (doc.auto) doc.auto = variants.unique(doc.auto.map(resolve)).filter(it => {
+      const key = variants.family(it.stockId || it.id);
+      return !present.has(key) && !excluded.has(key);
+    });
+    if (doc.draft.synthetic) doc.draft.liveRev = liveRev(doc.draft.items);
+  }
   const videos = [...(doc.draft?.items || []), ...(doc.auto || [])].filter(it =>
     it?.assetType === "video" && /^[a-zA-Z0-9_-]{1,100}$/.test(it.stockId || ""));
-  if (videos.length) {
+  if ((duo || native) && videos.length) {
     const index = await remember("ios-h264-v1", 30000, async () => {
       try {
         const r = await fetch("https://stock.admira.store/stock/ios-h264-v1.json", {
@@ -388,7 +405,7 @@ export async function onRequestGet(context) {
   }
   const headers = new Headers(result.headers);
   headers.delete("Content-Length");
-  headers.append("Vary", "User-Agent");
+  if (duo || native) headers.append("Vary", "User-Agent");
   return Response.json(doc, {headers});
 }
 

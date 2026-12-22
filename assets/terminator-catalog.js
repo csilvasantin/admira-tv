@@ -11,7 +11,7 @@
   const catalogUrl = '/api/terminator-catalog';
   const cacheName = 'admira-terminator-catalog-v1';
 
-  function create({ fetch, caches, onProgress }) {
+  function create({ fetch, caches, onProgress, orientation = () => '' }) {
     let active = null, ready = new Set(), running = false, marker = '';
     const manifestKey = new URL(catalogUrl, root.location.href).href;
 
@@ -35,6 +35,13 @@
         if (response?.ok && active?.revision !== catalog.revision) {
           await disk.put(manifestKey, new Response(JSON.stringify(catalog), { headers: { 'Content-Type': 'application/json' } }));
         }
+        // Preserve the Stream Deck number and catalogue cardinality. Only prepare
+        // the file this screen will play. The disk manifest retains both choices.
+        catalog.orientation = orientation();
+        catalog.items = catalog.items.map(item => {
+          const alt = item.formats?.[catalog.orientation];
+          return alt?.url && alt.type === item.type ? {...item, url:alt.url, selected:alt} : item;
+        });
         const entries = await Promise.all(catalog.items.map(item => disk.match(item.url)));
         active = catalog;
         ready = new Set(catalog.items.filter((_, n) => entries[n]?.status === 200).map(item => item.id));
@@ -60,8 +67,8 @@
 
     async function resolve(num, revision, id) {
       const catalog = active;
-      if (!catalog || revision !== catalog.revision || ready.size !== catalog.items.length) return null;
-      const item = catalog.items.find(entry => entry.num === num && (!id || id === entry.id));
+      if (!catalog || revision !== catalog.revision || ready.size !== catalog.items.length || catalog.orientation !== orientation()) return null;
+      const item = catalog.items.find(entry => entry.num === num && (!id || id === entry.id || id === entry.selected?.id));
       if (!item) return null;
       const disk = await caches.open(cacheName);
       const asset = await disk.match(item.url);
@@ -71,7 +78,7 @@
         report();
         return null;
       }
-      const prepared = { ...item, _num: item.num, _terminatorRevision: catalog.revision };
+      const prepared = { ...item, ...item.selected, _num: item.selected?.num || item.num, _terminatorRevision: catalog.revision };
       if (item.type === 'capsula') {
         return { ...prepared, type: 'interactive', _stockPresentation: true,
           _terminatorDocument: `<!doctype html>${offlineCapsulePolicy}${(await asset.text()).replace(/^\s*<!doctype[^>]*>/i, '')}` };
