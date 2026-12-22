@@ -474,6 +474,27 @@
   #cartelaCalleTotales b.sinSeparador{ visibility:hidden; }
   #cartelaCalleAviso{ color:#ffd27a; font-size:clamp(16px,1.15vw,32px); }
   #cartelaCalleTotales:empty{ display:none; }
+  /* Menú contextual botón derecho del player (Carlos, 22-dic-2026): mutear/desmutear, pausar/despausar, salir. */
+  #playerCtxMenu{
+    position:fixed; z-index:2147483000; display:none; min-width:196px; padding:6px;
+    background:rgba(8,14,22,.92); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+    border:1px solid rgba(125,184,255,.28); border-radius:10px;
+    box-shadow:0 12px 32px rgba(0,0,0,.65), 0 0 0 1px rgba(57,211,83,.08);
+    color:#e8f3ff; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; font-size:13.5px;
+    user-select:none; -webkit-user-select:none; cursor:default !important;
+  }
+  #playerCtxMenu.open{ display:flex; flex-direction:column; gap:2px; }
+  #playerCtxMenu button{
+    display:flex; align-items:center; gap:10px; width:100%; padding:9px 12px; border:0; border-radius:7px;
+    background:transparent; color:#e8f3ff; font:inherit; font-weight:500; text-align:left;
+    cursor:pointer !important; outline:none; transition:background .12s ease,color .12s ease;
+  }
+  #playerCtxMenu button:hover,#playerCtxMenu button:focus-visible{ background:rgba(57,211,83,.16); color:#fff; }
+  #playerCtxMenu button.danger:hover,#playerCtxMenu button.danger:focus-visible{ background:rgba(255,68,68,.2); color:#ffd4d4; }
+  #playerCtxMenu .ctx-ico{ width:18px; text-align:center; font-size:15px; line-height:1; flex:none; }
+  #playerCtxMenu .ctx-sep{ height:1px; margin:4px 6px; background:rgba(125,184,255,.18); }
+  html.admira-ctx-open, html.admira-ctx-open *{ cursor:default !important; }
+  html.admira-ctx-open #playerCtxMenu button{ cursor:pointer !important; }
 </style>
 </head>
 <body>
@@ -7032,6 +7053,163 @@ setInterval(precisionSyncTick,250);
 window.addEventListener('online',()=>{clearTimeout(_precisionRefreshTimer);refreshPrecisionClock();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(_precisionRefreshTimer);refreshPrecisionClock();precisionSyncTick();}});
 if(syncOn){ fetchSyncState(); if(syncStateTimer) clearInterval(syncStateTimer); syncStateTimer=setInterval(fetchSyncState,30000); }
+// ── MENÚ CONTEXTUAL BOTÓN DERECHO (Carlos, 22-dic-2026) ─────────────────────
+// Control rápido sobre cualquier pantalla del player (web, Chrome kiosko y Electron):
+// Mutear/Desmutear, Pausar/Despausar y Salir. Vive dentro de #wrap con data-adm-ok="1"
+// para que ALWAYS ON TOP y capasAjenas no lo tomen por una capa ajena.
+function clampCtxMenuPos(x,y,menuW,menuH,viewW,viewH,pad){
+  const p=Number.isFinite(pad)?pad:8;
+  const w=Math.max(0,Number(menuW)||0), h=Math.max(0,Number(menuH)||0);
+  const vw=Math.max(0,Number(viewW)||0), vh=Math.max(0,Number(viewH)||0);
+  const maxL=Math.max(p,vw-w-p), maxT=Math.max(p,vh-h-p);
+  return {
+    left: Math.round(Math.max(p,Math.min(Number(x)||0,maxL))),
+    top:  Math.round(Math.max(p,Math.min(Number(y)||0,maxT)))
+  };
+}
+const AdmiraPlayerContextMenu=(function(){
+  let menu=null, btnMute=null, btnPause=null, btnExit=null;
+  function isMutedNow(){ return !!muted||volume<=0; }
+  function isOpen(){ return !!(menu&&menu.classList.contains('open')); }
+  function paint(){
+    if(!menu) return;
+    const off=isMutedNow();
+    btnMute.querySelector('.ctx-ico').textContent=off?'🔊':'🔇';
+    btnMute.querySelector('.ctx-lbl').textContent=off?'Desmutear':'Mutear';
+    btnMute.setAttribute('aria-pressed',String(off));
+    btnPause.querySelector('.ctx-ico').textContent=paused?'▶':'⏸';
+    btnPause.querySelector('.ctx-lbl').textContent=paused?'Despausar':'Pausar';
+    btnPause.setAttribute('aria-pressed',String(!!paused));
+  }
+  function close(){
+    if(!menu) return;
+    menu.classList.remove('open');
+    menu.setAttribute('aria-hidden','true');
+    document.documentElement.classList.remove('admira-ctx-open');
+  }
+  function toggleMute(){
+    const off=isMutedNow();
+    muted=!off;
+    if(!muted&&volume<=0) volume=0.6;
+    if(!muted&&mediaEl&&mediaEl.play&&!paused&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{});
+    applyAudio();
+    paint();
+    return { muted: isMutedNow(), volume };
+  }
+  function togglePause(){
+    setPaused(!paused);
+    paint();
+    return { paused: !!paused };
+  }
+  function exitPlayer(){
+    close();
+    try{
+      if(window.AdmiraNative){
+        if(typeof window.AdmiraNative.quit==='function'){ window.AdmiraNative.quit(); return 'native-quit'; }
+        if(typeof window.AdmiraNative.exit==='function'){ window.AdmiraNative.exit(); return 'native-exit'; }
+        if(typeof window.AdmiraNative.close==='function'){ window.AdmiraNative.close(); return 'native-close'; }
+      }
+    }catch(_){}
+    try{
+      if(window.electronAPI){
+        if(typeof window.electronAPI.quit==='function'){ window.electronAPI.quit(); return 'electron-quit'; }
+        if(typeof window.electronAPI.close==='function'){ window.electronAPI.close(); return 'electron-close'; }
+      }
+    }catch(_){}
+    try{
+      if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.admiraExit){
+        window.webkit.messageHandlers.admiraExit.postMessage({ action:'exit' });
+        return 'webkit-exit';
+      }
+    }catch(_){}
+    try{
+      if(window.parent&&window.parent!==window){
+        window.parent.postMessage({ source:'admira-tv-canal', event:'ventana-salir' }, XTORE_PARENT||'*');
+      }
+    }catch(_){}
+    try{
+      if(document.fullscreenElement&&typeof document.exitFullscreen==='function'){
+        document.exitFullscreen().catch(()=>{});
+      }else if(document.webkitFullscreenElement&&typeof document.webkitExitFullscreen==='function'){
+        document.webkitExitFullscreen();
+      }
+    }catch(_){}
+    try{ window.close(); }catch(_){}
+    return 'window-close';
+  }
+  function ensureMenu(){
+    if(menu) return menu;
+    menu=document.createElement('div');
+    menu.id='playerCtxMenu';
+    menu.setAttribute('role','menu');
+    menu.setAttribute('aria-label','Controles del player');
+    menu.setAttribute('aria-hidden','true');
+    menu.setAttribute('data-adm-ok','1');
+    const mkBtn=(action,ico,lbl,cls)=>{
+      const b=document.createElement('button');
+      b.type='button'; b.setAttribute('role','menuitem'); b.dataset.action=action;
+      if(cls) b.className=cls;
+      b.innerHTML='<span class="ctx-ico" aria-hidden="true">'+ico+'</span><span class="ctx-lbl">'+lbl+'</span>';
+      return b;
+    };
+    btnMute=mkBtn('mute','🔇','Mutear');
+    btnPause=mkBtn('pause','⏸','Pausar');
+    const sep=document.createElement('div'); sep.className='ctx-sep'; sep.setAttribute('role','separator');
+    btnExit=mkBtn('exit','✕','Salir','danger');
+    menu.append(btnMute,btnPause,sep,btnExit);
+    btnMute.addEventListener('click',e=>{ e.stopPropagation(); toggleMute(); close(); });
+    btnPause.addEventListener('click',e=>{ e.stopPropagation(); togglePause(); close(); });
+    btnExit.addEventListener('click',e=>{ e.stopPropagation(); exitPlayer(); });
+    menu.addEventListener('contextmenu',e=>{ e.preventDefault(); e.stopPropagation(); });
+    menu.addEventListener('keydown',e=>{
+      const items=[btnMute,btnPause,btnExit];
+      const idx=items.indexOf(document.activeElement);
+      if(e.key==='ArrowDown'){ e.preventDefault(); e.stopPropagation(); items[(idx+1+items.length)%items.length].focus(); }
+      else if(e.key==='ArrowUp'){ e.preventDefault(); e.stopPropagation(); items[(idx-1+items.length)%items.length].focus(); }
+      else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); close(); }
+      else if(e.key===' '||e.key==='Enter'){ e.stopPropagation(); }
+    });
+    ($('wrap')||document.body).appendChild(menu);
+    return menu;
+  }
+  function open(x,y){
+    ensureMenu();
+    paint();
+    document.documentElement.classList.remove('admira-idle');
+    document.documentElement.classList.add('admira-ctx-open');
+    menu.classList.add('open');
+    menu.setAttribute('aria-hidden','false');
+    const w=menu.offsetWidth||200, h=menu.offsetHeight||132;
+    const pos=clampCtxMenuPos(x,y,w,h,window.innerWidth||1280,window.innerHeight||720,8);
+    menu.style.left=pos.left+'px';
+    menu.style.top=pos.top+'px';
+    return pos;
+  }
+  document.addEventListener('contextmenu',e=>{
+    const t=e.target, tn=t&&t.tagName;
+    if(tn==='INPUT'||tn==='TEXTAREA'||tn==='SELECT'||(t&&t.isContentEditable)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    open(e.clientX,e.clientY);
+  },true);
+  document.addEventListener('mousedown',e=>{
+    if(!isOpen()) return;
+    if(e.button===2) return;
+    if(menu&&!menu.contains(e.target)) close();
+  },true);
+  document.addEventListener('click',e=>{
+    if(!isOpen()) return;
+    if(menu&&!menu.contains(e.target)) close();
+  },true);
+  window.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&isOpen()){ e.preventDefault(); e.stopPropagation(); close(); }
+  },true);
+  window.addEventListener('blur',close);
+  window.addEventListener('resize',close);
+  return { open, close, paint, isOpen, clamp: clampCtxMenuPos, toggleMute, togglePause, exitPlayer };
+})();
+window.AdmiraPlayerContextMenu=AdmiraPlayerContextMenu;
+
 // directo persistente (sobrevive recarga) o por URL ?direct=
 const _dr=qs.get('direct')||LS('adtv_direct',''); if(_dr) enterDirect(_dr);
 </script>
