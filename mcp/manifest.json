@@ -1170,5 +1170,40 @@
       "online:false → «sin datos», nunca falso positivo",
       "playing es el último latido del player, no prueba que se oiga"
     ]
+  },
+  "playback_status": {
+    "panel": "https://admira.tv/reproduccion/",
+    "shared_panel": "https://www.admira.store/reproduccion/",
+    "contract": "https://admira.tv/mcp/playback-status.md",
+    "endpoint": "GET /api/reproduccion",
+    "auth": {
+      "es": "Sesión obligatoria y permiso digitalsignage-player; HTML, assets y API protegidos en servidor",
+      "en": "Required session and digitalsignage-player permission; server protects HTML, assets and API"
+    },
+    "read_only": true,
+    "refresh_ms": 15000,
+    "offline_after_ms": 330000,
+    "states": [
+      "playing",
+      "paused",
+      "stalled",
+      "offline",
+      "standby",
+      "waiting",
+      "unknown"
+    ],
+    "alert_states": [
+      "paused",
+      "stalled",
+      "offline"
+    ],
+    "privacy": {
+      "es": "Sólo ID opaco, etiqueta ES/EN, estado, alerta y marcas de tiempo; sin identidad de red ni telemetría original",
+      "en": "Opaque ID, ES/EN label, status, alert and timestamps only; no network identity or raw telemetry"
+    },
+    "limits": {
+      "es": "Latido sin observación explícita de reproducción queda sin confirmar. Player de verificación del canal en navegador headless; no acredita hardware iOS. Sin nueva herramienta MCP remota.",
+      "en": "Heartbeat without an explicit playback observation remains unconfirmed. Verification channel player in a headless browser; does not certify iOS hardware. No new remote MCP tool."
+    }
   }
 }

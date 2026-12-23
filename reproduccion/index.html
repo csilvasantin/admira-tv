@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="admiranext-version" content="v.23.12.2026.r4.15:48">
+  <title data-es="Estado de reproducción · Admira.tv" data-en="Playback status · Admira.tv">Estado de reproducción · Admira.tv</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="canonical" href="https://admira.tv/reproduccion/">
+  <style>
+    :root{color-scheme:dark;--bg:#070a10;--panel:#0d1520;--line:#253347;--text:#e8eef6;--dim:#a1b0c5;--green:#57e7ae;--amber:#ffbd70}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:radial-gradient(ellipse at 70% 0,#14342855,transparent 55%),var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:inherit}button{font:inherit}:focus-visible{outline:3px solid var(--green);outline-offset:3px}.shell{width:min(1080px,calc(100% - 40px));margin:auto;padding:28px 0 42px}.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}.home{font-weight:800;text-decoration:none}.lang,.refresh{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);font-weight:700;cursor:pointer}.eyebrow{margin:42px 0 8px;color:var(--green);font:700 12px ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase}h1{margin:0;font-size:clamp(34px,6vw,58px);letter-spacing:-.045em;line-height:1.05}.note{max-width:72ch;margin:16px 0;color:var(--dim)}.summary{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}.metric{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 18px;font-size:14px}.metric strong{font-size:23px;margin-right:8px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.device{border:1px solid var(--line);border-radius:18px;padding:22px;background:var(--panel)}.device.alert{border-color:var(--amber)}.device h2{margin:0 0 16px;font-size:18px;overflow-wrap:anywhere}.state{display:flex;align-items:center;gap:10px;font-weight:700;margin:0}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#738096;flex-shrink:0}.playing .dot{background:var(--green)}.alert .dot{background:var(--amber)}.detail,.seen{font-size:13px;color:var(--dim);margin:12px 0 0}.controls{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-top:24px}.notice{font-size:14px;color:var(--dim)}.session{display:inline-block;margin-top:20px;color:var(--green)}footer{margin-top:32px;font-size:11px;color:var(--dim);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}@media(max-width:650px){.shell{width:calc(100% - 28px);padding-top:18px}.eyebrow{margin-top:30px}.grid{grid-template-columns:1fr}.controls{align-items:flex-start;flex-direction:column}.refresh{width:100%}.device{padding:18px}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="bar"><a class="home" href="/">Admira.tv</a><button type="button" class="lang" id="ykLangToggle">EN</button></div>
+    <p class="eyebrow" data-es="Supervisión compartida" data-en="Shared monitoring">Supervisión compartida</p>
+    <h1 data-es="Estado de reproducción" data-en="Playback status">Estado de reproducción</h1>
+    <p class="note" data-es="Comprueba qué dispositivos reproducen y cuáles necesitan atención. La misma señal se consulta en Admira.tv y Admira.store, con actualización cada 15 segundos." data-en="See which devices are playing and which need attention. Admira.tv and Admira.store read the same signal, refreshed every 15 seconds.">Comprueba qué dispositivos reproducen y cuáles necesitan atención. La misma señal se consulta en Admira.tv y Admira.store, con actualización cada 15 segundos.</p>
+    <div class="summary" id="playbackSummary" aria-live="polite"></div>
+    <section class="grid" id="playbackDevices" aria-label="Dispositivos" data-es-aria-label="Dispositivos" data-en-aria-label="Devices"></section>
+    <p class="note" data-es="Una pausa o un atasco muestran una alerta. Sin latido durante más de 5 minutos y 30 segundos, el dispositivo aparece sin conexión. Si falta información, el estado queda sin confirmar." data-en="A pause or stall raises an alert. After more than 5 minutes 30 seconds without a heartbeat, the device appears offline. Missing information leaves playback unconfirmed.">Una pausa o un atasco muestran una alerta. Sin latido durante más de 5 minutos y 30 segundos, el dispositivo aparece sin conexión. Si falta información, el estado queda sin confirmar.</p>
+    <div class="controls"><p class="notice" id="playbackNotice" role="status" aria-live="polite" data-es="Consultando dispositivos…" data-en="Checking devices…">Consultando dispositivos…</p><button class="refresh" type="button" id="playbackRefresh" data-es="Actualizar" data-en="Refresh">Actualizar</button></div>
+    <a class="session" id="playbackSession" href="/reproduccion/" hidden data-es="Volver a iniciar sesión" data-en="Sign in again">Volver a iniciar sesión</a>
+    <footer><span data-es="Acceso privado · Solo lectura" data-en="Private access · Read only">Acceso privado · Solo lectura</span><a href="/envivo/" data-es="Playlist en vivo" data-en="Live playlist">Playlist en vivo</a><span data-release-version>v.23.12.2026.r4.15:48</span></footer>
+  </main>
+  <script defer src="/assets/portada-idioma.js?v=23.12.2026.r4.1548"></script>
+  <script defer src="/reproduccion/reproduccion.js?v=23.12.2026.r4.1548"></script>
+</body>
+</html>
