@@ -9,11 +9,15 @@ const html = readFileSync(new URL('./canal.html', import.meta.url), 'utf8');
 const ini = html.indexOf('/* PREVIO PÚBLICO');
 const src = html.slice(html.lastIndexOf('<script>', ini) + 8, html.indexOf('</script>', ini));
 
-function arranca({ search = '?screen=tienda-1', ua = 'Mozilla/5.0 (Macintosh) Chrome/131', alta = null, sesion = 401 } = {}) {
+function arranca({ search = '?screen=tienda-1', ua = 'Mozilla/5.0 (Macintosh) Chrome/131', alta = null, sesion = 401, permisos = null, allowed = true, lectura = false } = {}) {
   const llamadas = [], guardado = new Map(alta ? [['adtv_operativo', alta]] : []), oyentes = [];
   let recargas = 0;
   const fetch0 = async (url, init = {}) => { llamadas.push([(init.method || 'GET').toUpperCase(), String(url)]);
-    if (String(url).startsWith('/auth/session')) return new Response(JSON.stringify({ ok: sesion === 200, allowed: true }), { status: sesion });
+    if (String(url).startsWith('/auth/session')) {
+      const project = new URL(String(url), 'https://admira.tv').searchParams.get('project') || 'admira-tv';
+      const status = permisos?.[project] ?? sesion;
+      return new Response(JSON.stringify({ ok: status === 200 || status === 403, allowed: status === 200 && allowed, lectura }), { status });
+    }
     return new Response('{}'); };
   const doc = { documentElement: { setAttribute() {} }, body: { appendChild() {} }, getElementById: () => null,
     createElement: () => ({ style: {}, setAttribute() {} }), addEventListener: (t, f) => oyentes.push(t) };
@@ -59,6 +63,37 @@ test('con sesión de admira.tv el equipo queda dado de alta y recarga operativo'
   await new Promise((r) => setTimeout(r, 20));
   assert.ok(p.guardado.get('adtv_operativo'));
   assert.equal(p.recargas(), 1);
+});
+
+test('el permiso del player activa emisión aunque la portada raíz esté denegada', async () => {
+  const p = arranca({ permisos: { 'admira-tv': 403, 'digitalsignage-player': 200 } });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.ok(p.llamadas.some(([method, url]) => method === 'GET' && url === '/auth/session?project=digitalsignage-player'));
+  assert.ok(p.guardado.get('adtv_operativo'));
+  assert.equal(p.recargas(), 1);
+  // The next load uses the registration written by the authorized bootstrap.
+  const registered = arranca({ alta: p.guardado.get('adtv_operativo') });
+  assert.equal(registered.ctx.__ADTV_PREVIO, undefined);
+  const response = await registered.ctx.fetch('https://api.admira.store/signage/now', { method: 'POST' });
+  assert.equal(response.status, 200);
+  assert.ok(registered.llamadas.some(([method, url]) => method === 'POST' && url.endsWith('/signage/now')));
+});
+
+test('sin permiso explícito del player o con sesión de lectura el previo sigue sin emitir', async () => {
+  for (const options of [
+    { permisos: { 'admira-tv': 200, 'digitalsignage-player': 403 } },
+    { sesion: 200, allowed: false },
+    { sesion: 200, lectura: true },
+  ]) {
+    const p = arranca(options);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(p.guardado.get('adtv_operativo'), undefined);
+    assert.equal(p.recargas(), 0);
+    assert.equal(p.ctx.__ADTV_PREVIO, true);
+    const response = await p.ctx.fetch('https://api.admira.store/signage/now', { method: 'POST' });
+    assert.equal(response.status, 403);
+    assert.ok(!p.llamadas.some(([method, url]) => method === 'POST' && url.endsWith('/signage/now')));
+  }
 });
 
 test('?previo=1 fuerza el previo incluso en un player nativo', () => {
