@@ -208,3 +208,11 @@ test('paused or stalled playback and a legacy heartbeat cannot confirm a current
   assert.equal(projectEnvivo(READ, legacy, STOCK, NOW).current, null);
   assert.equal(projectEnvivo(READ, legacy, STOCK, NOW).estado, 'unknown');
 });
+
+test('a fresh playing word without measured progress cannot confirm the live track', () => {
+  for (const progressAt of [undefined,0,NOW - SIGNAL_MAX_AGE_MS - 1,NOW + 1000]) {
+    const signal=nowSignal();signal.item.playback.progressAt=progressAt;
+    const result=projectEnvivo(READ,signal,STOCK,NOW);
+    assert.equal(result.current,null);assert.equal(result.estado,'unknown');
+  }
+});

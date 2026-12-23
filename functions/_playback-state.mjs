@@ -19,6 +19,8 @@ export function projectPlayback(device, signal, presence, now = Date.now(), sour
   const observed = stamp(signal?.item?.playback?.observedAt, now);
   const reported = String(signal?.health?.status || signal?.item?.playback?.state || '');
   const snapshot = signal?.item?.playback;
+  const progress = stamp(snapshot?.progressAt, now);
+  const measured = reported !== 'playing' || (progress && observed && progress <= observed && now - progress <= PLAYBACK_TTL_MS);
   let state = 'unknown';
   // Failures in the reader are not evidence of a failed device. Both upstream
   // reads must succeed before a silence can become an offline alert.
@@ -26,7 +28,7 @@ export function projectPlayback(device, signal, presence, now = Date.now(), sour
     if (now - lastSeen > PLAYBACK_TTL_MS) state = 'offline';
     else if (signal?.standby === true || reported === 'standby') state = 'standby';
     else if (REPORTED.has(reported) && observed && now - observed <= PLAYBACK_TTL_MS && observed <= lastSeen + 30_000 &&
-      (!snapshot?.state || snapshot.state === reported)) state = reported;
+      (!snapshot?.state || snapshot.state === reported) && measured) state = reported;
   }
   return {
     id: device.id,

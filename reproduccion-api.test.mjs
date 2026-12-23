@@ -32,6 +32,14 @@ test('intentional standby and waiting do not raise a stop alert', () => {
   assert.deepEqual(stateOf(project(signal('waiting'))), ['waiting', false]);
 });
 
+test('playing requires fresh measured progress before its observation timestamp', () => {
+  for (const progressAt of [undefined,0,NOW - PLAYBACK_TTL_MS - 1,NOW + 1000]) {
+    const value=signal('playing',NOW);value.item.playback.progressAt=progressAt;
+    assert.deepEqual(stateOf(project(value)),['unknown',false]);
+  }
+  assert.deepEqual(stateOf(project(signal('playing',NOW))),['playing',false]);
+});
+
 test('offline requires historical silence beyond the KV-safe threshold', () => {
   assert.equal(PLAYBACK_TTL_MS, 330_000);
   const at = NOW - PLAYBACK_TTL_MS;
