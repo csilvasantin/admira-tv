@@ -73,8 +73,8 @@
   // Emisión limpia (?clean=1, p. ej. «En antena» de la portada): sin rótulo encima; arranca muda y sin mando.
   if(q.get('clean')!=='1'){ if(document.body) rotulo(); else document.addEventListener('DOMContentLoaded',rotulo); }
   // Con sesión en admira.tv este equipo pasa a operativo (y queda dado de alta).
-  if(!forzado) f0.call(window,'/auth/session',{credentials:'same-origin',cache:'no-store'}).then(function(r){
-    if(!r.ok) return; return r.json().then(function(d){ if(d&&d.ok&&!d.lectura){ try{ localStorage.setItem(LSK,JSON.stringify({at:Date.now()})); }catch(_){ return; } location.reload(); } });
+  if(!forzado) f0.call(window,'/auth/session?project=digitalsignage-player',{credentials:'same-origin',cache:'no-store'}).then(function(r){
+    if(!r.ok) return; return r.json().then(function(d){ if(d&&d.ok&&d.allowed===true&&!d.lectura){ try{ localStorage.setItem(LSK,JSON.stringify({at:Date.now()})); }catch(_){ return; } location.reload(); } });
   }).catch(function(){});
 }catch(_){} })();
 </script>
