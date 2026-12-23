@@ -373,5 +373,9 @@
   "v.25.11.2026.r1.11:47": [
     "Reparto por grupos del registro externo Admira Remote Management, sin cambiar IDs de player.",
     "Intersección de destinos: una pieza Fold5 no se amplía a todos los Samsung."
+  ],
+  "v.23.12.2026.r5.19:48": [
+    "Estado compartido de reproducción y alertas por dispositivo en TV y Store.",
+    "Progreso real del player, pausa, atasco y recuperación; acceso con sesión y ES/EN."
   ]
 }

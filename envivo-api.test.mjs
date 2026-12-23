@@ -13,7 +13,7 @@ const READER = 'reader@example.test';
 const manual = id => ({ id: 'stock-' + id, stockId: id, title: 'Track ' + id, asset: 'https://stock.admira.store/stock/' + id + '/asset.mp3', assetType: 'audio', seconds: 90 });
 const READ = { ok: true, playlist: { rev: 8 }, effectiveItems: [manual('a'), manual('b'), manual('c')] };
 const STOCK = [{ id: 'a', poster: 'https://stock.admira.store/stock/a/poster.jpg?v=2' }, { id: 'b', cover: 'https://api.admira.store/stock/asset/b?v=22' }];
-const nowSignal = (id = 'stock-a', extra = {}) => ({ ok: true, lastSeen: NOW - 1000, item: { id, startedAt: NOW - 20_000, ts: NOW - 1000, ...extra } });
+const nowSignal = (id = 'stock-a', extra = {}) => ({ ok: true, lastSeen: NOW - 1000, health: { status: 'playing' }, item: { id, startedAt: NOW - 20_000, ts: NOW - 1000, playback: { state: 'playing', observedAt: NOW - 1000, progressAt: NOW - 1000, positionSeconds: 20 }, ...extra } });
 function accessStore({ denied = false, expired = false } = {}) {
   const entries = {
     ['admira-tv:auth:session:' + TOKEN]: JSON.stringify({ email: READER, expiresAt: expired ? Date.now() - 1 : Date.now() + 3600_000 }),
@@ -192,4 +192,27 @@ test('the automatic resolver receives only KV reads, with no way to refresh pers
   assert.equal(typeof env.ACCESS.get, 'function');
   assert.equal(await env.ACCESS.get('admira-tv:users:v3'), await original.get('admira-tv:users:v3'));
   assert.equal(env.PROGRAMACION_DB, failingDB);
+});
+
+
+test('paused or stalled playback and a legacy heartbeat cannot confirm a current track', () => {
+  for (const state of ['paused', 'stalled', 'waiting', 'standby']) {
+    const signal = nowSignal('stock-a', {playback: {state, observedAt: NOW - 1000}});
+    signal.health.status = state;
+    const result = projectEnvivo(READ, signal, STOCK, NOW);
+    assert.equal(result.current, null);
+    assert.equal(result.estado, state);
+    assert.equal(result.playback.alert, ['paused', 'stalled'].includes(state));
+  }
+  const legacy = nowSignal(); delete legacy.health; delete legacy.item.playback;
+  assert.equal(projectEnvivo(READ, legacy, STOCK, NOW).current, null);
+  assert.equal(projectEnvivo(READ, legacy, STOCK, NOW).estado, 'unknown');
+});
+
+test('a fresh playing word without measured progress cannot confirm the live track', () => {
+  for (const progressAt of [undefined,0,NOW - SIGNAL_MAX_AGE_MS - 1,NOW + 1000]) {
+    const signal=nowSignal();signal.item.playback.progressAt=progressAt;
+    const result=projectEnvivo(READ,signal,STOCK,NOW);
+    assert.equal(result.current,null);assert.equal(result.estado,'unknown');
+  }
 });

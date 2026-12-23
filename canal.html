@@ -122,13 +122,13 @@
 <!-- Motor condicional XPL (catálogo de hechos/acciones + engine). Copia vendorizada
      del canónico xpaceos/admira-xp/scripts/xpl-runtime.js — el adapter XPLCanal (abajo,
      en el script principal) lo usa para que las reglas conduzcan el contenido real. -->
-<script src="/assets/mba-auto-sync.js?v=21.12.2026.r11.2141"></script>
-<script src="/assets/precision-sync.js?v=21.12.2026.r11.2141"></script>
-<script src="/playout-group-math.js?v=21.12.2026.r11.2141"></script>
-<script src="/assets/showsync.js?v=21.12.2026.r11.2141"></script>
-<script src="xpl-runtime.js?v=21.12.2026.r11.2141"></script>
+<script src="/assets/mba-auto-sync.js?v=23.12.2026.r5.1948"></script>
+<script src="/assets/precision-sync.js?v=23.12.2026.r5.1948"></script>
+<script src="/playout-group-math.js?v=23.12.2026.r5.1948"></script>
+<script src="/assets/showsync.js?v=23.12.2026.r5.1948"></script>
+<script src="xpl-runtime.js?v=23.12.2026.r5.1948"></script>
 <script>
-  window.ADMIRA_VERSION='v.21.12.2026.r11.21:41';
+  window.ADMIRA_VERSION='v.23.12.2026.r5.19:48';
   const __adtvParams = new URLSearchParams(location.search);
   const __adtvClean = __adtvParams.get('chrome') === '0' || __adtvParams.get('clean') === '1' || __adtvParams.get('embed') === 'mupi';
   if (__adtvClean) document.documentElement.classList.add('clean');
@@ -581,7 +581,7 @@
   <aside id="chan"></aside>
 </div>
 
-<script src="/assets/seamless-video.js?v=21.12.2026.r11.2141"></script>
+<script src="/assets/seamless-video.js?v=23.12.2026.r5.1948"></script>
 <script src="/shared/park-player-info.js"></script>
 <script>
 (function(){
@@ -596,8 +596,8 @@
 })();
 </script>
 <script src="/assets/import-priorities.js"></script>
-<script src="/assets/stock-variants.js?v=21.12.2026.r11.2141"></script>
-<script src="/assets/player-pairing.js?v=21.12.2026.r11.2141"></script>
+<script src="/assets/stock-variants.js?v=23.12.2026.r5.1948"></script>
+<script src="/assets/player-pairing.js?v=23.12.2026.r5.1948"></script>
 <script src="/assets/terminator-catalog.js"></script>
 <script>
 // Stock desde api.admira.store (Cloudflare, mismo infra que admira.tv) en vez del R2
@@ -2030,6 +2030,11 @@ window.addEventListener('beforeunload',()=>{ try{ emitFlush(); }catch(_){} });
 // cualquier modo (local/sync/cámara) porque refleja el asset real, no un reloj.
 const NOW_API='https://api.admira.store/signage/now';
 let _nowItem=null, _nowKeep=null, _lastAud=null, _audSig='';
+let _playbackObserver=null, _playbackPublishedState='', _playbackLastPostAt=0;
+import('/assets/playback-snapshot.mjs').then(module=>{
+  _playbackObserver=module.createPlaybackObserver();
+  playbackTick();
+}).catch(()=>{}); // Missing evidence never stops the player or becomes "playing".
 const TELEMETRY_PRODUCER=(()=>{ try{
   let id=localStorage.getItem('adtv_telemetry_producer');
   if(!id){ id='p-'+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)); localStorage.setItem('adtv_telemetry_producer',id); }
@@ -2080,12 +2085,41 @@ setInterval(()=>refreshDeviceTelemetry(true),60000);
 window.addEventListener('resize',()=>{ clearTimeout(_deviceTelemetryTimer); _deviceTelemetryTimer=setTimeout(()=>refreshDeviceTelemetry(true),400); });
 window.addEventListener('online',()=>refreshDeviceTelemetry(true));
 window.addEventListener('offline',()=>refreshDeviceTelemetry(true));
+function playbackSnapshot(item=_nowItem){
+  const now=Date.now();
+  if(!_playbackObserver)return {state:_standby?'standby':paused?'paused':'unknown',observedAt:now,progressAt:0,positionSeconds:0};
+  const el=mediaEl&&mediaEl.isConnected?mediaEl:stage.querySelector('img');
+  const tag=el&&el.tagName, kind=tag==='AUDIO'?'audio':tag==='VIDEO'?'video':tag==='IMG'?'image':'unknown';
+  return _playbackObserver({
+    key:item?String(item.id)+'|'+String(item.startedAt):'',element:el,active:!!item,
+    standby:!!_standby,operatorPaused:!!paused,kind,
+    imageReady:!!(el&&el.isConnected&&el.complete&&el.naturalWidth>0&&el.naturalHeight>0),
+    slotActive:!!(usesAdv&&timer!==null&&advTotal-advElapsed-(now-advStart)>0),
+    media:el?{connected:!!el.isConnected,currentTime:el.currentTime,paused:el.paused,ended:el.ended,seeking:el.seeking,readyState:el.readyState,error:!!el.error}:{},
+  },now);
+}
+function playbackTick(){
+  if(PREVIEW.on||_standby||(XTORE_PARENT&&xtoreMusicEnabled()))return;
+  const snapshot=playbackSnapshot();
+  if(_nowItem&&snapshot.state!==_playbackPublishedState)_postNow(_nowItem);
+}
+function ensureNowHeartbeat(){
+  if(_nowKeep)return;
+  _nowKeep=setInterval(()=>{
+    if(_standby)return;
+    const cadence=playbackSnapshot().state==='paused'?60000:15000;
+    if(Date.now()-_playbackLastPostAt<cadence)return;
+    if(_nowItem){ if(syncOn||_extendedAssignment)_nowItem.sinc.precision=precisionSyncStatus(); _postNow(_nowItem); }
+    else if(DEFAULT_DRAFT.managedEmpty)_postNow(null);
+  },15000);
+}
 // loc/locName → el worker refleja esta pantalla en /signage/screens (vista viva
 // unificada "qué equipo emite qué ahora"). loc = circuito; locName = nombre legible.
 // Sin keepalive (r7): en WebKit de iOS 17 la cuota de 64 KiB de cuerpos keepalive no se libera
 // y, tras unos POST, todos los siguientes se rechazan en silencio → el iPad latía UNA vez por
 // carga y perdía proof-of-play. Estos envíos ocurren con la página viva: fetch normal.
-function _postNow(item){ if(XTORE_PARENT&&xtoreMusicEnabled())return; try{ if(item){item.audio=playerAudioState();try{item.playlist=playlistInfo();}catch(_){}if(item.sinc&&(item.sinc.on||(typeof verticalKioskSyncActive==='function'&&verticalKioskSyncActive()))&&typeof precisionSyncStatus==='function')item.sinc.precision=precisionSyncStatus();} DEVICE_TELEMETRY.audio=playerAudioState();
+function _postNow(item){ if(XTORE_PARENT&&xtoreMusicEnabled())return; if(_standby){_postStandby();return;} try{ const snapshot=playbackSnapshot(item); if(item){item.playback=snapshot;item.ts=Date.now();item.audio=playerAudioState();try{item.playlist=playlistInfo();}catch(_){}if(item.sinc&&(item.sinc.on||(typeof verticalKioskSyncActive==='function'&&verticalKioskSyncActive()))&&typeof precisionSyncStatus==='function')item.sinc.precision=precisionSyncStatus();} DEVICE_TELEMETRY.audio=playerAudioState();
+  _playbackPublishedState=snapshot.state; _playbackLastPostAt=Date.now();
   // Lo pintado se MIDE justo antes de serializar: refreshDeviceTelemetry sustituye DEVICE_TELEMETRY tras
   // esperar a storage.estimate y podía publicar la medida de antes de un giro (Creador de incidencias).
   try{ if(DEVICE_TELEMETRY.display) Object.assign(DEVICE_TELEMETRY.display,measuredPaint()); }catch(_){}
@@ -2104,7 +2138,7 @@ function _postNow(item){ if(XTORE_PARENT&&xtoreMusicEnabled())return; try{ if(it
 //     online, uptimeSec} para que el CMS vea si un equipo emite en vivo o desde la caché.
 const GUARD_STALL_S=12, GUARD_SLOT_MAX_S=180, GUARD_TICK_MS=2000, __adtvBootAt=Date.now();
 function guardState(){ return window.__adtvGuard||(window.__adtvGuard={stalls:0,recoveries:0,lastRecoveryAt:0,lastReason:'',source:'live',lastPlayAt:Date.now(),lastProgressAt:Date.now(),lastPos:-1}); }
-function guardHealth(){ const g=guardState(); return { stalls:g.stalls, recoveries:g.recoveries, lastRecoveryAt:g.lastRecoveryAt||0, lastReason:g.lastReason||'', source:g.source, online:navigator.onLine!==false, uptimeSec:Math.round((Date.now()-__adtvBootAt)/1000), visibility:document.visibilityState||'', playat:(typeof _lastPlayat!=='undefined'&&_lastPlayat)||null }; }
+function guardHealth(){ const g=guardState(); return { stalls:g.stalls, recoveries:g.recoveries, lastRecoveryAt:g.lastRecoveryAt||0, lastReason:g.lastReason||'', source:g.source, online:navigator.onLine!==false, uptimeSec:Math.round((Date.now()-__adtvBootAt)/1000), visibility:document.visibilityState||'', playat:(typeof _lastPlayat!=='undefined'&&_lastPlayat)||null, status:playbackSnapshot().state }; }
 function guardPlayStarted(){ const g=guardState(); g.lastPlayAt=Date.now(); g.lastProgressAt=Date.now(); g.lastPos=-1; }
 function guardBeat(){
   try{ if(window.AdmiraNative&&typeof AdmiraNative.beat==='function') AdmiraNative.beat(); }catch(_){}
@@ -2118,6 +2152,7 @@ function guardRecover(reason){
 }
 function guardTick(){
   guardBeat();
+  playbackTick();
   const g=guardState(), now=Date.now();
   if(_standby||directOn||PREVIEW.on||paused){ g.lastProgressAt=now; g.lastPlayAt=now; return; }   // quieta A PROPÓSITO: no es un atasco
   // Full songs have no total slot deadline. A paused/blocked element waits for a
@@ -2185,7 +2220,7 @@ function signageNowPush(it){
   // enseñaba la pieza anterior con el título de la nueva. Aquí es donde se sabe que
   // la pieza cambió de verdad, así que aquí se pide la captura.
   if(cambiaPieza){ try{ shotSoon(); }catch(_){} }
-  if(!_nowKeep) _nowKeep=setInterval(()=>{ if(_nowItem){ _nowItem.ts=Date.now(); if(syncOn||_extendedAssignment)_nowItem.sinc.precision=precisionSyncStatus(); _postNow(_nowItem); } else if(DEFAULT_DRAFT.managedEmpty) _postNow(null); }, 60000);
+  ensureNowHeartbeat();
 }
 // ── STANDBY / BLACKOUT remoto: apaga la pantalla (negro + pausa) SIN cerrar la app.
 // Persistente: si la pantalla reinicia estando en standby, arranca apagada hasta que
@@ -2194,7 +2229,7 @@ function signageNowPush(it){
 // El heartbeat sigue latiendo con standby:true → la pantalla NO se cuenta como caída.
 var _standby=false, _sbKeep=null;   // var (no let): setLive lo consulta antes de esta línea
 function _postStandby(){ if(XTORE_PARENT&&xtoreMusicEnabled())return; try{ fetch(NOW_API,{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({ screen:scr.screen, producer:TELEMETRY_PRODUCER, standby:true, role:'canal', version:window.ADMIRA_VERSION||'', device:DEVICE_TELEMETRY,
+  body:JSON.stringify({ screen:scr.screen, producer:TELEMETRY_PRODUCER, item:null, standby:true, health:guardHealth(), role:'canal', version:window.ADMIRA_VERSION||'', device:DEVICE_TELEMETRY,
     loc:scr.circuit||'', locName:scr.name||scr.circuit||'', machine:scr.machine||'', ts:Date.now() })}).catch(()=>{}); }catch(_){} }
 function standbyOn(on){
   on=!!on; _standby=on; save('adtv_standby', on?'1':'0');
@@ -3997,6 +4032,7 @@ function setPaused(p){
     if(mediaEl&&mediaEl.play&&!mediaEl._xtoreStartPending)mediaEl.play().catch(()=>{});
     if(usesAdv){advStart=Date.now();clearTimeout(timer);timer=setTimeout(next,Math.max(0,advTotal-advElapsed));startBar();}
   }
+  try{if(_nowItem&&!_standby)_postNow(_nowItem);}catch(_){} // Publish the actual pause/resume state immediately.
 }
 
 // PLAY REMOTO = intención de ARRANCAR, no solo de quitar una pausa. En iPhone el
@@ -4071,7 +4107,7 @@ function rebuild(restart){
     }
     // La API admite item:null: presencia viva sin una emisión ni standby inventados.
     _nowItem=null;_postNow(null);
-    if(!_nowKeep)_nowKeep=setInterval(()=>{if(_nowItem){_nowItem.ts=Date.now();_postNow(_nowItem);}else if(DEFAULT_DRAFT.managedEmpty)_postNow(null);},60000);
+    ensureNowHeartbeat();
     stage.innerHTML=HOME_PREVIEW?'<div class="empty">#admira.tv · Sin vídeos en antena</div>':'<div class="empty">Playlist vacía · añade contenidos desde el mando de este establecimiento</div>';nowEl.textContent='Playlist vacía';
     try{renderChan();renderRail();signagePlaylistPush();}catch(_){}return;
   }
@@ -7215,7 +7251,7 @@ window.AdmiraPlayerContextMenu=AdmiraPlayerContextMenu;
 // directo persistente (sobrevive recarga) o por URL ?direct=
 const _dr=qs.get('direct')||LS('adtv_direct',''); if(_dr) enterDirect(_dr);
 </script>
-  <script src="/assets/admira-version-watch.js?v=21.12.2026.r11.2141" defer></script>
+  <script src="/assets/admira-version-watch.js?v=23.12.2026.r5.1948" defer></script>
 <script>
 // PUNTOS DE ESTADO (24-nov-2026): amarillo = consulta de la lista; verde = descarga en curso (_dl con piezas).
 (function(){

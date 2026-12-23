@@ -1,7 +1,6 @@
 {
-  "version": "v.21.12.2026.r11.21:41",
-  "agent": "Trinity",
-  "deployer": "Trinity",
+  "version": "v.23.12.2026.r5.19:48",
+  "deployer": "SubTrinityMBP16",
   "machine": "MacStudio",
-  "signature": "Trinity · MacStudio"
+  "signature": "SubTrinityMBP16 · MacStudio"
 }

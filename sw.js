@@ -24,7 +24,7 @@
 // Ahora cada publicación cambia este literal → el navegador ve que sw.js ha
 // cambiado → install + activate → la despensa vieja se tira entera.
 // Lo mantiene al día ./deploy.sh, que ABORTA si no coincide con el sello.
-const CACHE = 'admira-shell-v.21.12.2026.r11.21:41';
+const CACHE = 'admira-shell-v.23.12.2026.r5.19:48';
 
 // Shell del canal: la HTML canónica + sus assets críticos same-origin.
 const SHELL = [
@@ -47,6 +47,7 @@ const SHELL = [
   '/assets/precision-sync.js',
   '/assets/seamless-video.js',
   '/assets/xtore-conditional-music.mjs',
+  '/assets/playback-snapshot.mjs',
   '/offline.html',
   '/icon-192.png',
   '/icon-512.png',
@@ -67,6 +68,7 @@ const CRITICAL = new Set([
   '/assets/precision-sync.js',
   '/assets/seamless-video.js',
   '/assets/xtore-conditional-music.mjs',
+  '/assets/playback-snapshot.mjs',
   '/icon-192.png',
   '/icon-512.png',
 ]);
@@ -97,11 +99,14 @@ self.addEventListener('activate', (e) => {
 
 // Network-first con fallback a caché. Guarda una copia fresca cuando hay red.
 // `fallbacks`: lista de peticiones/URLs alternativas a probar en caché si falla la red.
+function cacheAllowed(response) {
+  return response && !/(?:^|,)\s*(?:private|no-store)\b/i.test(response.headers.get('Cache-Control') || '');
+}
 function networkFirst(req, fallbacks) {
   return fetch(req)
     .then((r) => {
       // Solo cacheamos respuestas OK y básicas (no opaque/redirect) para no envenenar el shell.
-      if (r && r.ok && (r.type === 'basic' || r.type === 'default')) {
+      if (r && r.ok && cacheAllowed(r) && (r.type === 'basic' || r.type === 'default')) {
         const cp = r.clone();
         // Clave normalizada al PATHNAME: una sola copia por ruta, no una por
         // variante de query (?screen/&tag/&fresh/?v=…). Servir offline no cambia:
@@ -115,12 +120,12 @@ function networkFirst(req, fallbacks) {
       const c = await caches.open(CACHE);
       // 1) match exacto  2) ignorando query (?v=, ?embed=…)  3) fallbacks explícitos
       let hit = await c.match(req);
-      if (hit) return hit;
+      if (cacheAllowed(hit)) return hit;
       hit = await c.match(req, { ignoreSearch: true });
-      if (hit) return hit;
+      if (cacheAllowed(hit)) return hit;
       for (const f of (fallbacks || [])) {
         hit = await c.match(f, { ignoreSearch: true });
-        if (hit) return hit;
+        if (cacheAllowed(hit)) return hit;
       }
       return Response.error();
     });

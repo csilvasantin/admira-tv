@@ -389,6 +389,11 @@ Trampas: un screen por aparato; --es tag "" no vacía (usar espacio); «0 de N d
 - Cloudflare rechaza user-agents que no parezcan navegador (error 1010) en las webs de la
   suite; el servidor MCP no, pero si automatizas contra admira.tv manda un User-Agent normal.
 
+## Reproducción por dispositivo / Playback per device
+
+Panel privado ES/EN / Private ES/EN panel: https://admira.tv/reproduccion/ · misma regla en / same rule on https://www.admira.store/reproduccion/.
+GET /api/reproduccion con sesión autorizada / with an authorized session. Heartbeat is presence, not playback; pausa/atasco/caída activan alerta / pause, stall and outage raise alerts. Offline after 330s of known silence; missing or failed reads remain unknown. No new remote MCP tool. Contrato / Contract: https://admira.tv/mcp/playback-status.md
+
 ## Ecosistema (una capa por verbo)
 
 - Crear: https://www.pixeria.com/mcp/ (Pixeria · stock de imágenes)

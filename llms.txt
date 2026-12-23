@@ -12,6 +12,7 @@
 - Audiencia verificada por cámara (Xtore): https://admira.tv/videoanalytics/xtore/
 - Mapa del sitio: https://admira.tv/sitemap.xml
 - Versión desplegada: https://admira.tv/version.json
+- Estado compartido de reproducción / Shared playback status: https://admira.tv/reproduccion/ (sesión obligatoria / sign-in required). Contrato ES/EN / ES/EN contract: https://admira.tv/mcp/playback-status.md
 
 ## Hermanos
 
