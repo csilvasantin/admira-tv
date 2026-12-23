@@ -47,6 +47,7 @@ const SHELL = [
   '/assets/precision-sync.js',
   '/assets/seamless-video.js',
   '/assets/xtore-conditional-music.mjs',
+  '/assets/playback-snapshot.mjs',
   '/offline.html',
   '/icon-192.png',
   '/icon-512.png',
@@ -67,6 +68,7 @@ const CRITICAL = new Set([
   '/assets/precision-sync.js',
   '/assets/seamless-video.js',
   '/assets/xtore-conditional-music.mjs',
+  '/assets/playback-snapshot.mjs',
   '/icon-192.png',
   '/icon-512.png',
 ]);

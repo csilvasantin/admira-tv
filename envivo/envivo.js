@@ -45,8 +45,15 @@
     }
     if (!ultima) return;
     var actual = ultima.current, siguiente = ultima.next;
+    var avisos = {
+      paused: txt("Reproducción pausada", "Playback paused"),
+      stalled: txt("Reproducción detenida", "Playback stalled"),
+      offline: txt("Equipo sin señal", "No device signal"),
+      standby: txt("Equipo en reposo", "Device on standby"),
+      waiting: txt("Esperando reproducción", "Waiting for playback")
+    };
     el("emisionPunto").classList.toggle("on", Boolean(actual));
-    el("emisionEstado").textContent = actual ? txt("En emisión", "On air") : txt("Sin emisión confirmada", "No confirmed playback");
+    el("emisionEstado").textContent = actual ? txt("En emisión", "On air") : avisos[ultima.estado] || txt("Sin emisión confirmada", "No confirmed playback");
     el("playlistMeta").textContent = ultima.trackCount + txt(" piezas · actualización cada 15 s", " tracks · refreshes every 15 s");
     el("ahoraTitulo").textContent = actual ? actual.title : ultima.estado === "empty" ? txt("Playlist vacía", "Empty playlist") : txt("Esperando emisión", "Waiting for playback");
     el("ahoraMeta").textContent = actual ? [duracion(actual.seconds), txt("Reproducción confirmada por el player", "Playback confirmed by the player")].filter(Boolean).join(" · ") : ultima.estado === "empty" ? txt("No hay piezas programadas en este Xpacio.", "There are no tracks scheduled for this venue.") : txt("La playlist está disponible. El player todavía no confirma una pista actual.", "The playlist is available. The player has not confirmed a current track yet.");

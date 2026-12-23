@@ -1,6 +1,7 @@
+import { projectPlayback, PLAYBACK_TTL_MS } from '../_playback-state.mjs';
 // A read-only view of the existing venue playlist. The browser never supplies a screen.
 export const ENVIVO_SCOPE = Object.freeze({ projectId: 'starbucks', venueId: 'alsea-sbux-021', channelId: 'music' });
-export const SIGNAL_MAX_AGE_MS = 5 * 60 * 1000;
+export const SIGNAL_MAX_AGE_MS = PLAYBACK_TTL_MS;
 
 export const envivoHeaders = (extra = {}) => ({
   'Cache-Control': 'private, no-store',
@@ -74,7 +75,8 @@ export function projectEnvivo(read, signal, stock = [], now = Date.now(), signal
   const fresh = seen > 0 && seen <= now + 30_000 && now - seen <= SIGNAL_MAX_AGE_MS;
   const reportedId = String(signal?.item?.id || '');
   const index = fresh ? items.findIndex(item => matches(item, reportedId)) : -1;
-  const live = index >= 0 && signal?.standby !== true;
+  const playback = projectPlayback({ id: 'selected', label: { es: '', en: '' } }, signal, null, now, signalAvailable);
+  const live = index >= 0 && playback.state === 'playing';
   const current = live ? { ...track(items[index], metadata(items[index]), signal.item), startedAt: timestamp(signal.item.startedAt) } : null;
   const nextIndex = live ? (items.length > 1 ? (index + 1) % items.length : -1) : (items.length ? 0 : -1);
   return {
@@ -84,7 +86,8 @@ export function projectEnvivo(read, signal, stock = [], now = Date.now(), signal
     refreshedAt: now,
     revision: Number(read.playlist?.rev) || 0,
     trackCount: items.length,
-    estado: !items.length ? 'empty' : live ? 'live' : signalAvailable ? (fresh && reportedId ? 'unknown' : 'offline') : 'unknown',
+    estado: !items.length ? 'empty' : live ? 'live' : playback.state,
+    playback: { state: playback.state, alert: playback.alert },
     current,
     next: nextIndex >= 0 ? track(items[nextIndex], metadata(items[nextIndex])) : null,
     upcoming: items.slice(0, 200).map(item => track(item, metadata(item))),
