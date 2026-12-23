@@ -134,9 +134,14 @@ export class Supercomputer extends DurableObject {
           for (const [pos, k] of Object.entries(body.keys).slice(0, 32)) {
             if (!/^[0-7],[0-3]$/.test(pos) || !k || typeof k !== 'object') continue;
             keys[pos] = { n: texto(k.n, 40), u: texto(k.u, 60), t: texto(k.t, 80), s: Number(k.s) || 1, i: Number(k.i) || 0 };
+            // #8378: categoría de la acción (a), «solo local» del PC Windows (l) y etiqueta de estado (e: Cenicienta/Trompeta…).
+            if (k.a != null) keys[pos].a = texto(k.a, 12);
+            if (k.l === true) keys[pos].l = true;
+            if (k.e != null && String(k.e).trim()) keys[pos].e = texto(k.e, 24);
           }
           Object.assign(this.sd, { keys, pageName: texto(body.pageName, 60), profileName: texto(body.profileName, 60),
-            pages: Number(body.pages) || 0, pageIndex: Number.isInteger(body.pageIndex) ? body.pageIndex : -1, folder: body.folder === true });
+            pages: Number(body.pages) || 0, pageIndex: Number.isInteger(body.pageIndex) ? body.pageIndex : -1, folder: body.folder === true,
+            vista: body.vista === 'virtual' ? 'virtual' : 'fisica' });
         }
         // Señal de REPOSO (10-nov-2026): solo cambia si el cuerpo trae el campo; null la borra. Sin campo, todo como antes.
         if (Object.prototype.hasOwnProperty.call(body, 'reposo')) this.sd.reposo = normalizarReposo(body.reposo, Date.now());
@@ -147,7 +152,7 @@ export class Supercomputer extends DurableObject {
         return json({ ok: true, ahora, enLinea: !!sd && ahora - sd.visto < 15000, visto: sd?.visto || 0,
           serial: sd?.serial || null, pageId: sd?.pageId || null, keyCount: sd?.keyCount || 0, hash: sd?.hash || null,
           pageName: sd?.pageName || '', profileName: sd?.profileName || '', pages: sd?.pages || 0, pageIndex: sd?.pageIndex ?? -1,
-          folder: !!sd?.folder, keys: sd?.keys || {}, reposo: sd?.reposo || null });
+          folder: !!sd?.folder, vista: sd?.vista || 'fisica', keys: sd?.keys || {}, reposo: sd?.reposo || null });
       }
       if (url.pathname === '/streamdeck/face.png' && metodo === 'GET') {
         const sd = this.sd;
