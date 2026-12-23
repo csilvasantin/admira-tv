@@ -1,151 +1,94 @@
-/* Playlist en vivo, solo lectura.
- * Ahora: GET api.admira.store/signage/now (lo que la pantalla dice emitir).
- * Siguiente: la pieza que sigue en GET /api/control/playlist (la cola que publicó).
- * No hay escrituras: ni emisión, ni playlist, ni órdenes.
- */
+/* Vista de solo lectura. La sesión y el Xpacio se comprueban en el servidor. */
 (function (G) {
   "use strict";
-  var PANTALLA = "xpaceos-web";
   var CADA_MS = 15000;
-
-  function pistaDe(ahora, cola) {
-    var item = ahora && ahora.item;
-    var items = cola && Array.isArray(cola.items) ? cola.items : [];
-    if (!item || !item.id) return { estado: "vacio" };
-    var i = -1;
-    for (var n = 0; n < items.length; n++) {
-      if (items[n] && items[n].id === item.id) { i = n; break; }
-    }
-    var publicada = i >= 0 ? items[i] : null;
-    var siguiente = i >= 0 && items.length > 1 ? items[(i + 1) % items.length] : null;
-    return {
-      estado: "en-antena",
-      titulo: item.title || item.id,
-      portada: (publicada && publicada.thumb) || item.thumbnail || (item.type === "image" ? item.url : "") || "",
-      duracion: Number(item.dur) || 0,
-      desde: Number(item.startedAt) || 0,
-      siguiente: siguiente ? { titulo: siguiente.title || siguiente.id, portada: siguiente.thumb || "" } : null,
-      enCola: i >= 0
-    };
-  }
-
   function portadaSegura(url) {
     try {
       var u = new URL(String(url || ""));
-      if (u.protocol !== "https:") return "";
+      if (u.protocol !== "https:" || u.username || u.password || u.port) return "";
       if (u.hostname !== "stock.admira.store" && u.hostname !== "api.admira.store") return "";
       return u.href;
     } catch (_) { return ""; }
   }
-
-  function pantallaDe(search) {
-    var q = "";
-    try { q = new URLSearchParams(String(search || "")).get("screen") || ""; } catch (_) { q = ""; }
-    q = String(q).trim().toLowerCase();
-    return /^[a-z0-9][a-z0-9-]{1,79}$/.test(q) ? q : PANTALLA;
+  function duracion(seconds) {
+    var s = Math.floor(Number(seconds));
+    return Number.isFinite(s) && s > 0 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : "";
   }
-
-  G.AdmiraEnvivo = { pistaDe: pistaDe, portadaSegura: portadaSegura, pantallaDe: pantallaDe, pantalla: PANTALLA };
-
+  G.AdmiraEnvivo = { portadaSegura: portadaSegura, duracion: duracion, refrescoMs: CADA_MS };
   var doc = G.document;
   if (!doc || !doc.getElementById) return;
+  var timer = null, pending = null, controller = null, ultima = null, fallo = "", caducada = false;
+  var el = function (id) { return doc.getElementById(id); };
+  var txt = function (es, en) { return /^en/i.test(doc.documentElement.lang) ? en : es; };
 
-  var pantalla = pantallaDe(G.location && G.location.search);
-  var timer = null;
-
-  function en() {
-    return /^en/i.test((doc.documentElement && doc.documentElement.lang) || "");
+  function portada(id, url, title) {
+    var img = el(id + "Portada"), sin = el(id + "SinPortada"), src = portadaSegura(url);
+    img.hidden = !src; sin.hidden = Boolean(src); img.alt = title || "";
+    img.onerror = function () { img.hidden = true; sin.hidden = false; };
+    if (!src) img.removeAttribute("src");
+    else if (img.getAttribute("src") !== src) img.src = src;
   }
-  function txt(es, enTexto) { return en() ? enTexto : es; }
-
-  function pintaPortada(img, vacio, url, titulo) {
-    var src = portadaSegura(url);
-    if (!src) {
-      img.removeAttribute("src");
-      img.hidden = true;
-      vacio.hidden = false;
-      return;
-    }
-    img.alt = titulo || "";
-    img.hidden = false;
-    vacio.hidden = true;
-    img.onerror = function () { img.hidden = true; vacio.hidden = false; };
-    if (img.getAttribute("src") !== src) img.src = src;
+  function limpiar() {
+    portada("ahora", "", ""); portada("siguiente", "", "");
+    el("ahoraMeta").textContent = ""; el("siguienteTitulo").textContent = "—";
+    el("siguienteNota").textContent = ""; el("cola").replaceChildren();
+    el("playlistMeta").textContent = ""; el("emisionPunto").classList.remove("on");
   }
-
-  function pinta(pista, fallo) {
-    var ahora = doc.getElementById("ahoraTitulo");
-    var meta = doc.getElementById("ahoraMeta");
-    var sig = doc.getElementById("siguienteTitulo");
-    var sigNota = doc.getElementById("siguienteNota");
-    var estado = doc.getElementById("envivoEstado");
+  function pintar() {
+    el("sesionAviso").hidden = !caducada;
     if (fallo) {
-      ahora.textContent = txt("No se ha podido leer.", "Couldn't read it.");
-      meta.textContent = "";
-      sig.textContent = "—";
-      sigNota.textContent = "";
-      estado.textContent = txt("La lectura ha fallado. Se reintenta sola.", "The read failed. It will retry on its own.");
+      limpiar();
+      el("ahoraTitulo").textContent = caducada ? txt("Inicia sesión para continuar.", "Sign in to continue.") : txt("No se ha podido actualizar.", "Unable to refresh.");
+      el("emisionEstado").textContent = txt("Lectura no disponible", "Reading unavailable");
+      el("envivoEstado").textContent = caducada ? txt("Tu sesión ha caducado o no tiene acceso.", "Your session has expired or does not have access.") : txt("Se reintentará automáticamente en 15 segundos.", "Retrying automatically in 15 seconds.");
       return;
     }
-    if (!pista || pista.estado !== "en-antena") {
-      ahora.textContent = txt("Sin emisión activa.", "Nothing on air.");
-      meta.textContent = pantalla;
-      sig.textContent = "—";
-      sigNota.textContent = txt("No hay una pieza siguiente que informar.", "There is no next piece to report.");
-      pintaPortada(doc.getElementById("ahoraPortada"), doc.getElementById("ahoraSinPortada"), "", "");
-      pintaPortada(doc.getElementById("siguientePortada"), doc.getElementById("siguienteSinPortada"), "", "");
-      estado.textContent = txt("Actualizado ahora.", "Updated just now.");
-      return;
-    }
-    ahora.textContent = pista.titulo;
-    var partes = [pantalla];
-    if (pista.duracion) partes.push(pista.duracion + " s");
-    if (pista.desde && pista.desde < Date.now()) {
-      var s = Math.max(0, Math.round((Date.now() - pista.desde) / 1000));
-      partes.push(txt("lleva " + s + " s", "on for " + s + " s"));
-    }
-    meta.textContent = partes.join(" · ");
-    pintaPortada(doc.getElementById("ahoraPortada"), doc.getElementById("ahoraSinPortada"), pista.portada, pista.titulo);
-    if (pista.siguiente) {
-      sig.textContent = pista.siguiente.titulo;
-      sigNota.textContent = txt("La siguiente de la cola publicada.", "Next in the published queue.");
-      pintaPortada(doc.getElementById("siguientePortada"), doc.getElementById("siguienteSinPortada"), pista.siguiente.portada, pista.siguiente.titulo);
-    } else {
-      sig.textContent = "—";
-      sigNota.textContent = pista.enCola
-        ? txt("La cola publicada no tiene otra pieza.", "The published queue has no other piece.")
-        : txt("La cola publicada no incluye esta pieza.", "The published queue does not include this piece.");
-      pintaPortada(doc.getElementById("siguientePortada"), doc.getElementById("siguienteSinPortada"), "", "");
-    }
-    estado.textContent = txt("Actualizado ahora. Se refresca sola.", "Updated just now. It refreshes on its own.");
-  }
-
-  function leer(url) {
-    return fetch(url, { method: "GET", cache: "no-store", credentials: "omit" }).then(function (r) {
-      if (!r.ok) throw new Error("lectura");
-      return r.json();
+    if (!ultima) return;
+    var actual = ultima.current, siguiente = ultima.next;
+    el("emisionPunto").classList.toggle("on", Boolean(actual));
+    el("emisionEstado").textContent = actual ? txt("En emisión", "On air") : txt("Sin emisión confirmada", "No confirmed playback");
+    el("playlistMeta").textContent = ultima.trackCount + txt(" piezas · actualización cada 15 s", " tracks · refreshes every 15 s");
+    el("ahoraTitulo").textContent = actual ? actual.title : ultima.estado === "empty" ? txt("Playlist vacía", "Empty playlist") : txt("Esperando emisión", "Waiting for playback");
+    el("ahoraMeta").textContent = actual ? [duracion(actual.seconds), txt("Reproducción confirmada por el player", "Playback confirmed by the player")].filter(Boolean).join(" · ") : ultima.estado === "empty" ? txt("No hay piezas programadas en este Xpacio.", "There are no tracks scheduled for this venue.") : txt("La playlist está disponible. El player todavía no confirma una pista actual.", "The playlist is available. The player has not confirmed a current track yet.");
+    portada("ahora", actual && actual.cover, actual && actual.title);
+    el("siguienteTitulo").textContent = siguiente ? siguiente.title : "—";
+    el("siguienteNota").textContent = siguiente ? [duracion(siguiente.seconds), actual ? txt("Siguiente en la cola", "Next in the queue") : txt("Primera de la playlist · emisión por confirmar", "First in the playlist · playback unconfirmed")].filter(Boolean).join(" · ") : txt("No hay otra pieza en cola.", "There is no other track in the queue.");
+    portada("siguiente", siguiente && siguiente.cover, siguiente && siguiente.title);
+    var nodes = (ultima.upcoming || []).map(function (track) {
+      var li = doc.createElement("li"), name = doc.createElement("span"), time = doc.createElement("span");
+      name.textContent = track.title; time.textContent = duracion(track.seconds); time.className = "meta";
+      if (actual && actual.id === track.id) { li.className = "actual"; name.textContent += txt(" · Ahora", " · Now"); }
+      li.append(name, time); return li;
     });
+    el("cola").replaceChildren.apply(el("cola"), nodes);
+    var at = new Date(ultima.refreshedAt);
+    var hora = Number.isFinite(at.getTime()) ? at.toLocaleTimeString(/^en/i.test(doc.documentElement.lang) ? "en-GB" : "es-ES", {hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "";
+    el("envivoEstado").textContent = txt("Actualizado", "Updated") + (hora ? " " + hora : "") + txt(" · refresco automático cada 15 s", " · auto refresh every 15 s");
   }
-
   function refrescar() {
-    var q = encodeURIComponent(pantalla);
-    return Promise.all([
-      leer("https://api.admira.store/signage/now?screen=" + q),
-      leer("/api/control/playlist?screen=" + q)
-    ]).then(function (par) {
-      pinta(pistaDe(par[0], par[1]), false);
-    }).catch(function () { pinta(null, true); });
+    if (pending || caducada) return pending || Promise.resolve();
+    controller = new G.AbortController();
+    var timeout = G.setTimeout(function () { controller.abort(); }, 12000);
+    pending = G.fetch("/api/envivo", {method:"GET", credentials:"same-origin", cache:"no-store", signal:controller.signal})
+      .then(function (r) {
+        if (r.status === 401 || r.status === 403) { caducada = true; G.clearInterval(timer); throw new Error("session"); }
+        if (!r.ok) throw new Error("read");
+        return r.json();
+      }).then(function (data) {
+        if (!data || data.ok !== true) throw new Error("read");
+        ultima = data; fallo = "";
+      }).catch(function () { ultima = null; fallo = "read"; })
+      .finally(function () { G.clearTimeout(timeout); pending = null; controller = null; pintar(); });
+    return pending;
   }
-
   function arrancar() {
-    doc.getElementById("pantallaNombre").textContent = pantalla;
-    refrescar();
-    timer = G.setInterval(refrescar, CADA_MS);
-    var boton = doc.getElementById("envivoRefrescar");
-    if (boton) boton.addEventListener("click", refrescar);
-    doc.addEventListener("admira:languagechange", function () { refrescar(); });
+    refrescar(); timer = G.setInterval(refrescar, CADA_MS);
+    el("envivoRefrescar").addEventListener("click", refrescar);
+    doc.addEventListener("admira:languagechange", pintar);
+    doc.addEventListener("visibilitychange", function () { if (!doc.hidden) refrescar(); });
+    G.addEventListener("pagehide", function () { G.clearInterval(timer); if (controller) controller.abort(); });
+    G.addEventListener("pageshow", function (e) { if (e.persisted && !caducada) { refrescar(); timer = G.setInterval(refrescar, CADA_MS); } });
   }
-
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", arrancar);
   else arrancar();
 })(window);
