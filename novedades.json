@@ -377,5 +377,9 @@
   "v.23.12.2026.r5.19:48": [
     "Estado compartido de reproducción y alertas por dispositivo en TV y Store.",
     "Progreso real del player, pausa, atasco y recuperación; acceso con sesión y ES/EN."
+  ],
+  "v.23.12.2026.r6.22:12": [
+    "Estado compartido y alerta por dispositivo con login y ES/EN.",
+    "El canal operativo valida el permiso del player y publica su progreso real."
   ]
 }
