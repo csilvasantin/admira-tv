@@ -12,6 +12,7 @@ import { rutaDemo, resumenDemo, pausaAutomatico } from '../demo-previo.mjs';
 import { normalizarReposo } from './streamdeck-reposo.mjs';
 import { lanzaderaEstado } from './lanzadera-estado.mjs';
 import { normalizarPrevio, guardarPrevio, resumenTodos, PANTALLAS_PREVIO } from './streamdeck-previo.mjs';
+import { encolar, recoger, acusar, consultar } from './streamdeck-cola.mjs';
 
 const json = (v, status = 200) => new Response(JSON.stringify(v), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
@@ -36,7 +37,10 @@ export default {
       const stub = env.SUPERCOMPUTER.get(env.SUPERCOMPUTER.idFromName('metahuman'));
       return stub.fetch(request);
     }
-    const maquina = url.pathname === '/maquina' || (url.pathname === '/streamdeck' && request.method === 'POST');
+    // Cola del Stream Deck (#8378): el puente recoge (GET /streamdeck/cola) y acusa (POST /streamdeck/cola/ack) con su
+    // Bearer; el gemelo encola (POST /streamdeck/cmd) y consulta (GET /streamdeck/cmd/<id>) por la función de Pages.
+    const puenteCola = (url.pathname === '/streamdeck/cola' && request.method === 'GET') || (url.pathname === '/streamdeck/cola/ack' && request.method === 'POST');
+    const maquina = url.pathname === '/maquina' || (url.pathname === '/streamdeck' && request.method === 'POST') || puenteCola;
     const bearer = igual((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), env.MAQUINA_KEY);
     const proxy = igual(request.headers.get('x-proxy-key'), env.PROXY_KEY);
     // AdmiraDesk (26-nov-2026): el estado de la lanzadera lo leen y escriben las dos caras: el plugin del XL
@@ -174,6 +178,17 @@ export class Supercomputer extends DurableObject {
         const h = { 'content-type': p.imagen.tipo, 'cache-control': 'no-store', etag, 'x-recibido': String(p.imagenRecibida) };
         if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: h });
         return new Response(p.imagen.bytes, { headers: h });
+      }
+      if (url.pathname === '/streamdeck/cmd' && metodo === 'POST') {
+        const r = await encolar(this.ctx.storage, await request.json().catch(() => null), request.headers.get('x-usuario') || '');
+        return json(r.cuerpo, r.status);
+      }
+      const cmd = /^\/streamdeck\/cmd\/([a-z0-9-]{4,40})$/.exec(url.pathname);
+      if (cmd && metodo === 'GET') { const r = await consultar(this.ctx.storage, cmd[1]); return json(r.cuerpo, r.status); }
+      if (url.pathname === '/streamdeck/cola' && metodo === 'GET') { const r = await recoger(this.ctx.storage); return json(r.cuerpo, r.status); }
+      if (url.pathname === '/streamdeck/cola/ack' && metodo === 'POST') {
+        const r = await acusar(this.ctx.storage, await request.json().catch(() => null));
+        return json(r.cuerpo, r.status);
       }
       if (url.pathname === '/lanzadera/estado') {
         const r = await lanzaderaEstado(this.ctx.storage, metodo, metodo === 'PUT' ? await request.json() : null);
