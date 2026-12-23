@@ -228,8 +228,9 @@ def post(body, key):
 
 def escribir_web(png, meta, rep, fis):
     """web-state.json + web-face.png en %LOCALAPPDATA%\\AdmiraStreamDeck para control-web.js del plugin (127.0.0.1:18742).
-    Solo la pagina fisica (el plugin pulsa en el deck real). Se puede apagar con puente.json {"webState": false}."""
-    if not WEB_DIR or config().get('webState') is False or not fis.get('dir'): return
+    Solo la pagina fisica (el plugin pulsa en el deck real). APAGADO por defecto (#8378): en el 01 ya hay un escritor local
+    sin subir al repo; se enciende con puente.json {"webState": true} cuando se compruebe que este lo sustituye."""
+    if not WEB_DIR or config().get('webState') is not True or not fis.get('dir'): return
     os.makedirs(WEB_DIR, exist_ok=True)
     ruta = os.path.join(WEB_DIR, 'web-state.json')
     if fis.get('virtual'):   # el gemelo mira una carpeta virtual: se mantiene viva la ultima ficha fisica

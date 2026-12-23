@@ -56,7 +56,7 @@ propio PC, como si fuera la tecla física. La lógica pura está en `puente_cola
   - `despertar`: el XL sale del reposo con actividad física. El puente manda un movimiento de ratón nulo (SendInput, dx=dy=0) y comprueba `reposo.json`.
     - Si el reposo sigue: `failed reposo_persiste`.
     - Pulsar una tecla física siempre despierta.
-- **`web-state.json` / `web-face.png`** (`%LOCALAPPDATA%\AdmiraStreamDeck`): estado que lee `control-web.js` del plugin. Se apaga con `puente.json {"webState": false}`.
+- **`web-state.json` / `web-face.png`** (`%LOCALAPPDATA%\AdmiraStreamDeck`): estado que lee `control-web.js` del plugin. **Apagado por defecto**: en el 01 ya lo escribe un programa local que no está en el repo. Se enciende con `puente.json {"webState": true}` solo cuando se haya comprobado en el 01 que este lo sustituye.
 - **Serie del XL** fuera del código.
   - Se lee de `puente.json {"serial": "…"}` (no versionado) o de `ADMIRA_SD_SERIAL`.
   - Sin ella no se manda el campo.
