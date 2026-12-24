@@ -165,6 +165,8 @@
   <!-- Idioma de la portada (ENG/ESP): antes que el armazón, para que éste copie en ☰ la
        navegación ya traducida. -->
   <script defer src="/assets/portada-idioma.js?v=23.12.2026.r6.2212"></script>
+  <link rel="stylesheet" href="/assets/en-antena.css?v=23.12.2026.r6.2212">
+  <script defer src="/assets/en-antena.js?v=23.12.2026.r6.2212"></script>
   <!-- Intro en vídeo «Espacios que responden» (15 s): una vez por sesión y por idioma, se puede saltar. Contrato: docs/intro-tv.md -->
   <script defer src="/assets/intro-tv/intro.js?v=23.12.2026.r6.2212"></script>
   <!-- El color de la marca blanca, legible sobre la portada oscura (--mbh-*). -->
@@ -264,6 +266,24 @@
           </script>
           <iframe src="/canal.html?clean=1&amp;muted=1&amp;stream=1&amp;previo=1&amp;playerType=virtual&amp;screen=virtual-portada-admira-tv&amp;mode=local&amp;tag=admira.tv&amp;kiosk=0&amp;fit=contain&amp;rtb=0&amp;shot=0" title="Emisión en directo de #admira.tv. Izquierda, anterior. Derecha, siguiente. Doble clic para activar o silenciar el audio." data-es-title="Emisión en directo de #admira.tv. Izquierda, anterior. Derecha, siguiente. Doble clic para activar o silenciar el audio." data-en-title="Live #admira.tv playlist. Left for previous, right for next. Double-click to toggle sound." allow="autoplay" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
         </div>
+      </div>
+    </section>
+
+    <section id="en-antena-ahora" class="air-now" aria-labelledby="airNowTitle">
+      <div class="shell">
+        <div class="air-now-head">
+          <div>
+            <p class="eyebrow" data-es="Red de canales · Acceso privado" data-en="Channel network · Private access">Red de canales · Acceso privado</p>
+            <h2 id="airNowTitle" data-es="En antena ahora" data-en="On air now">En antena ahora</h2>
+            <p data-es="Lo que se está emitiendo en los canales activos de tu red." data-en="What's playing across your network's active channels.">Lo que se está emitiendo en los canales activos de tu red.</p>
+          </div>
+          <button type="button" class="button" id="airNowRefresh" data-es="Actualizar" data-en="Refresh" hidden>Actualizar</button>
+        </div>
+        <p id="airNowStatus" role="status" aria-live="polite" data-es="Consultando la emisión…" data-en="Checking broadcasts…">Consultando la emisión…</p>
+        <a class="button primary" id="airNowLogin" href="/en-antena/" data-es="Iniciar sesión para ver la red" data-en="Sign in to view your network" hidden>Iniciar sesión para ver la red</a>
+        <div id="airNowChannels" class="air-now-grid"></div>
+        <p id="airNowUpdated" class="air-now-updated" hidden></p>
+        <noscript><p>Inicia sesión y activa JavaScript para consultar la emisión. / Sign in and enable JavaScript to view broadcasts.</p><a href="/en-antena/">Acceder / Sign in</a></noscript>
       </div>
     </section>
 
