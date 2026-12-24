@@ -180,10 +180,11 @@ test('right-click opens menu, toggles Mutear/Desmutear and Pausar/Despausar with
   assert.equal(menu.style.left, '1702px');
   assert.equal(menu.style.top, '936px');
 
-  const [btnMute, btnPause, sep, btnExit] = menu.children;
+  const [btnMute, btnPause, sep, btnWorkMode, btnExit] = menu.children;
   assert.equal(btnMute.querySelector('.ctx-lbl').textContent, 'Mutear');
   assert.equal(btnPause.querySelector('.ctx-lbl').textContent, 'Pausar');
   assert.equal(sep.getAttribute('role'), 'separator');
+  assert.equal(btnWorkMode.querySelector('.ctx-lbl').textContent, 'Salir · Modo trabajo (no relanzar)');
   assert.equal(btnExit.querySelector('.ctx-lbl').textContent, 'Salir');
 
   // Click Mutear -> mutes player, calls applyAudio, closes menu
@@ -219,7 +220,7 @@ test('Salir exits fullscreen, closes window, notifies iframe parent, and uses Ad
   const webEnv = makeFakeEnv({ fullscreen: true, inIframe: true, xtoreParent: 'https://admira.tv' });
   webEnv.api.open(200, 200);
   const webMenu = webEnv.wrap.children.find(c => c.id === 'playerCtxMenu');
-  const btnExit = webMenu.children[3];
+  const btnExit = webMenu.children[4];
   btnExit.dispatch('click');
 
   const st = webEnv.getStats();
@@ -271,4 +272,24 @@ test('closes on Escape, outside click, and blur; ignores contextmenu inside form
   env.api.open(100, 100);
   env.fireWin('blur', {});
   assert.equal(env.api.isOpen(), false);
+});
+
+
+test('Salir · Modo trabajo (no relanzar) invokes AdmiraNative.exitWorkMode and falls back cleanly on web', () => {
+  const nativeEnv = makeFakeEnv({ nativeQuit: true });
+  let nativeWorkModeCalled = false;
+  nativeEnv.sandbox.window.AdmiraNative.exitWorkMode = () => { nativeWorkModeCalled = true; };
+  nativeEnv.api.open(200, 200);
+  const menu = nativeEnv.wrap.children.find(c => c.id === 'playerCtxMenu');
+  const btnWorkMode = menu.children[3];
+  assert.equal(btnWorkMode.dataset.action, 'workmode');
+  btnWorkMode.dispatch('click');
+  assert.equal(nativeWorkModeCalled, true);
+  assert.equal(nativeEnv.api.isOpen(), false);
+
+  const webEnv = makeFakeEnv({ fullscreen: true, inIframe: true, xtoreParent: 'https://admira.tv' });
+  webEnv.api.open(200, 200);
+  const res = webEnv.api.exitWorkMode();
+  assert.equal(res, 'window-close');
+  assert.equal(webEnv.getStats().closed, true);
 });

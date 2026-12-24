@@ -947,46 +947,37 @@ async function fetchMBAAutoState(){
 async function fetchSyncState(){
   if(typeof fetchMBAAutoState==='function'&&await fetchMBAAutoState()) return;
   try{
-    const d=await fetch(SYNC_API+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(new Error('http '+r.status)));
-    // Measure when the clock arrives. Fetching the screen's theme below can take
-    // seconds; subtracting that later time would shift each screen differently.
-    const clockReceivedAt=Date.now();
+    const tema=qs.get('leader')||(scr.screen?scr.screen+'-tema':'');
+    const leader=SYNC_GROUP_MASTER;
+    const nowTag=Date.now();
+    // Measure when the clock arrives. Fetching the screen's theme in parallel can take
+    // seconds; capturing Date.now() on SYNC_API response keeps clock offset immune to theme latency.
+    let clockReceivedAt=nowTag;
+    const syncP=fetch(SYNC_API+'?t='+nowTag,{cache:'no-store'}).then(r=>{
+      clockReceivedAt=Date.now();
+      return r.ok?r.json():Promise.reject(new Error('http '+r.status));
+    });
+    const temaP=tema
+      ? fetch(SYNC_PLAYLIST_API+'?screen='+encodeURIComponent(tema)+'&t='+nowTag,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
+      : Promise.resolve(null);
+    const leaderP=leader
+      ? fetch(SYNC_PLAYLIST_API+'?screen='+encodeURIComponent(leader)+'&t='+nowTag,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(new Error('playlist http '+r.status))).catch(e=>{ try{ console.warn('[canal] sincro sin playlist de grupo:',leader,String(e&&e.message||e)); }catch(_){} return null; })
+      : Promise.resolve(null);
+    const [d, t, p]=await Promise.all([syncP, temaP, leaderP]);
     const masterClockOffset=(d&&Number(d.serverNow)||clockReceivedAt)-clockReceivedAt;
     if(d&&Array.isArray(d.items)&&d.items.length){
       let items=d.items;
-      // SINCRO POR KIOSKO (Carlos, 7-sep-2026: teléfonos físicos y kioskos digitales al fotograma,
-      // cada kiosko con su playlist). Sin grupo de playout, la playlist de sincro es la de ESTA
-      // pantalla (control/playlist?screen=<screen>) si alguien la publicó; si no, el máster global.
-      // El gemelo (adcelerate/demo/best) calcula esta MISMA línea de tiempo con el mismo reloj.
-      // La playlist PROGRAMADA del kiosko vive en control/playlist?screen=<screen>-tema (la publica
-      // tools/publica-playlists-kioskos.py o quien programe); <screen> a secas es el ESPEJO de lo que
-      // esta pantalla emite (signagePlaylistPush → mando). Leer el espejo como fuente era circular:
-      // al arrancar en local pisaba el tema con parrilla+Stock (visto el 7-sep-2026 en el Fold).
-      // Prioridad: 1) el TEMA propio del kiosko (<screen>-tema, o ?leader=), aunque la pantalla esté
-      // en un grupo de playout (el grupo decide que hay sincro; el tema decide el contenido; el reloj
-      // es el mismo para todos); 2) la playlist del líder del grupo; 3) el máster global.
-      const tema=qs.get('leader')||(scr.screen?scr.screen+'-tema':'');
-      const leader=SYNC_GROUP_MASTER;
       _syncOwnPlaylist=false;
       let propia=null;
-      if(tema){ try{ const t=await fetch(SYNC_PLAYLIST_API+'?screen='+encodeURIComponent(tema)+'&t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null);
-        if(t&&Array.isArray(t.items)&&t.items.length) propia=t.items; }catch(_){} }
+      if(t&&Array.isArray(t.items)&&t.items.length) propia=t.items;
       if(propia){
         items=propia.map(i=>Object.assign({},i,{thumbnail:i.thumbnail||i.thumb||'',_dur:Number(i._dur||i.dur)||0}));
         _syncOwnPlaylist=true;   // playlist del kiosko: se emite EXACTA, sin entrelazar parrilla ni Stock
       }else if(tema){
-        // 10-sep-2026: el iPad de Jardinets arrancó sin tema (el worker lo caducaba a las 24 h) y cayó
-        // al máster global EN SILENCIO: mismo rótulo «SINCRO CANAL», playlist distinta a la del gemelo.
-        // Se deja rastro y el rótulo lo dice (ver rebuild). El worker ya no caduca los <screen>-tema.
         try{ console.warn('[canal] sincro sin tema propio:', tema, '→ máster global'); }catch(_){}
       }
-      if(!propia&&leader){
-        try{
-          const p=await fetch(SYNC_PLAYLIST_API+'?screen='+encodeURIComponent(leader)+'&t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(new Error('playlist http '+r.status)));
-          if(leader===SYNC_GROUP_MASTER&&p&&Array.isArray(p.items)&&p.items.length){
-            items=p.items.map(i=>Object.assign({},i,{thumbnail:i.thumbnail||i.thumb||'',_dur:Number(i._dur||i.dur)||0}));
-          }
-        }catch(e){ try{ console.warn('[canal] sincro sin playlist de grupo:',leader,String(e&&e.message||e)); }catch(_){} }
+      if(!propia&&leader&&leader===SYNC_GROUP_MASTER&&p&&Array.isArray(p.items)&&p.items.length){
+        items=p.items.map(i=>Object.assign({},i,{thumbnail:i.thumbnail||i.thumb||'',_dur:Number(i._dur||i.dur)||0}));
       }
       // Antes: rebuild(true) en CADA respuesta → play() tiraba y re-montaba el <video>
       // en antena cada 30 s aunque el máster fuera idéntico (re-decode + parpadeo + un
@@ -1009,6 +1000,7 @@ async function fetchSyncState(){
     // FLT-1633): api.admira.store da 404 en /sync/state y el workers.dev lo bloquean algunos ISP.
     try{ console.warn('[canal] sincro sin máster:', SYNC_API, String(e&&e.message||e)); }catch(_){}
     if(syncOn) try{ setLive('SINCRO SIN MÁSTER · '+playlist.length+' en loop · orden propio', false); }catch(_){}
+    if(typeof releaseSyncBootFallback==='function'&&!SYNC_REMOTE) releaseSyncBootFallback();
   }
 }
 const $ = id => document.getElementById(id);
@@ -1392,11 +1384,11 @@ function setAdmiraSync(on){
   if(syncOn){
     if(directOn){ directOn=false; try{ localStorage.removeItem('adtv_direct'); }catch(_){} }
     customOrder=[]; save('adtv_order','[]');
-    fetchSyncState();                                     // espeja el máster central (única autoridad)
+    if(!arguments[1]||!arguments[1].skipFetch) fetchSyncState(); // espeja el máster central (única autoridad)
     if(syncStateTimer) clearInterval(syncStateTimer);
     syncStateTimer=setInterval(fetchSyncState,30000);
     ensureGroupTransportPoll();
-    rebuild(true);
+    if(SYNC_REMOTE||_syncBootFallback) rebuild(true);
     flashCli('🔗 admiraTVsincro · '+SYNC_MASTER);
   } else {
     if(syncStateTimer){ clearInterval(syncStateTimer); syncStateTimer=null; } SYNC_REMOTE=null;
@@ -3597,7 +3589,11 @@ async function play(i, forced){
     // del navegador (Samsung Internet/WebView) en el hueco de carga entre contenidos.
     v.style.opacity='0';
     const _reveal=()=>{ try{ v.style.opacity='1'; }catch(_){} };
-    if(!seamless){v.addEventListener('playing', _reveal, {once:true}); setTimeout(_reveal, 1200);}
+    const _waitSyncSeek=!seamless&&syncOn&&syncElapsedMs()>250;
+    if(!seamless){
+      if(_waitSyncSeek){ v.addEventListener('seeked', _reveal, {once:true}); setTimeout(_reveal, 700); }
+      else { v.addEventListener('playing', _reveal, {once:true}); setTimeout(_reveal, 1200); }
+    }
     v.addEventListener('playing',()=>{ v._admiraPlaybackBeganAt=Date.now(); },{once:true});
     // WebKit's aggregate counter can lag behind the first visible frame.
     if(!seamless&&typeof v.requestVideoFrameCallback==='function'){
@@ -4113,7 +4109,13 @@ function rebuild(restart){
   _plPool=0; _plSource='';
   // Mural extendido / Custom · Dual H·V: la asignación del panel no depende de la playlist propia
   // (12-nov-2026: las verticales del Mac Mini se quedaban en «Consultando la playlist…» con el dual ya enviado).
-  if(String(programScreen()||programCircuit()||'').trim()&&!PREVIEW.on&&!DEFAULT_DRAFT.ready&&!(_extendedAssignment&&_extendedAssignment.item)){
+  if(typeof syncBootHolding==='function'&&syncBootHolding()){
+    // Arranque directo en sincro: mantenemos el lienzo oscuro limpio mientras se resuelven
+    // /api/playout y SYNC_REMOTE (con timeout corto de seguridad), sin flashear el índice 0.
+    try{ if(all.length||DEFAULT_DRAFT.items.length) schedulePrecache(); }catch(_){}
+    return;
+  }
+  if(String(programScreen()||programCircuit()||'').trim()&&!PREVIEW.on&&!DEFAULT_DRAFT.ready&&!(_extendedAssignment&&_extendedAssignment.item)&&!(syncOn&&SYNC_REMOTE)){
     stage.innerHTML='<div class="empty">Consultando la playlist de esta pantalla…</div>';nowEl.textContent='Playlist pendiente de consulta';return;
   }
   if(DEFAULT_DRAFT.managedEmpty){
@@ -6512,8 +6514,9 @@ if(PREVIEW.on){
   });
   loadDefaultDraft(); setInterval(loadDefaultDraft, 5000);   // fastswap: lista cada 5 s (antes 30 s)
   startPositionBeat();   // equipos móviles (robot/taxi/bus): latido de posición
-  // pseudo-streaming: pre-descarga la playlist a disco y reporta el estado al worker
-  setTimeout(()=>{ try{ schedulePrecache(); }catch(_){} }, 3000);
+  // pseudo-streaming: adopta caché local al instante (0 ms) para entrar desde disco sin esperar
+  try{ cacheAdopt().catch(()=>{}); }catch(_){}
+  setTimeout(()=>{ try{ schedulePrecache(); }catch(_){} }, 1500);
   setInterval(()=>{ try{ schedulePrecache(); }catch(_){} }, 12000);
   setInterval(()=>{ try{ cacheReport(); }catch(_){} }, 30000);
   // si arrancamos ya en modo conditional (persistido/URL), enciende el motor XPL
@@ -6535,6 +6538,23 @@ if(PREVIEW.on){
 const MODE_API='https://api.admira.store/locations/mode';
 const PLAYOUT_ASSIGNMENT_API='/api/playout';
 let _playoutRevision=-1, _playoutPowerRev=-1;
+const SYNC_BOOT_TIMEOUT_MS=3500;
+let _playoutBootResolved=!(scr.circuit&&!MODE_LOCK&&!URL_TAG&&!URL_SYNC&&!AUDIENCE_REMOTE&&!_liveMode&&!_sdLock&&!PREVIEW.on&&!HOME_PREVIEW&&!VIRTUAL_PLAYER&&!directOn);
+let _syncBootFallback=!navigator.onLine;
+let _syncBootTimer=null;
+function syncBootHolding(){
+  if(_syncBootFallback||PREVIEW.on||HOME_PREVIEW||directOn||_forcedTagPlayback||_liveTag||(_extendedAssignment&&_extendedAssignment.item)) return false;
+  if(syncOn && !SYNC_REMOTE) return true;
+  if(!_playoutBootResolved && scr.circuit && !MODE_LOCK && !URL_TAG && !URL_SYNC && !AUDIENCE_REMOTE && !_liveMode && !_sdLock && !VIRTUAL_PLAYER) return true;
+  return false;
+}
+function releaseSyncBootFallback(){
+  if(_syncBootTimer){ clearTimeout(_syncBootTimer); _syncBootTimer=null; }
+  if(_syncBootFallback && _playoutBootResolved) return;
+  _syncBootFallback=true; _playoutBootResolved=true;
+  if(cur<0 && !stage.querySelector('video,img,audio')) rebuild(false);
+}
+if(syncBootHolding()){ _syncBootTimer=setTimeout(releaseSyncBootFallback, SYNC_BOOT_TIMEOUT_MS); }
 // DUAL H·V: misma pieza en sus dos versiones (adaptador de admira.studio). ?orient=portrait|landscape manda;
 // si no, la forma de la ventana. Sin su versión, usa la otra con marco editorial (fit:'editorial').
 function screenOrientation(){ const o=typeof stockOrientation==='function'?stockOrientation():String(qs.get('orient')||'').toLowerCase();
@@ -6570,9 +6590,13 @@ function applyPlayoutAssignment(d){
   const leftExtended=clearExtendedAssignment();
   if(mode==='synchronized'){
     const leader=String(d.group&&d.group.leader||'');
-    if(leader!==SYNC_GROUP_MASTER){ SYNC_GROUP_MASTER=leader; _syncSig=''; SYNC_REMOTE=null; fetchSyncState(); }
-    if(!syncOn||playoutMode!=='sync'||leftExtended) setAdmiraSync(true);
     if(d.groupTransport) applyGroupTransportState(d.groupTransport);
+    const leaderChanged=leader!==SYNC_GROUP_MASTER;
+    if(leaderChanged){ SYNC_GROUP_MASTER=leader; _syncSig=''; SYNC_REMOTE=null; }
+    if(!syncOn||playoutMode!=='sync'||leftExtended){
+      setAdmiraSync(true, { skipFetch: leaderChanged });
+    }
+    if(leaderChanged||!SYNC_REMOTE) fetchSyncState();
     ensureGroupTransportPoll();
   }else if(syncOn||playoutMode!=='local'||leftExtended){
     // Si la sincro la puso el modo remoto del circuito (pantalla sin orquestación), se respeta.
@@ -6619,6 +6643,15 @@ async function pollMode(){
     const m=canonicalAdmiraMode(d.mode);
     if(m!==playoutMode){ clearExtendedAssignment(); setAdmiraMode(m); flashCli('◆ modo remoto: '+m); }
   }catch(_){}
+  finally{
+    if(!_playoutBootResolved){
+      _playoutBootResolved=true;
+      if(!syncBootHolding()){
+        if(_syncBootTimer){ clearTimeout(_syncBootTimer); _syncBootTimer=null; }
+        if(cur<0 && !stage.querySelector('video,img,audio')) rebuild(false);
+      }
+    }
+  }
 }
 pollMode(); setInterval(pollMode, 12000);
 setTimeout(()=>{ sdLockRestore(); },4000);
@@ -7125,7 +7158,7 @@ function clampCtxMenuPos(x,y,menuW,menuH,viewW,viewH,pad){
   };
 }
 const AdmiraPlayerContextMenu=(function(){
-  let menu=null, btnMute=null, btnPause=null, btnExit=null;
+  let menu=null, btnMute=null, btnPause=null, btnWorkMode=null, btnExit=null;
   function isMutedNow(){ return !!muted||volume<=0; }
   function isOpen(){ return !!(menu&&menu.classList.contains('open')); }
   function paint(){
@@ -7157,6 +7190,33 @@ const AdmiraPlayerContextMenu=(function(){
     setPaused(!paused);
     paint();
     return { paused: !!paused };
+  }
+  function exitWorkMode(){
+    close();
+    try{ save('adtv_work_mode_local','1'); }catch(_){}
+    try{
+      if(window.AdmiraNative){
+        if(typeof window.AdmiraNative.exitWorkMode==='function'){ window.AdmiraNative.exitWorkMode(); return 'native-workmode'; }
+        if(typeof window.AdmiraNative.workMode==='function'){ window.AdmiraNative.workMode(); return 'native-workmode'; }
+      }
+    }catch(_){}
+    try{
+      if(window.electronAPI){
+        if(typeof window.electronAPI.exitWorkMode==='function'){ window.electronAPI.exitWorkMode(); return 'electron-workmode'; }
+      }
+    }catch(_){}
+    try{
+      if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.admiraWorkMode){
+        window.webkit.messageHandlers.admiraWorkMode.postMessage({ action:'work-mode' });
+        return 'webkit-workmode';
+      }
+    }catch(_){}
+    try{
+      if(window.parent&&window.parent!==window){
+        window.parent.postMessage({ source:'admira-tv-canal', event:'ventana-salir-trabajo' }, XTORE_PARENT||'*');
+      }
+    }catch(_){}
+    return exitPlayer();
   }
   function exitPlayer(){
     close();
@@ -7212,14 +7272,16 @@ const AdmiraPlayerContextMenu=(function(){
     btnMute=mkBtn('mute','🔇','Mutear');
     btnPause=mkBtn('pause','⏸','Pausar');
     const sep=document.createElement('div'); sep.className='ctx-sep'; sep.setAttribute('role','separator');
+    btnWorkMode=mkBtn('workmode','💻','Salir · Modo trabajo (no relanzar)');
     btnExit=mkBtn('exit','✕','Salir','danger');
-    menu.append(btnMute,btnPause,sep,btnExit);
+    menu.append(btnMute,btnPause,sep,btnWorkMode,btnExit);
     btnMute.addEventListener('click',e=>{ e.stopPropagation(); toggleMute(); close(); });
     btnPause.addEventListener('click',e=>{ e.stopPropagation(); togglePause(); close(); });
+    btnWorkMode.addEventListener('click',e=>{ e.stopPropagation(); exitWorkMode(); });
     btnExit.addEventListener('click',e=>{ e.stopPropagation(); exitPlayer(); });
     menu.addEventListener('contextmenu',e=>{ e.preventDefault(); e.stopPropagation(); });
     menu.addEventListener('keydown',e=>{
-      const items=[btnMute,btnPause,btnExit];
+      const items=[btnMute,btnPause,btnWorkMode,btnExit];
       const idx=items.indexOf(document.activeElement);
       if(e.key==='ArrowDown'){ e.preventDefault(); e.stopPropagation(); items[(idx+1+items.length)%items.length].focus(); }
       else if(e.key==='ArrowUp'){ e.preventDefault(); e.stopPropagation(); items[(idx-1+items.length)%items.length].focus(); }
@@ -7263,7 +7325,7 @@ const AdmiraPlayerContextMenu=(function(){
   },true);
   window.addEventListener('blur',close);
   window.addEventListener('resize',close);
-  return { open, close, paint, isOpen, clamp: clampCtxMenuPos, toggleMute, togglePause, exitPlayer };
+  return { open, close, paint, isOpen, clamp: clampCtxMenuPos, toggleMute, togglePause, exitWorkMode, exitPlayer };
 })();
 window.AdmiraPlayerContextMenu=AdmiraPlayerContextMenu;
 
