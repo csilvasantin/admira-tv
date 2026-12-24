@@ -4,6 +4,9 @@
     "Sello de versión con novedades al pasar el ratón",
     "Marca NUEVO cuando hay una versión que aún no has visto"
   ],
+  "v.24.12.2026.r3.10:46": [
+    "En antena ahora: acceso compatible con navegadores que conservan el login anterior en caché."
+  ],
   "v.24.12.2026.r2.10:41": [
     "En antena ahora: emisión real de la red con login, ES/EN y actualización automática."
   ],
