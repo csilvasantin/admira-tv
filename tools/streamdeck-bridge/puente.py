@@ -7,11 +7,20 @@
 # lee reposo.json junto a este fichero (lo escribe quien detecta el salvapantallas) y anade la pieza en emision.
 # Sin reposo.json no manda nada nuevo. Contrato: admira.store admira-xp/docs/objeto-stream-deck.md (Senal de reposo).
 # Parar: schtasks /End /TN AdmiraStreamDeckBridge  ·  desactivar: schtasks /Change /TN AdmiraStreamDeckBridge /DISABLE
-import os, json, time, glob, base64, hashlib, io, urllib.request, sys, re
-from PIL import Image, ImageDraw, ImageFont
+# Desde el 23-dic-2026 (encargo #8378): publica SIEMPRE las 32 teclas de la vista (tambien en REPOSO) con categoria (a),
+# «solo local» (l) y etiqueta de estado (e); resuelve la pagina con respaldo (Current -> Default -> primera) y ejecuta la
+# cola de admira.store (gemelo virtual = mismas funciones que el XL fisico). Logica pura en puente_cola.py.
+# El numero de serie ya no esta en el codigo: se lee de puente.json {"serial": "..."} o ADMIRA_SD_SERIAL (si no, no se manda).
+import os, json, time, glob, base64, hashlib, io, urllib.request, sys, re, threading
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:   # los tests de logica corren sin Pillow; en el 01 Pillow esta instalado
+    Image = ImageDraw = ImageFont = None
+import puente_cola as pc
 
 API = 'https://www.admira.store/objeto/stream-deck/api/face'
-SERIAL = 'CL37J1A02733'
+CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'puente.json')
+WEB_DIR = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'AdmiraStreamDeck')
 COLS, ROWS, K = 8, 4, 128
 KEY_PX = 96  # tamano real de la LCD del XL: las fuentes del perfil se escalan de 96 a 128
 FAN_CFG = os.path.expanduser(r'~\admira-tv\tools\player-ventiladores\config.json')
@@ -37,6 +46,15 @@ def clave():
 
 def jload(p): return json.load(open(p, encoding='utf-8-sig'))
 
+def config():
+    try: return jload(CONFIG)
+    except Exception: return {}
+
+def serial():
+    """Serie del XL desde ADMIRA_SD_SERIAL o puente.json (privado: la nube lo guarda y no lo expone). None = no se manda."""
+    v = (os.environ.get('ADMIRA_SD_SERIAL') or str(config().get('serial') or '')).strip()
+    return v[:40] or None
+
 def perfil():
     best = None
     for d in glob.glob(os.path.join(PROFILES, '*.sdProfile')):
@@ -47,16 +65,25 @@ def perfil():
         dev = man.get('Device', {}) or {}
         score = (2 if 'FF088C93' in d.upper() else 0) + (1 if str(dev.get('Model','')).find('20GAT') >= 0 else 0)
         if best is None or score > best[0]: best = (score, d, man)
+    if best is None: raise RuntimeError('sin perfiles Elgato en ProfilesV3')
     return best[1], best[2]
 
+_fuente_pagina = {'v': None}
 def pagina(d, man):
-    cur = (man.get('Pages') or {}).get('Current') or ''
-    for c in [cur, cur.upper(), cur.lower()]:
-        pd = os.path.join(d, 'Profiles', c)
-        if os.path.isdir(pd): return cur, pd
-    for pd in glob.glob(os.path.join(d, 'Profiles', '*')):
-        if os.path.basename(pd).lower() == cur.lower(): return cur, pd
-    return cur, None
+    """(pageId, dir). Respaldo si Pages.Current no resuelve: Pages.Default, la primera de Pages.Pages o cualquiera.
+    Registra en el log cada cambio de respaldo (antes devolvia None y el puente publicaba keyCount 0)."""
+    pid, pd, fuente = pc.resolver_pagina(d, man)
+    if fuente != _fuente_pagina['v']:
+        cur = (man.get('Pages') or {}).get('Current') or ''
+        log('pagina: %s (Current=%s -> %s)' % (fuente or 'NINGUNA', cur[:40] or '-', pid[:40] if pid else '-'))
+        _fuente_pagina['v'] = fuente
+    return pid, pd
+
+def fisica():
+    """Para el ejecutor: (perfil_dir, manifest, pageId, page_dir, pages)."""
+    d, man = perfil()
+    pid, pd = pagina(d, man)
+    return d, man, pid, pd, (man.get('Pages') or {}).get('Pages') or []
 
 _fuentes = {}
 def fuente(familia, estilo, px):
@@ -113,27 +140,26 @@ def pintar_titulo(tile, st):
 
 def recorta(s, n=80): return re.sub(r'\s+', ' ', str(s or '')).strip()[:n]
 
+VISTA = pc.Vista()
+
 def atlas():
+    """Cara (PNG 8x4) + ficha de la vista que ve el gemelo: la pagina fisica o, tras abrir una carpeta desde el
+    gemelo, la carpeta virtual (vista='virtual', caduca a los 60 s sin uso)."""
     d, man = perfil()
-    pid, pd = pagina(d, man)
+    pid_fis, pd_fis = pagina(d, man)
     paginas = (man.get('Pages') or {}).get('Pages') or []
+    v = VISTA.actual()
+    pid, pd = (v['pageId'], v['dir']) if v else (pid_fis, pd_fis)
     img = Image.new('RGB', (COLS * K, ROWS * K), (5, 7, 12))
-    n = 0; teclas = {}; nombre_pagina = ''; carpeta = False
+    n = 0; acts = {}; nombre_pagina = ''; carpeta = bool(v and v.get('folder'))
     if pd:
-        pm = jload(os.path.join(pd, 'manifest.json'))
-        nombre_pagina = recorta(pm.get('Name'), 60)
-        acts = ((pm.get('Controllers') or [{}])[0].get('Actions') or {})
+        acts, nombre_pagina = pc.leer_acciones(pd)
         for pos, a in acts.items():
-            try: col, row = [int(x) for x in pos.split(',')]
-            except Exception: continue
-            if not (0 <= col < COLS and 0 <= row < ROWS): continue
+            col, row = [int(x) for x in pos.split(',')]
             st = a.get('States') or [{}]
             idx = min(int(a.get('State', 0) or 0), len(st) - 1) if st else 0
             s = st[idx] if st else {}
-            uuid = str(a.get('UUID') or '')
-            if uuid == PREFIJO + 'profile.backtoparent': carpeta = True
-            teclas[pos] = {'n': recorta(a.get('Name'), 40), 'u': recorta(uuid[len(PREFIJO):] if uuid.startswith(PREFIJO) else uuid, 60),
-                           't': recorta(s.get('Title'), 80), 's': len(st), 'i': idx}
+            if str(a.get('UUID') or '') == PREFIJO + 'profile.backtoparent': carpeta = True
             rel = s.get('Image') or ''
             p = os.path.join(pd, rel.replace('/', os.sep)) if rel else ''
             tile = Image.new('RGBA', (K, K), (0, 0, 0, 255))
@@ -144,10 +170,14 @@ def atlas():
             try: pintar_titulo(tile, s)
             except Exception as e: log('titulo %s %s' % (pos, e))
             img.paste(tile.convert('RGB'), (col * K, row * K)); n += 1
+    if v: nombre_pagina = v.get('nombre') or nombre_pagina
     b = io.BytesIO(); img.save(b, 'PNG', optimize=True)
+    lista = (v.get('pages') if v and v.get('pages') else paginas)
+    idx = v.get('pageIndex', -1) if v else (paginas.index(pid) if pid in paginas else -1)
     meta = {'pageId': pid, 'pageName': nombre_pagina, 'profileName': recorta(man.get('Name'), 60),
-            'pages': len(paginas), 'pageIndex': (paginas.index(pid) if pid in paginas else -1), 'folder': carpeta, 'keys': teclas}
-    return b.getvalue(), meta, n
+            'pages': len(lista), 'pageIndex': idx, 'folder': carpeta, 'vista': 'virtual' if v else 'fisica',
+            'keys': pc.fichas_32(acts)}
+    return b.getvalue(), meta, n, {'pageId': pid_fis, 'dir': pd_fis, 'virtual': bool(v), 'acciones': acts if not v else None}
 
 _playlist = {'at': 0, 'items': None, 'name': '', 'rev': None}
 def playlist():
@@ -196,27 +226,74 @@ def post(body, key):
         headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'User-Agent': 'admira-streamdeck-bridge'})
     with urllib.request.urlopen(r, timeout=10) as x: return x.status
 
+def escribir_web(png, meta, rep, fis):
+    """web-state.json + web-face.png en %LOCALAPPDATA%\\AdmiraStreamDeck para control-web.js del plugin (127.0.0.1:18742).
+    Solo la pagina fisica (el plugin pulsa en el deck real). APAGADO por defecto (#8378): en el 01 ya hay un escritor local
+    sin subir al repo; se enciende con puente.json {"webState": true} cuando se compruebe que este lo sustituye."""
+    if not WEB_DIR or config().get('webState') is not True or not fis.get('dir'): return
+    os.makedirs(WEB_DIR, exist_ok=True)
+    ruta = os.path.join(WEB_DIR, 'web-state.json')
+    if fis.get('virtual'):   # el gemelo mira una carpeta virtual: se mantiene viva la ultima ficha fisica
+        try: est = pc.jload(ruta)
+        except Exception: return
+        est.update(actualizado=int(time.time() * 1000), reposo=(rep or {}).get('estado') == 'reposo')
+        with open(ruta + '.tmp', 'w', encoding='utf-8') as f: json.dump(est, f, ensure_ascii=False)
+        os.replace(ruta + '.tmp', ruta); return
+    fh = hashlib.sha256(png).hexdigest()
+    cara = os.path.join(WEB_DIR, 'web-face.png')
+    try: actual = hashlib.sha256(open(cara, 'rb').read()).hexdigest()
+    except OSError: actual = None
+    if actual != fh:
+        with open(cara + '.tmp', 'wb') as f: f.write(png)
+        os.replace(cara + '.tmp', cara)
+    vivas, pag, _ = pc.leer_vivas()
+    acts = fis.get('acciones') or {}
+    revision = hashlib.sha256((fh + json.dumps(meta['keys'], sort_keys=True) + str(pag)).encode()).hexdigest()[:16]
+    est = pc.estado_web(acts, meta['keys'], fh, revision, (rep or {}).get('estado') == 'reposo', meta['pageName'],
+                        vivas, pag, int(time.time() * 1000))
+    with open(ruta + '.tmp', 'w', encoding='utf-8') as f: json.dump(est, f, ensure_ascii=False)
+    os.replace(ruta + '.tmp', ruta)
+
+def estado_reposo():
+    """'reposo' | 'activo' | None, para despertar."""
+    r = senal_reposo()
+    return (r or {}).get('estado')
+
+def arrancar_cola(key):
+    """Hilo del ejecutor de la cola (gemelo -> admira.store -> este puente). Mismo Bearer que la cara."""
+    eje = pc.Ejecutor(fisica, vista=VISTA, log=log, secretos=lambda: (key, pc.secreto_4751() or ''),
+                      reposo=estado_reposo, perfiles=PROFILES, dir_previos=os.path.dirname(os.path.abspath(__file__)))
+    t = threading.Thread(target=pc.bucle_cola, args=(lambda: key, eje, log), name='cola', daemon=True)
+    t.start(); return t
+
 def main():
     key = clave(); last = None; once = '--once' in sys.argv; ultimo_reposo = None
     if '--png' in sys.argv:  # prueba local: guarda el atlas y la ficha sin subir nada
-        png, meta, n = atlas(); salida = sys.argv[sys.argv.index('--png') + 1]
+        png, meta, n, _ = atlas(); salida = sys.argv[sys.argv.index('--png') + 1]
         open(salida, 'wb').write(png); open(salida + '.json', 'w', encoding='utf-8').write(json.dumps(meta, ensure_ascii=False, indent=1))
         print('atlas %d teclas -> %s' % (n, salida)); return
     log('arranque')
+    if not once and '--sin-cola' not in sys.argv: arrancar_cola(key)
+    sn = serial()
     while True:
         try:
-            png, meta, n = atlas()
+            png, meta, n, fis = atlas()
             h = hashlib.sha256(png + json.dumps(meta, sort_keys=True).encode()).hexdigest()
-            body = {'serial': SERIAL, 'at': int(time.time() * 1000), 'pageId': meta['pageId'], 'keyCount': n}
-            if h != last: body['facePngBase64'] = base64.b64encode(png).decode(); body.update(meta)
+            body = {'at': int(time.time() * 1000), 'pageId': meta['pageId'], 'keyCount': n}
+            if sn: body['serial'] = sn
+            # Las 32 teclas y la vista viajan SIEMPRE (tambien en reposo); el PNG solo cuando cambia.
+            body.update(meta)
+            if h != last: body['facePngBase64'] = base64.b64encode(png).decode()
             rep = senal_reposo()
             if rep is not None: body['reposo'] = rep
             if (rep or {}).get('estado') != ultimo_reposo:
                 ultimo_reposo = (rep or {}).get('estado'); log('reposo %s pieza=%s' % (ultimo_reposo, ((rep or {}).get('pieza') or {}).get('title')))
+            try: escribir_web(png, meta, rep, fis)
+            except Exception as e: log('web-state %s' % str(e)[:120])
             st = post(body, key)
-            if h != last: log('cara nueva page=%s teclas=%d bytes=%d http=%d' % (meta['pageId'], n, len(png), st)); last = h
+            if h != last: log('cara nueva page=%s vista=%s teclas=%d bytes=%d http=%d' % (meta['pageId'], meta['vista'], n, len(png), st)); last = h
         except Exception as e:
-            log('error %s' % str(e)[:200]); last = None
+            log('error %s' % pc.limpia(e, 200, (key,))); last = None
         if once: break
         time.sleep(2.5)
 
