@@ -3132,12 +3132,18 @@ async function cacheOpen(){ if(_cache!==null) return _cache; try{ _cache=await c
 // igual que los embeds y el /direct.
 function cacheable(it){ return !!(it&&it.url&&/^https?:/i.test(it.url)) && KIND[it&&it.type]!=='interactive'; }
 // Descarga la pieza con progreso (stream + content-length) y la guarda en la cache.
+const FETCH_CACHE_CONNECT_MS=25000, FETCH_CACHE_STALL_MS=30000, FETCH_CACHE_MAX_MS=180000;
 async function fetchToCache(it){
   const c=await cacheOpen(); if(!c||!cacheable(it)) return false;
+  const ctl=new AbortController();
+  let stallT=null, maxT=setTimeout(()=>{ try{ ctl.abort(); }catch(_){} }, FETCH_CACHE_MAX_MS);
+  const bump=(ms)=>{ if(stallT) clearTimeout(stallT); stallT=setTimeout(()=>{ try{ ctl.abort(); }catch(_){} }, ms); };
+  bump(FETCH_CACHE_CONNECT_MS);
   try{
     if(await c.match(it.url)){ _ready.add(it.id); queueTechnicalAnalysis(it); return true; }
-    const resp=await fetch(it.url,{mode:'cors',cache:'no-store'});
+    const resp=await fetch(it.url,{mode:'cors',cache:'no-store',signal:ctl.signal});
     if(!resp||!resp.ok) return false;
+    bump(FETCH_CACHE_STALL_MS);
     if(!resp.body){ await c.put(it.url, resp.clone()); _ready.add(it.id); queueTechnicalAnalysis(it); return true; }
     const total=+(resp.headers.get('content-length')||0);
     if(await storageTight(total*1.1)){ await pruneCache(true);
@@ -3161,6 +3167,7 @@ async function fetchToCache(it){
       streamed=true;
       const reader=toCount.getReader(); let recv=0;
       const progressP=(async()=>{ for(;;){ const {done,value}=await reader.read(); if(done) break;
+        bump(FETCH_CACHE_STALL_MS);
         recv+=value.length; _cBytes+=value.length;
         if(total){ _dl.set(it.id, Math.min(99, Math.round(recv/total*100))); cacheReportThrottled(); if(_coldWaiting && Date.now()-_coldTickT>250) coldTick(); } } })();
       const putP=c.put(it.url, putResp);
@@ -3169,9 +3176,12 @@ async function fetchToCache(it){
     }catch(err){
       if(streamed) throw err;   // fallo real de red/disco: al catch exterior, como siempre
       // WebKit sin Response(stream): camino bufferizado de siempre (re-fetch: el body original quedó locked por el tee)
-      const r2=await fetch(it.url,{mode:'cors',cache:'no-store'}); if(!r2||!r2.ok) throw err;
+      bump(FETCH_CACHE_CONNECT_MS);
+      const r2=await fetch(it.url,{mode:'cors',cache:'no-store',signal:ctl.signal}); if(!r2||!r2.ok) throw err;
+      bump(FETCH_CACHE_STALL_MS);
       const reader=r2.body.getReader(); const chunks=[]; let recv=0;
       for(;;){ const {done,value}=await reader.read(); if(done) break;
+        bump(FETCH_CACHE_STALL_MS);
         chunks.push(value); recv+=value.length; _cBytes+=value.length;
         if(total){ _dl.set(it.id, Math.min(99, Math.round(recv/total*100))); cacheReportThrottled(); if(_coldWaiting && Date.now()-_coldTickT>250) coldTick(); } }
       const blob=new Blob(chunks,{type:ct});
@@ -3184,6 +3194,7 @@ async function fetchToCache(it){
     if(quota&&!it._quotaRetry){ it._quotaRetry=true; try{ await pruneCache(true); }catch(__){} return fetchToCache(it); }
     if(quota){ _streamOnly.add(it.id); try{ maybeResumeCold(); }catch(__){} }   // no cabe: se emite online
     return false; }
+  finally{ if(stallT) clearTimeout(stallT); if(maxT) clearTimeout(maxT); }
 }
 // URL reproducible desde la cache (objectURL) o null si la pieza aún no está bajada.
 async function cachedSrc(it){
@@ -3315,9 +3326,16 @@ function fastSwapCheck(){
   _fastSwapId=null; _coldWaiting=false; _warmWaiting=false; try{ dlLine(null); }catch(_){}
   try{ play(idx); }catch(_){} return true;
 }
+let _coldRetryTimer=null;
 async function precacheLoop(){ if(_precaching) return; _precaching=true;
   try{ while(_precQ.length){ const it=_precQ.shift(); if(!it||_ready.has(it.id)||!cacheable(it)) continue; await fetchToCache(it); cacheReport(); if(_fastSwapId&&String(it.id)===_fastSwapId) fastSwapCheck(); maybeResumeCold(); if(_coldWaiting) coldTick(); } }
-  finally{ _precaching=false; try{ await pruneCache(); }catch(_){} cacheReport(); if(_coldWaiting) coldTick(); }
+  finally{ _precaching=false; try{ await pruneCache(); }catch(_){} cacheReport();
+    if(_coldWaiting){ coldTick();
+      if(!cacheReadyInPlaylist()&&!_precQ.length&&!_dl.size&&!_coldRetryTimer){
+        _coldRetryTimer=setTimeout(()=>{ _coldRetryTimer=null; if(_coldWaiting&&!cacheReadyInPlaylist()&&!_precaching) schedulePrecache(); }, 10000);
+      }
+    }
+  }
 }
 // INVENTARIO HEREDADO (r59): lo que quedó en disco de un arranque anterior cuenta desde el
 // primer segundo. Antes _ready nacía vacío y solo se rellenaba al pasar la cola de
@@ -3339,6 +3357,7 @@ function schedulePrecache(){
     for(const it of head){ if(cacheable(it)&&!_ready.has(it.id)&&!qids.has(it.id)){ _precQ.push(it); qids.add(it.id); } }
     if(_precQ.length) precacheLoop();
     if(adopted) cacheReport();   // el mando ve el inventario real sin esperar a la cola
+    if(adopted&&_coldWaiting) maybeResumeCold();   // sale de «descargando» si ya está en disco
     cacheBadge();
   }).catch(()=>{});
 }

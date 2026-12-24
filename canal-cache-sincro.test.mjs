@@ -37,3 +37,15 @@ test('lo que ya está en disco se adopta al arrancar: cada pieza se baja UNA sol
   // Una descarga nueva entra en el inventario memorizado.
   assert.match(canal, /_ready\.add\(it\.id\); if\(_diskUrls\) _diskUrls\.add\(it\.url\);/);
 });
+
+test('fetchToCache tiene timeout de conexión/estancamiento y schedulePrecache sale de descargando al adoptar disco', () => {
+  const ftc = functionSource(canal, 'fetchToCache');
+  assert.match(ftc, /new AbortController\(\)/);
+  assert.match(ftc, /signal:ctl\.signal/);
+  assert.match(ftc, /bump\(FETCH_CACHE_STALL_MS\)/);
+  assert.match(ftc, /finally\{ if\(stallT\) clearTimeout\(stallT\); if\(maxT\) clearTimeout\(maxT\); \}/);
+  const sched = functionSource(canal, 'schedulePrecache');
+  assert.match(sched, /if\(adopted&&_coldWaiting\) maybeResumeCold\(\)/);
+  const loop = functionSource(canal, 'precacheLoop');
+  assert.match(loop, /_coldRetryTimer/);
+});
