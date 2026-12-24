@@ -28,7 +28,7 @@ test('anonymous entry, index aliases and assets return only the existing login s
     const result=await onRequest({request:request(path,{cookie:false}),env:{},next:never});
     assert.equal(result.status,401);privateHeaders(result);
     const html=await result.text();
-    assert.match(html,/data-auth-server-session/);assert.match(html,/\/auth-gate\.js/);
+    assert.match(html,/data-auth-server-session/);assert.match(html,/src="\/auth-gate\.js\?v=en-antena-8391"/);
     assert.doesNotMatch(html,/airNowChannels|Actual broadcast|starbucks|source_screen|stock\.admira/i);
     assert.equal(result.headers.get('Location'),null);
   }
