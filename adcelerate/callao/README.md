@@ -49,6 +49,8 @@ Referencia sobre las dos fachadas de Cines Callao: [Callao City Lights](https://
 
 El Stock consultado el 21-dic sólo contiene playlists específicas para ECI y Fnac. Al preparar la integración, las siete caras restantes estaban sin contenido. Desde la importación por los nuevos hashtags, cada cara de Palacio recibe su contenido específico o el común cuando falta el específico; si no hay piezas muestran «Sin contenido asignado»; esta integración no crea ni modifica piezas del Stock.
 
+La [plantilla editorial de CallaoCityLight 4D](planificacion/README.md) prepara formatos y un ejemplo de programación para esas siete caras, agrupadas en cinco hashtags. Es un borrador sin activación, coordinado con el catálogo de formatos de Studio; el visor no lo carga.
+
 Pruebas: `node --test adcelerate/callao/tests/*.test.cjs` y las pruebas compartidas de StreetWalk/ScreenPlayer. Verificación visual en admira.tv, 21-dic-2026: las nueve superficies encajan en sus fachadas; las visitas cambian al panorama correcto; el lateral este muestra marzo de 2022 y el resto mayo de 2025; ECI y Fnac reproducen y avanzan sus vídeos (cartela del local → contenido de PortAventura). El dominio local no está autorizado por la clave compartida.
 
 Retornos comprobados dentro del historial de Webmaster: `vuelta-tv-pre-callao-google-maps-20261221` (a3c34cc, admira.tv anterior) y `vuelta-r726-pre-callao-plaza-real-20261221` (a762131, Win95 anterior).
