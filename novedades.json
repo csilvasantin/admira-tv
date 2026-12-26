@@ -387,5 +387,8 @@
   "v.23.12.2026.r6.22:12": [
     "Estado compartido y alerta por dispositivo con login y ES/EN.",
     "El canal operativo valida el permiso del player y publica su progreso real."
+  ],
+  "v.26.12.2026.r1.22:19": [
+    "Muro XpaceOS (/api/wall?group=xpaceos) y receptor Sincro/Extendido en vivo para los 3 teléfonos (iPhone 14 Pro Max, iPhone Duo y Fold 8)"
   ]
 }
