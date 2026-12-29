@@ -62,3 +62,17 @@ test("version.json público sin nombre de máquina", () => {
   const plantilla = sh.split("\n").find((l) => l.includes("{version:$version"));
   assert.ok(plantilla && !/machine/.test(plantilla), plantilla);
 });
+
+// Demos protegidas (Carlos, 29-12-2026): todas las demos de admira.tv piden sesión.
+test("demos de admira.tv detrás del login", async () => {
+  const demos = ["/adcelerate/demo", "/adcelerate/demo/", "/adcelerate/demo/best/", "/adcelerate/demo/best/street-walk.js",
+    "/adcelerate/demo/best-caixa/scan", "/adcelerate/simulador/", "/adcelerate/callao/", "/adcelerate/callao/surfaces.js",
+    "/demo/contexto/", "/galleon-twin/", "/galleon-twin/twin.mjs", "/xpaceos/", "/admiraxperience/"];
+  for (const p of demos) {
+    assert.ok(panelDe(p), p);
+    const r = await guardaPanel(req(p), env(null));
+    assert.equal(r && r.status, 401, p);
+  }
+  for (const p of ["/adcelerate/", "/adcelerate/mando/", "/galleon", "/galleon.html", "/creel/", "/noir/", "/demos/", "/xpaceosx/"]) assert.equal(panelDe(p), null, p);
+  assert.equal(await guardaPanel(req("/adcelerate/demo/", { cookie: COOKIE }), env({ email: "a@b.c", expiresAt: FUTURO })), null);
+});

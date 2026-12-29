@@ -14,7 +14,13 @@ const PANELES = new Set([
   "playlists", "emision", "programacion/sombra",
 ]);
 // Árbol completo (página + .mjs/.css): el analizador Xtore no puede ir sin login.
-const PREFIJOS_PANEL = Object.freeze(["videoanalytics/xtore"]);
+const PREFIJOS_PANEL = Object.freeze([
+  "videoanalytics/xtore",
+  // Todas las demos detrás del login (Carlos, 29-12-2026: «hay que proteger todas las demos» · «si todas las demos
+  // detrás del login y fuera de sitemaps»): gemelo y recorridos de ADcelerate, simulador del kiosko, gemelo de
+  // Callao, demo de marca y proyecto, gemelo Galleon, XpaceOS en admira.tv y AdmiraXperience, con sus ficheros.
+  "adcelerate/demo", "adcelerate/simulador", "adcelerate/callao", "demo", "galleon-twin", "xpaceos", "admiraxperience",
+]);
 
 /** «/cms/calendar/index.html» → «cms/calendar»; null si no es la página de un panel. */
 export function panelDe(pathname) {
