@@ -1,0 +1,452 @@
+{
+  "mission": "FLT-103071",
+  "assignments": [
+    8548,
+    8550
+  ],
+  "status": "provisional-session-required",
+  "source": {
+    "kind": "index-recovered-from-8548",
+    "sha256": "a53e8bf758dfebf281c8385c6650c2f08edf25e341169e159cf8de506e38007a",
+    "items": 3186,
+    "note": "No equivale a inventario con sesión autorizada de navegador. Stock respondió 401 Google en headless local y en el contexto headless existente de Mac Studio."
+  },
+  "validation": {
+    "videosDownloadedAndFrameSampled": 14,
+    "frameSamplesPerVideo": 4,
+    "fullPlaybackReviewed": false,
+    "cortinillaApproval": false,
+    "stockMetadataModified": false,
+    "sampledStockIds": [
+      "1788604286709-mwo7im",
+      "1790318321022-kqqkvj",
+      "1792097814486-3knbt7",
+      "1792097829713-w3f8u2",
+      "1792146170703-l1rw70",
+      "1792146250334-aj2445",
+      "1792146297866-d7kpt2",
+      "1792146316899-cy18dz",
+      "1792146332712-gm3b6x",
+      "1792146348001-8ewuf2",
+      "1792604778928-pk035m",
+      "1792604795452-61e27p",
+      "1792701048324-eywxf8",
+      "1795284039869-796gjh"
+    ],
+    "additionalCandidateNote": "1795284039869-796gjh: demo de precios con voz examinada como alternativa; no sustituye al creador de locuciones y música."
+  },
+  "solutions": [
+    {
+      "slug": "admira-studio",
+      "status": "existing",
+      "stockId": "1792701048324-eywxf8",
+      "note": "Demo de lanzamiento con piezas creadas; tarjeta de marca observada. No sustituye a un recorrido de la interfaz.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "locuciones-musica",
+      "status": "candidate",
+      "stockId": "1792146332712-gm3b6x",
+      "note": "Demo visual de controles de locución del gemelo, sin audio; no demuestra generación de música ni altavoces físicos.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "imagenes-videos",
+      "status": "candidate",
+      "stockId": "1792701048324-eywxf8",
+      "note": "La pieza de lanzamiento muestra creatividades; falta un recorrido específico del creador.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "adaptador-formatos",
+      "status": "candidate",
+      "stockId": "1792097829713-w3f8u2",
+      "note": "Salida horizontal con pareja vertical 1792097814486-3knbt7; falta recorrido del adaptador.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "admira-store",
+      "status": "existing",
+      "stockId": "1792701048324-eywxf8",
+      "note": "Misma demo de lanzamiento publicada: creación y emisión. No acredita todas las funciones de Store.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "circuitos",
+      "status": "candidate",
+      "stockId": "1788604286709-mwo7im",
+      "note": "Minitutorial de comparación de circuitos en Clear Channel; caso relacionado, no gestión de circuitos de Store.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "inventario-espacios",
+      "status": "candidate",
+      "stockId": "1792604778928-pk035m",
+      "note": "Propuesta comercial con circuitos y cifras; falta demostración del backoffice de inventario.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "xperiencias",
+      "status": "candidate",
+      "stockId": "1792146348001-8ewuf2",
+      "note": "Regla contextual de agua en el gemelo; interacción visual, sin comprobar dispositivos físicos.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "admira-tv",
+      "status": "candidate",
+      "stockId": "1792146170703-l1rw70",
+      "note": "Mural del gemelo con coordinación visual; sincronización de pantallas físicas no verificada.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "digitalsignage",
+      "status": "existing-legacy",
+      "stockId": null,
+      "note": "Vídeo público existente /apps/video/digitalsignage.mp4. No se ha identificado su ficha Stock ni cortinilla. Candidato relacionado: 1792146170703-l1rw70.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "hilo-musical",
+      "status": "candidate",
+      "stockId": "1792146297866-d7kpt2",
+      "note": "Controles del hilo musical en el gemelo. Grabación sin audio; no verifica sonido físico ni licencias.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "turnos",
+      "status": "candidate",
+      "stockId": "1792146250334-aj2445",
+      "note": "Flujo real de interfaz con pedido simulado y sin cobro. Falta validar cortinilla Admira.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "admira-app",
+      "status": "gap",
+      "stockId": null,
+      "note": "No se encontró demo específica de coordinación en el índice recuperado. Pendiente comprobar colección autorizada.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "direccion-proyecto",
+      "status": "gap",
+      "stockId": null,
+      "note": "No se encontró demo específica de dirección de proyectos en el índice recuperado.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "instalacion-mantenimiento",
+      "status": "gap",
+      "stockId": null,
+      "note": "No se encontró demo específica de instalación y mantenimiento en el índice recuperado.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "incidencias",
+      "status": "gap",
+      "stockId": null,
+      "note": "No se encontró demo específica de gestión de incidencias en el índice recuperado.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "admira-biz",
+      "status": "existing",
+      "stockId": "1792604778928-pk035m",
+      "note": "Demo comercial con Admirito; variante EN 1792604795452-61e27p. Recorrido de propuesta, sin reserva ni pago.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "dooh",
+      "status": "candidate",
+      "stockId": "1792604778928-pk035m",
+      "note": "Caso comercial de publicidad en pantallas; no acredita el conjunto del módulo DooH.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "retail-media",
+      "status": "candidate",
+      "stockId": "1790318321022-kqqkvj",
+      "note": "Pieza de prueba de RetailMedia en Alcampo, no un recorrido de venta de espacio. Falta demo funcional y cortinilla verificada.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    },
+    {
+      "slug": "venta-asistida",
+      "status": "candidate",
+      "stockId": "1792146316899-cy18dz",
+      "note": "Flujo visual de pedido en quiosco; pedido simulado y sin cobro. Falta cortinilla verificada.",
+      "browserSessionVerified": false,
+      "approvedForReplacement": false
+    }
+  ],
+  "stockAssets": [
+    {
+      "id": "1792701048324-eywxf8",
+      "title": "Un prompt. Una tienda. · demo de lanzamiento · admira.studio crea, admira.store emite · v2",
+      "comment": "Demo de 53 s montada por Neo (MacStudio) el 22-oct-2026 con piezas del Stock de Starbucks Gran de Gràcia 51 y la voz de Admirito. #demo #lanzamiento",
+      "tags": [
+        "demo",
+        "lanzamiento",
+        "admira.studio",
+        "admira.store",
+        "starbucks",
+        "2026",
+        "good",
+        "horizontal",
+        "landscape"
+      ],
+      "url": "https://stock.admira.store/stock/1792701048324-eywxf8/asset.mp4?v=7923268",
+      "size": 7923268,
+      "contentHash": "becff235631c9d3770b06a2543450ba3977a5443320b579292c172349c160899"
+    },
+    {
+      "id": "1792146332712-gm3b6x",
+      "title": "Alsea · Passeig de Gràcia 103 · Locuciones · demo subtitulada",
+      "comment": "Captura real del navegador, con muestreo de pantalla, con subtítulos incrustados. Sin audio. Demostración del gemelo digital; sincronización y altavoces físicos no verificados.",
+      "tags": [
+        "alsea-demo",
+        "demo-subtitulada",
+        "starbucks-bcn",
+        "best",
+        "horizontal",
+        "landscape"
+      ],
+      "url": "https://stock.admira.store/stock/1792146332712-gm3b6x/asset.mp4?v=1924774",
+      "size": 1924774,
+      "contentHash": "d14c78733ef92c98c43b3e00a20ea553f2000fc4f23bb618b269b72fb6c2c04c"
+    },
+    {
+      "id": "1792097829713-w3f8u2",
+      "title": "AdmiraNeXT · Gran de Gràcia 51 · Las ideas cobran vida · Demo IA · landscape · landscape-screen · travel · r4",
+      "comment": "{\"schema\":\"pixeria.installation-campaign.v1\",\"campaign\":\"campaign-mva0lo5b\",\"revision\":4,\"contentLanguage\":\"es\",\"contentLanguages\":[\"es\"],\"installation\":\"landscape\",\"screen\":\"landscape-screen\",\"direction\":\"travel\"}",
+      "tags": [
+        "adaptación",
+        "animación",
+        "admiranext",
+        "campaign:campaign-mva0lo5b",
+        "installation:landscape",
+        "screen:landscape-screen",
+        "direction:travel",
+        "content-language:es",
+        "good",
+        "horizontal",
+        "landscape"
+      ],
+      "url": "https://stock.admira.store/stock/1792097829713-w3f8u2/asset.mp4?v=2263129",
+      "size": 2263129,
+      "contentHash": "d4f31e2cfbbf8b48c7d5cbc243e53349925848c8a0708f527b96057a93b15854"
+    },
+    {
+      "id": "1788604286709-mwo7im",
+      "title": "Clear Channel · Planificar campaña: compara y guarda tu plan",
+      "comment": "Minitutorial de la mejora publicada v.05.09.2026.r4.12:24. Planificar campaña → compara circuitos y presupuesto → guardar plan → preparar solicitud editable. Captura real de producción. Estimaciones sin reserva ni cobro. Misión Yokup 1211. Exportación del motor ADmira Motion por 225 fotogramas y montaje FFmpeg por fallo de MediaRecorder; base sonora, sin locución grabada.",
+      "tags": [
+        "tiktok",
+        "vertical",
+        "tutorial",
+        "clearchannel",
+        "best"
+      ],
+      "url": "https://stock.admira.store/stock/1788604286709-mwo7im/asset.mp4?v=2395207",
+      "size": 2395207,
+      "contentHash": null
+    },
+    {
+      "id": "1792604778928-pk035m",
+      "title": "Demo · Comercial (Admirito) en admira.biz, con la voz de Admirito",
+      "comment": "/demo comercial · /demo admira · Comercial, el Admirito con corbata, maletín y tarjeta de visita de la portada de admira.biz, con su voz (ElevenLabs): «Anunciarme aquí» en la ficha de Starbucks Paseo de Gràcia (ficha abierta al aterrizar, selector de circuito plegado), saludo con el local, brief dictado, propuesta con cifras dicha en voz alta y PDF con marca y mapa. Grabada el 21-10-2026 por NeoMacStudio (sustituye a la 1782).",
+      "tags": [
+        "demo",
+        "comercial",
+        "admira",
+        "2026",
+        "demo de producto",
+        "publicidad",
+        "marketing",
+        "negocio",
+        "ia",
+        "personajes",
+        "cómo se hace",
+        "tecnología",
+        "good",
+        "horizontal",
+        "landscape"
+      ],
+      "url": "https://stock.admira.store/stock/1792604778928-pk035m/asset.mp4?v=27135014",
+      "size": 27135014,
+      "contentHash": "0bef381492de97cec8795b4c3458a991d652bc670e34e0dad91627764c55c6a7"
+    },
+    {
+      "id": "1792146348001-8ewuf2",
+      "title": "Alsea · Passeig de Gràcia 103 · Regla contextual · agua · demo subtitulada",
+      "comment": "Captura real del navegador, con muestreo de pantalla, con subtítulos incrustados. Sin audio. Demostración del gemelo digital; sincronización y altavoces físicos no verificados.",
+      "tags": [
+        "alsea-demo",
+        "demo-subtitulada",
+        "starbucks-bcn",
+        "best",
+        "horizontal",
+        "landscape"
+      ],
+      "url": "https://stock.admira.store/stock/1792146348001-8ewuf2/asset.mp4?v=2421886",
+      "size": 2421886,
+      "contentHash": "d197587cedc9e971beb3b70caa34043a0ff7da2c27805e4879b673dd39f87c0a"
+    },
+    {
+      "id": "1792146170703-l1rw70",
+      "title": "Alsea · Passeig de Gràcia 103 · Mural de seis pantallas · coordinación SincroIA · demo subtitulada",
+      "comment": "Captura real del navegador, con muestreo de pantalla, con subtítulos incrustados. Sin audio. Demostración del gemelo digital; sincronización y altavoces físicos no verificados.",
+      "tags": [
+        "alsea-demo",
+        "demo-subtitulada",
+        "starbucks-bcn",
+        "best",
+        "horizontal",
+        "landscape"
+      ],
+      "url": "https://stock.admira.store/stock/1792146170703-l1rw70/asset.mp4?v=2566025",
+      "size": 2566025,
+      "contentHash": "d4210ac8ee4fadf25a053ac5968c68b73f38bf3c3d48c37a2890ec491c01bf5b"
+    },
+    {
+      "id": "1792146297866-d7kpt2",
+      "title": "Alsea · Passeig de Gràcia 103 · TPV · hilo musical · demo subtitulada",
+      "comment": "Captura real del navegador, con muestreo de pantalla, con subtítulos incrustados. Sin audio. Demostración del gemelo digital; sincronización y altavoces físicos no verificados.",
+      "tags": [
+        "alsea-demo",
+        "demo-subtitulada",
+        "starbucks-bcn",
+        "best",
+        "horizontal",
+        "landscape"
+      ],
+      "url": "https://stock.admira.store/stock/1792146297866-d7kpt2/asset.mp4?v=965201",
+      "size": 965201,
+      "contentHash": "527d026f6fc1ba3186e04bfdd85eb63508df0e1711e51fd00ee409d5c34d0be6"
+    },
+    {
+      "id": "1792146250334-aj2445",
+      "title": "Alsea · Passeig de Gràcia 103 · iPad · gestión de colas · demo subtitulada",
+      "comment": "Captura real del navegador, con muestreo de pantalla, con subtítulos incrustados. Sin audio. Demostración del gemelo digital; sincronización y altavoces físicos no verificados. Pedido simulado, sin cobro real.",
+      "tags": [
+        "alsea-demo",
+        "demo-subtitulada",
+        "starbucks-bcn",
+        "best",
+        "horizontal",
+        "landscape"
+      ],
+      "url": "https://stock.admira.store/stock/1792146250334-aj2445/asset.mp4?v=1287696",
+      "size": 1287696,
+      "contentHash": "b71477387532db96fd2c8982d2dd1abf19ea09dc7eed4df6be49bd5b19b7ac08"
+    },
+    {
+      "id": "1790318321022-kqqkvj",
+      "title": "RetailMedia 10s · Alcampo demo",
+      "comment": "circuito prueba · MP4 H.264 · tag ainimation · no JSON/XPL",
+      "tags": [
+        "ainimation",
+        "prueba",
+        "good"
+      ],
+      "url": "https://stock.admira.store/stock/1790318321022-kqqkvj/asset.mp4?v=2208687",
+      "size": 2208687,
+      "contentHash": "2ccb0540dffdc0891f5373bef9e14df3c55860bc5213698739f0068df6141045"
+    },
+    {
+      "id": "1792146316899-cy18dz",
+      "title": "Alsea · Passeig de Gràcia 103 · Kiosko · pedido · demo subtitulada",
+      "comment": "Captura real del navegador, con muestreo de pantalla, con subtítulos incrustados. Sin audio. Demostración del gemelo digital; sincronización y altavoces físicos no verificados. Pedido simulado, sin cobro real.",
+      "tags": [
+        "alsea-demo",
+        "demo-subtitulada",
+        "starbucks-bcn",
+        "best",
+        "horizontal",
+        "landscape"
+      ],
+      "url": "https://stock.admira.store/stock/1792146316899-cy18dz/asset.mp4?v=1582724",
+      "size": 1582724,
+      "contentHash": "8670df434ccf360a37e8f23a6f600fc654c27f7bb2703dfb1eac10a9a0d4ec24"
+    },
+    {
+      "id": "1792604795452-61e27p",
+      "title": "Demo · Commercial (Admirito) on admira.biz, in English, with Admirito's voice",
+      "comment": "/demo comercial · /demo admira · /demo english · Commercial, the Admirito with a tie, briefcase and business card on the admira.biz home page, speaking English (ElevenLabs): «Advertise here» on the Starbucks Paseo de Gràcia card (card opens on landing, circuit selector collapsed), greeting with the venue, dictated brief, proposal with figures spoken aloud and branded PDF with map. Recorded 21-10-2026 by NeoMacStudio (replaces 1783).",
+      "tags": [
+        "demo",
+        "comercial",
+        "admira",
+        "english",
+        "2026",
+        "publicidad",
+        "negocio",
+        "marketing",
+        "tecnología",
+        "presentación",
+        "good",
+        "horizontal",
+        "landscape"
+      ],
+      "url": "https://stock.admira.store/stock/1792604795452-61e27p/asset.mp4?v=25469907",
+      "size": 25469907,
+      "contentHash": "8cb3d9bfd82feb3de405e7448594bf8e76a1e4dd9cecfc404c93ea287e562047"
+    },
+    {
+      "id": "1792097814486-3knbt7",
+      "title": "AdmiraNeXT · Gran de Gràcia 51 · Las ideas cobran vida · Demo IA · portrait · portrait-screen · travel · r4",
+      "comment": "{\"schema\":\"pixeria.installation-campaign.v1\",\"campaign\":\"campaign-mva0lo5b\",\"revision\":4,\"contentLanguage\":\"es\",\"contentLanguages\":[\"es\"],\"installation\":\"portrait\",\"screen\":\"portrait-screen\",\"direction\":\"travel\"}",
+      "tags": [
+        "adaptación",
+        "animación",
+        "admiranext",
+        "campaign:campaign-mva0lo5b",
+        "installation:portrait",
+        "screen:portrait-screen",
+        "direction:travel",
+        "content-language:es",
+        "good",
+        "vertical",
+        "portrait"
+      ],
+      "url": "https://stock.admira.store/stock/1792097814486-3knbt7/asset.mp4?v=1837728",
+      "size": 1837728,
+      "contentHash": "a25355a6be2a1ec093ccc181056f7399e0f2faa80c4b3bedd9615a34be4ab140"
+    },
+    {
+      "id": "1795284039869-796gjh",
+      "title": "Admira-Studio-demo-precios-con-voz",
+      "comment": "Edición móvil de precios con voz en Admira Studio. El café con leche pasa de 3,50 € a 3,95 € y se regenera la locución.",
+      "tags": [
+        "demo",
+        "tutorial",
+        "good",
+        "vertical",
+        "portrait",
+        "idea",
+        "prioridad2"
+      ],
+      "url": "https://stock.admira.store/stock/1795284039869-796gjh/asset.mp4?v=2506803",
+      "size": 2506803,
+      "contentHash": "e512e577b16d96b68b871262c2c014e5fdf12137590d3644c374da3be10c75c8"
+    }
+  ]
+}

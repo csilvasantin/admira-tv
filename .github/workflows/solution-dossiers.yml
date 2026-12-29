@@ -1,0 +1,40 @@
+name: Fichas públicas ES y EN
+
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'assets/portada-idioma.js'
+      - 'functions/apps/**'
+      - 'public-apps.js'
+      - 'index.html'
+      - '_redirects'
+      - 'tools/gen-apps-grid.py'
+      - 'tools/gen-solution-dossiers.py'
+      - 'tools/test_solution_dossiers.py'
+      - 'tools/pdf-requirements.txt'
+      - 'solution-dossiers.test.mjs'
+      - 'pilares.test.mjs'
+      - 'portada-idioma.test.mjs'
+      - '.github/workflows/solution-dossiers.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r tools/pdf-requirements.txt
+      - run: python tools/gen-solution-dossiers.py --check
+      - run: python -m unittest discover -s tools -p test_solution_dossiers.py
+      - run: python tools/gen-apps-grid.py --check
+      - run: node --test public-showcase.test.mjs pilares.test.mjs portada-idioma.test.mjs solution-dossiers.test.mjs sella-versiones.test.mjs version-watch.test.mjs en-antena-login.test.mjs auth-redirect.test.mjs release-preflight.test.mjs

@@ -120,6 +120,21 @@ test('lo guardado (nv-lang, o la clave antigua admtv-lang) abre la portada en es
   }
 });
 
+test('/en/ abre inglés aunque se hubiera guardado español y el cambio explícito sobrevive a recargar', () => {
+  for (const pathname of ['/en', '/en/']) {
+    const p = montar({url: `https://admira.tv${pathname}#soluciones`, guardado: 'es'});
+    assert.equal(p.html.getAttribute('lang'), 'en');
+    assert.equal(p.almacen.get('nv-lang'), 'en');
+    assert.equal(p.api.resolver('', 'es', pathname), 'en');
+    assert.equal(p.api.resolver('?lang=es', 'en', pathname), 'es');
+    p.pildora.click();
+    assert.equal(p.html.getAttribute('lang'), 'es');
+    assert.deepEqual(p.urls, [`${pathname}?lang=es#soluciones`]);
+    const recarga = montar({url: `https://admira.tv${p.urls[0]}`, guardado: 'en'});
+    assert.equal(recarga.html.getAttribute('lang'), 'es');
+  }
+});
+
 test('la píldora: en el hueco de ⌘, del tamaño de ☰ y ▤, y el script va antes que el armazón', () => {
   assert.match(home, /<button type="button" class="yk-ico yk-lang" id="ykLangToggle" data-yk-hueco-experto data-admira-compact-control lang="en" aria-label="EN · Switch to English" title="Switch to English">EN<\/button>/);
   assert.match(home, /html\.yk-head-mode header\.yk-head \.yk-ico\.yk-lang\{width:36px;min-width:36px;padding:0;font:700 12px\/1 var\(--yk-mono\)/);

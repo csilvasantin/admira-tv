@@ -234,6 +234,21 @@ def url_segura(valor, slug, tipo):
     return esperada if valor == esperada else ""
 
 
+def dosieres_locales(slug):
+    """Activa sólo parejas ES/EN que viajan con este mismo despliegue."""
+    nombres = ["{}.pdf".format(slug), "{}-en.pdf".format(slug)]
+    rutas = [RAIZ / "apps" / "pdf" / nombre for nombre in nombres]
+    if not any(ruta.is_file() for ruta in rutas):
+        return "", ""
+    for ruta in rutas:
+        if not ruta.is_file():
+            sys.exit("✖ falta el dosier ES/EN {}".format(ruta.name))
+        with ruta.open("rb") as archivo:
+            if archivo.read(5) != b"%PDF-":
+                sys.exit("✖ {} no es un PDF".format(ruta.name))
+    return tuple("/apps/pdf/{}".format(nombre) for nombre in nombres)
+
+
 def bilingue(es, en):
     """Atributos del par ES/EN que lee assets/portada-idioma.js (texto). Si los dos dicen
     lo mismo (Admira.studio, DooH…) no hace falta par."""
@@ -273,7 +288,8 @@ def tarjeta(app, pilar, demos):
     if not video and slug in demos:
         video = demos[slug]["src"]
         video_en = demos[slug].get("src_en") or ""
-    pdf = url_segura(app.get("pdf"), slug, "pdf")
+    pdf, pdf_en = dosieres_locales(slug)
+    pdf = pdf or url_segura(app.get("pdf"), slug, "pdf")
     # Tarjeta con entrada propia: el título enlaza y la tarjeta entera es clicable
     # —el patrón que estrenó Analítica de vídeo (Xtore, 11-sep)—. Vídeo y PDF quedan
     # por encima del enlace (z-index en la home).
@@ -328,8 +344,9 @@ def tarjeta(app, pilar, demos):
     if pdf:
         # El texto «↓ PDF» es el mismo en los dos idiomas (y public-apps.js lo cambia al comprobar).
         acciones.append(
-            '<button type="button" class="app-action app-pdf" data-app-pdf="{}"{}>↓ PDF</button>'.format(
+            '<button type="button" class="app-action app-pdf" data-app-pdf="{}"{}{}>↓ PDF</button>'.format(
                 esc(pdf),
+                ' data-app-pdf-en="{}"'.format(esc(pdf_en)) if pdf_en else "",
                 bilingue_attr("aria-label", "Descargar PDF de {}".format(nombre_es), "Download the {} PDF".format(nombre_en)),
             )
         )
