@@ -175,6 +175,9 @@
       timelineKey = key;
       timeline = list;
       cache = null;
+      // 30-dic 13:14: si cambia el registro humano, hay que repetir la partida desde el inicio.
+      // Si solo se borra la caché, el reloj de pausas sigue cerca de «ahora» y el marcador se queda en 0:0.
+      wall = null;
       return true;
     }
 
