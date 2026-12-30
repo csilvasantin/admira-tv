@@ -428,6 +428,14 @@ export async function getIdeaByIdOrMinute(env, { id, minute, force = false, cons
       const byId = await kv.get('admirito-eink:id:' + id, { type: 'json' });
       if (byId && byId.titulo) return byId;
     } catch (_) {}
+    // Las primeras ideas del día se guardaron solo por minuto (admirito-<minuto>), sin clave por id.
+    const m = /^(?:admirito-|adm-)(\d{6,})/.exec(String(id));
+    if (m) {
+      try {
+        const byMinute = await kv.get(MINUTE_PREFIX + m[1], { type: 'json' });
+        if (byMinute && byMinute.titulo && (!byMinute.id || byMinute.id === id)) return byMinute;
+      } catch (_) {}
+    }
   }
   return getOrCreateIdea(env, { nowMs, origin, force, minute, consejeroSlug, fetchImpl });
 }
