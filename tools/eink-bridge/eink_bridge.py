@@ -13,7 +13,7 @@ from eink_encode import encode
 
 HOME = os.path.expanduser('~/.admira-eink'); JOBS = os.path.join(HOME, 'jobs'); STATE = os.path.join(HOME, 'state.json'); LOG = os.path.join(HOME, 'bridge.log')
 SCREEN = os.environ.get('ADMIRA_EINK_SCREEN', 'eink-sy11-ab'); MAC = os.environ.get('ADMIRA_EINK_MAC', 'FFFFFF10B4B6')
-VERSION = 'eink-bridge v.30.12.2026.r15 (MacStudio)'
+VERSION = 'eink-bridge v.30.12.2026.r15.1 (MacStudio)'
 GALLEON_STATUS = os.path.expanduser('~/.admira-galleon/status.json'); MACHINE = 'MacStudio'
 CMD_HOSTS = ['https://api.admira.store/locations/cmd', 'https://brain.digitalavatar.ai/locations/cmd']
 NOW_API = 'https://api.admira.store/signage/now'; STOCK = 'https://api.admira.store/stock/list?limit=300'; INDICE = 'https://stock.admira.store/stock/index.json'
@@ -25,7 +25,7 @@ MIRROR_PLAYLIST = 'iphone-pro-max'
 FUENTE_PANTALLA = os.environ.get('ADMIRA_EINK_FUENTE', 'fold-carlos-pruebas')  # r14 13-dic-2026: la tinta sigue al Fold; con ADMIRA_EINK_FUENTE='' vuelve al espejo iPhone-Galleon (r13)
 FUENTE_ROTULO = 'EN EL FOLD'
 ADMIRITO_API = os.environ.get('ADMIRA_EINK_ADMIRITO_API', 'https://admira.tv/api/admirito-eink/current')
-ADMIRITO_MIN_INTERVAL = int(os.environ.get('ADMIRA_EINK_ADMIRITO_INTERVAL', '60'))
+ADMIRITO_MIN_INTERVAL = int(os.environ.get('ADMIRA_EINK_ADMIRITO_INTERVAL', '90'))
 _admirito_last_try = 0
 POSTER = 'https://stock.admira.store/stock/%s/poster.jpg'
 PALETTE = ['black', 'white', 'red', 'yellow']
@@ -365,15 +365,16 @@ def sigue_admirito():
     num = d.get('numero')
     titulo = 'Admirito #%s · %s' % (num, d.get('titulo') or 'Idea creativa') if num else str(d.get('titulo') or 'Admirito creativo')
     log('admirito %s: «%s» (%s)' % (aid, titulo[:65], d.get('fuente') or ''))
-    state['_admiritoSentAt'] = time.time()
+    sent_start = time.time()
     ok = enviar_imagen(src, titulo[:50], 'contain')
     if ok:
+        state['_admiritoSentAt'] = sent_start
         state['followId'] = aid
         state['actual'] = {'num': None, 'id': aid, 'title': titulo, 'type': 'image', 'src': src, 'modo': 'contain'}
         save()
     else:
-        log('admirito: reintento en 20 s')
-        time.sleep(20)
+        state['_admiritoSentAt'] = time.time() - ADMIRITO_MIN_INTERVAL + 30
+        log('admirito: pantalla no alcanzada; reintento en 30 s')
     beat()
 
 def sigue_galleon():
