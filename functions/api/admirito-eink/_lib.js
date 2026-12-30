@@ -10,7 +10,7 @@ const STYLE_CACHE_PREFIX = 'admirito-eink:estilo-cache:';
 export const RATINGS_KEY = 'admirito-eink:ratings:v1';
 const HISTORY_MAX = 36;
 const MINUTE_TTL_S = 86400;
-const STYLE_CACHE_TTL_S = 600;
+const STYLE_CACHE_TTL_S = 120;
 const STYLE_API_DEFAULT = 'https://www.admira.live/api/consejeros/estilo';
 
 export const CONSEJEROS_ADMIRITO = Object.freeze([
@@ -92,6 +92,13 @@ export function cleanTextWordSafe(s, maxLen) {
     .trim();
   if (!maxLen || norm.length <= maxLen) return norm;
   const slice = norm.slice(0, maxLen + 1);
+  const sentMatches = [...slice.matchAll(/[.!?](?=\s|$)/g)];
+  if (sentMatches.length) {
+    const lastEnd = sentMatches[sentMatches.length - 1].index + 1;
+    if (lastEnd >= Math.floor(maxLen * 0.45)) {
+      return slice.slice(0, lastEnd).trim();
+    }
+  }
   const lastSpace = slice.lastIndexOf(' ');
   let cut = lastSpace > Math.floor(maxLen * 0.45) ? slice.slice(0, lastSpace) : norm.slice(0, maxLen);
   cut = cut.replace(/[,;:\-–—¿¡(]+$/, '').trim();
@@ -138,10 +145,10 @@ function extractOutputText(payload) {
   return payload?.choices?.[0]?.message?.content || '';
 }
 
-export async function fetchEstiloConsejero(env, consejero, fetchImpl = fetch) {
+export async function fetchEstiloConsejero(env, consejero, fetchImpl = fetch, bypassCache = false) {
   const kv = env?.ACCESS;
   const cacheKey = STYLE_CACHE_PREFIX + consejero.slug;
-  if (kv) {
+  if (kv && !bypassCache) {
     try {
       const cached = await kv.get(cacheKey, { type: 'json' });
       if (cached && typeof cached === 'object' && cached.slug === consejero.slug) {
@@ -349,7 +356,7 @@ export async function getOrCreateIdea(env, { nowMs = Date.now(), origin = 'https
 
   const consejero = pickConsejero(force ? (minute + numero) : minute, consejeroSlug);
   const [guia, ratings] = await Promise.all([
-    fetchEstiloConsejero(env, consejero, fetchImpl),
+    fetchEstiloConsejero(env, consejero, fetchImpl, Boolean(force || consejeroSlug)),
     readRatingsForConsejero(env, consejero.slug),
   ]);
 

@@ -215,3 +215,9 @@ test('ratings API protects POST with admira-tv SSO session and persists votes', 
   assert.equal(dGet.total, 1);
   assert.equal(dGet.ratings[0].nota, 'Muy buen ritmo visual');
 });
+
+test('cleanTextWordSafe prefers complete sentence boundary when over maxLen', () => {
+  const twoSent = 'Cada compra emite un ticket con un dato del barrio traduciendo lo cotidiano en relato visual. Un panel a pie de calle';
+  const res = cleanTextWordSafe(twoSent, 108);
+  assert.equal(res, 'Cada compra emite un ticket con un dato del barrio traduciendo lo cotidiano en relato visual.');
+});
