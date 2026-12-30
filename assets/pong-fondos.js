@@ -574,11 +574,11 @@
     let qrCache = { text: '', qr: null };
     function drawQr(lang, paddle, humanNow) {
       const token = controlState && controlState.tokens ? controlState.tokens[paddle] : '';
-      if (!token || typeof root.qrcode !== 'function') return;
+      if (!token || typeof globalThis.qrcode !== 'function') return;
       const text = 'https://admira.tv/pong-control/?p=' + paddle + '&t=' + encodeURIComponent(token) + (lang === 'en' ? '&lang=en' : '');
       if (qrCache.text !== text) {
         try {
-          const q = root.qrcode(0, 'M');
+          const q = globalThis.qrcode(0, 'M');
           q.addData(text);
           q.make();
           qrCache = { text: text, qr: q };
