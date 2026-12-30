@@ -23,6 +23,8 @@
   #botones { width:96px; display:flex; flex-direction:column; gap:10px; }
   #botones button { flex:1; font:bold 30px "Courier New", monospace; background:#06120a; color:var(--g); border:2px solid var(--g); }
   #accion { width:100%; margin-bottom:12px; padding:14px; font:bold 20px "Courier New", monospace; background:var(--g); color:#030806; border:0; }
+  #alias { background:var(--bg); color:var(--g); border:1px solid var(--g); font:inherit; padding:6px; }
+  #aliasHelp { font-size:11px; margin:4px 0; }
   #accion[disabled] { opacity:.45; }
   body.activo #accion { background:#222; color:var(--amber); border:2px solid var(--amber); }
 </style>
@@ -30,6 +32,7 @@
 <body>
 <header><h1 id="titulo">PONG · CONTROL DE PALA</h1><button id="lang">EN</button></header>
 <div id="estado"></div>
+<label id="aliasLabel" for="alias"></label><input id="alias" maxlength="20" autocomplete="off" spellcheck="false" aria-describedby="aliasHelp"><small id="aliasHelp"></small>
 <div id="tiempo"></div>
 <main>
   <div id="pista"><div id="pala"></div></div>
@@ -44,12 +47,12 @@
   var token = q.get('t') || '';
   var lang = q.get('lang') || (localStorage.getItem('pongctl_lang') || ((navigator.language || 'es').slice(0, 2) === 'en' ? 'en' : 'es'));
   var T = {
-    es: { titulo: 'PONG · CONTROL DE PALA', norte: 'Pala izquierda · Fondo Norte · 05V Fnac', sur: 'Pala derecha · Fondo Sur · 01V Palacio',
+    es: { aliasLabel: 'Alias opcional', aliasHelp: 'Máximo 20 letras, números, espacios, guion o guion bajo. Sin datos personales. Vacío: Jugador + número.', aliasError: 'Revisa el alias: máximo 20 letras, números, espacios, guion o guion bajo.', login: 'Inicia sesión en admira.tv y vuelve a escanear el QR.', titulo: 'PONG · CONTROL DE PALA', norte: 'Pala izquierda · Fondo Norte · 05V Fnac', sur: 'Pala derecha · Fondo Sur · 01V Palacio',
       listo: 'Pulsa JUGAR para llevar esta pala durante 1 minuto.', jugar: '▶ JUGAR', soltar: '■ SOLTAR (vuelve la IA)',
       activo: '¡Tuya! Arrastra sobre la pista o usa ▲ ▼', ocupada: 'Otro móvil ya lleva esta pala. Prueba cuando termine.',
       caducado: 'Este QR ya caducó. Escanea el QR que aparece ahora en la pantalla.', fin: 'Se acabó el minuto: la pala vuelve a la IA. Escanea el QR nuevo para volver a jugar.',
       error: 'Sin conexión con la pantalla. Reintentando…', falta: 'Falta la pala. Escanea el QR de una de las pantallas.', otra: 'EN' },
-    en: { titulo: 'PONG · PADDLE CONTROL', norte: 'Left paddle · North backdrop · 05V Fnac', sur: 'Right paddle · South backdrop · 01V Palacio',
+    en: { aliasLabel: 'Optional alias', aliasHelp: 'Up to 20 letters, numbers, spaces, hyphens or underscores. No personal details. Empty: Player + number.', aliasError: 'Check the alias: up to 20 letters, numbers, spaces, hyphens or underscores.', login: 'Sign in to admira.tv and scan the QR again.', titulo: 'PONG · PADDLE CONTROL', norte: 'Left paddle · North backdrop · 05V Fnac', sur: 'Right paddle · South backdrop · 01V Palacio',
       listo: 'Tap PLAY to drive this paddle for 1 minute.', jugar: '▶ PLAY', soltar: '■ RELEASE (back to AI)',
       activo: 'Yours! Drag on the track or use ▲ ▼', ocupada: 'Another phone already drives this paddle. Try again when it ends.',
       caducado: 'This QR has expired. Scan the QR now shown on the screen.', fin: 'The minute is over: the paddle is back to AI. Scan the new QR to play again.',
@@ -60,6 +63,9 @@
   function t(k) { return T[lang][k]; }
   function render() {
     document.documentElement.lang = lang;
+    $('aliasLabel').textContent = t('aliasLabel');
+    $('aliasHelp').textContent = t('aliasHelp');
+    $('alias').disabled = !!session;
     $('titulo').textContent = t('titulo');
     $('lang').textContent = t('otra');
     $('accion').textContent = session ? t('soltar') : t('jugar');
@@ -108,8 +114,10 @@
       post('release', { paddle: paddle, session: s }).catch(function () {});
       render(); return;
     }
-    post('claim', { paddle: paddle, token: token }).then(function (d) {
+    post('claim', { paddle: paddle, token: token, alias: $('alias').value }).then(function (d) {
       if (d.ok) { session = d.session; until = d.until; offset = d.now - Date.now(); applyClock(d); msg = ''; send(true); }
+      else if (d.error === 'alias') msg = t('aliasError');
+      else if (d.error === 'unauthorized') msg = t('login');
       else if (d.error === 'ocupada') msg = t('ocupada');
       else if (d.error === 'token') msg = t('caducado');
       else msg = t('error');

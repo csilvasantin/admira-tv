@@ -16,6 +16,18 @@ MODE="${1:-both}"
 : "${ADMIRA_RELEASE_AGENT:?Define ADMIRA_RELEASE_AGENT con el agente responsable (ej. MorfeoMacMini)}"
 : "${ADMIRA_RELEASE_MACHINE:?Define ADMIRA_RELEASE_MACHINE con el equipo fisico (ej. MacMini)}"
 
+# Pong control is a separate Worker; use this same reviewed entry point after approval.
+if [ "$MODE" = "pong-control" ]; then
+  PONG_MACHINE="$(scutil --get ComputerName 2>/dev/null || true)"
+  case "$PONG_MACHINE" in
+    *MacStudio*|*"Mac Studio"*) ;;
+    *) echo "Pong: publicar desde Mac Studio; comprobar manualmente la excepción Mac Mini." >&2; exit 1 ;;
+  esac
+  cd tools/pong-control
+  npx wrangler deploy
+  exit
+fi
+
 if [ "$MODE" = "both" ]; then
   echo "→ GitHub (sincronía + push de código + tags)…"
   # GUARDA ANTI-PISADA: si otra máquina pusheó mientras trabajabas, desplegar tu estado local

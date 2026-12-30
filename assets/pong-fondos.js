@@ -486,7 +486,8 @@
       const poll = async () => {
         if (!side) return;
         try {
-          const r = await fetch('https://admira.tv/pong-control/api/state', { cache: 'no-store' });
+          const stateUrl = /^(www\.)?admira\.tv$/.test(location.hostname) ? '/pong-control/api/state' : 'https://admira.tv/pong-control/api/state';
+          const r = await fetch(stateUrl, { cache: 'no-store', credentials: 'include' });
           if (!r.ok) return;
           const d = await r.json();
           if (d && d.ok) {

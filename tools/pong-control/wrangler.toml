@@ -1,0 +1,17 @@
+name = "pong-control"
+main = "worker.mjs"
+compatibility_date = "2026-06-01"
+workers_dev = false
+
+routes = [
+  { pattern = "admira.tv/pong-control/api/*", zone_name = "admira.tv" },
+  { pattern = "www.admira.tv/pong-control/api/*", zone_name = "admira.tv" }
+]
+
+[[durable_objects.bindings]]
+name = "PONG_CONTROL"
+class_name = "PongControl"
+
+[[migrations]]
+tag = "pong-control-v1"
+new_sqlite_classes = ["PongControl"]
