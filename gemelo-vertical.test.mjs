@@ -8,7 +8,7 @@ const env = { ACCESS: { get: async () => JSON.stringify({ email: 'test', expires
 const req = (path, session=false) => new Request('https://admira.tv'+path, {headers: session ? {cookie:'__Host-atv_session=tok'} : {}});
 
 test('gemelos y sus destinos canal exigen sesión; el player físico sigue disponible', async () => {
-  for(const path of ['/gemelo-vertical/', '/gemelo-vertical/index.html', '/canal.html?screen=virtual-admiranext01-vertical', '/canal?screen=virtual-admiranext05-vertical']) {
+  for(const path of ['/demo/gemelos-verticales/', '/gemelo-vertical/', '/gemelo-vertical/index.html', '/canal.html?screen=virtual-admiranext01-vertical', '/canal?screen=virtual-admiranext05-vertical']) {
     assert.equal((await guardaPanel(req(path), {})).status,401);
     assert.equal(await guardaPanel(req(path,true), env),null);
   }

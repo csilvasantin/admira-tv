@@ -30,3 +30,27 @@ try {
  console.log('PASS: pieza negra no tapa la cartela');
 } finally { await browser.close(); }
 });
+
+test('demo ES/EN carga dos gemelos privados y no envía órdenes', {skip:!pw}, async()=>{
+  const browser=await pw.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+  try {
+    const page=await browser.newPage();
+    const writes=[];
+    await page.route('https://demo.test/**',route=>{
+      if(route.request().method()!=='GET')writes.push(route.request().method());
+      return route.fulfill({contentType:'text/html',body:route.request().url().includes('/demo/')?fs.readFileSync(new URL('./demo/gemelos-verticales/index.html',import.meta.url),'utf8'):'<p>Private twin test fixture</p>'});
+    });
+    await page.goto('https://demo.test/demo/gemelos-verticales/');
+    if(await page.locator('#one').getAttribute('src'))throw Error('automatic load');
+    await page.locator('#en').click();
+    if(await page.locator('#title').textContent()!=='Live vertical twins')throw Error('English');
+    await page.locator('#load').click();
+    for(const [id,screen] of [['one','01'],['five','05']]){
+      const src=await page.locator('#'+id).getAttribute('src');
+      if(!src.includes('virtual-admiranext'+screen+'-vertical')||!src.endsWith('lang=en'))throw Error(src);
+    }
+    await page.locator('#es').click();
+    if(await page.locator('#title').textContent()!=='Gemelos verticales en directo')throw Error('Spanish');
+    if(writes.length)throw Error('Unexpected screen command');
+  } finally {await browser.close();}
+});

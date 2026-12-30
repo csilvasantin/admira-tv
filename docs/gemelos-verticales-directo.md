@@ -8,9 +8,13 @@ ES: El juego, la cartela y el descanso usan el mismo motor y reloj. La selecció
 
 EN: The game, point card and break share the engine and clock. Ad selection uses the point timestamp and sorted catalogue, independent of the local cursor. Videos align to the break start with a 250 ms tolerance. Screen and twin must receive the same catalogue/tag. A local failure may activate a different fallback; this is not a pixel stream of the physical screen. Black-frame sampling requires CORS-enabled media; without CORS only decoded image availability can be checked. A backing card remains beneath the ad, with video-frame monitoring where supported.
 
+## Demo Win95
+
+Inicio › Documentos › Demos › Gemelos verticales · Vertical twins opens `/demo/gemelos-verticales/` behind the existing demo login gate. ES/EN controls load the two same-origin private twins on request. The demo sends no screen commands.
+
 ## Validación / Validation
 
-21 tests, including browser checks for delayed source resolution, image display, return to Pong and rejection of an initially black image.
+22 tests, including browser checks for delayed source resolution, image display, return to Pong and rejection of an initially black image.
 
 ```sh
 node --test gemelo-vertical.test.mjs pong-fondos.test.mjs pong-lados.test.mjs pong-completo.test.mjs pong-interactivo.test.mjs panel-gate.test.mjs
