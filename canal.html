@@ -128,41 +128,7 @@
 <script src="/assets/showsync.js?v=30.12.2026.r30.1458"></script>
 <script src="/assets/qrcode-generator.js"></script>
 <script src="/assets/pong-fondos.js?v=30.12.2026.r30.1458"></script>
-<script>
-/* Telemetría ligera Pong (30-dic-2026): informa versión cargada, previo, motor y última orden de Pong por id de pantalla.
-   Solo para las pantallas del Pong de Callao. ES5, sin datos personales. */
-(function(){
-  try{
-    var q=new URLSearchParams(location.search);
-    var sc=String(q.get('screen')||'').toLowerCase();
-    var OK={ 'p7-mupi':1,'terminator-philips':1,'admiranext01-b':1,'admiranext05-b':1,'virtual-admiranext01-vertical':1,'virtual-admiranext05-vertical':1 };
-    if(!OK[sc]) return;
-    var errs=[];
-    window.addEventListener('error',function(e){ try{ if(errs.length<3) errs.push(String(e.message||'').slice(0,60)); }catch(_){} });
-    var last='';
-    function report(){
-      var c=window.ADM_PONG_FONDOS;
-      var body={ screen:sc, v:String(window.ADMIRA_VERSION||''), previo:window.__ADTV_PREVIO?1:0,
-        pong:c?(c.active?'on':'off'):'sin-script', side:c&&c.side?String(c.side):'', last:last,
-        err:errs.join(' | '), ua:String(navigator.userAgent||'').slice(0,200), href:String(location.pathname+location.search).slice(0,120) };
-      try{ fetch('/api/pong-telemetry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',keepalive:true}).catch(function(){}); }catch(_){}
-      // Respaldo por GET (también vale si algo bloquea POST).
-      try{ var qs=[]; for(var k in body) qs.push(k+'='+encodeURIComponent(body[k])); (new Image()).src='/api/pong-telemetry?'+qs.join('&')+'&t='+Date.now(); }catch(_){}
-    }
-    function pollLast(){
-      var ids=(sc==='p7-mupi'||sc==='terminator-philips')?'p7-mupi,terminator-philips,admiranext01-b,admiranext05-b':sc;
-      fetch('/api/pong-follow?ids='+ids+'&t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){
-        if(!d||!d.queues) return;
-        var best=null;
-        d.queues.forEach(function(qq){ (qq&&qq.commands||[]).forEach(function(c){ if(!best||Number(c.ts)>Number(best.ts)||(Number(c.ts)===Number(best.ts)&&Number(c.cid)>Number(best.cid))) best=c; }); });
-        if(best) last=String(best.cmd||'')+'@'+String(best.cid||'');
-      }).catch(function(){});
-    }
-    var start=function(){ pollLast(); setTimeout(report,4000); setInterval(function(){ pollLast(); setTimeout(report,1500); },30000); };
-    if(document.readyState==='complete') start(); else window.addEventListener('load',start);
-  }catch(_){}
-})();
-</script>
+<script src="/assets/pong-telemetry.js?v=8621"></script>
 <script src="xpl-runtime.js?v=30.12.2026.r30.1458"></script>
 <script>
   window.ADMIRA_VERSION='v.30.12.2026.r30.14:58';
@@ -7642,6 +7608,11 @@ const ADM_PONG_FONDOS=(function(){
   // Precarga del proximo anuncio mientras el Pong esta en pantalla.
   setInterval(()=>{ try{ const c=window.ADM_PONG_FONDOS; if(c&&c.active&&!active) preloadNext(); }catch(_){} }, 5000);
 })();
+
+// Read-only state for diagnostics; never changes playback.
+window.__ADTV_TELEMETRY_STATE=function(){
+  try { return {card:!!(playlist[cur]&&playlist[cur]._palacioFallback)}; } catch(_) { return {card:false}; }
+};
 
 // ── MANDO REMOTO POR PANTALLA (adcelerate/mando): cola de control por SCREEN.
 //   Una pantalla enrolada usa SU credencial (no ADMIN_TOKEN), ligada server-side
