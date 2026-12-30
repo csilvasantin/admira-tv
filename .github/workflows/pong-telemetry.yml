@@ -1,0 +1,19 @@
+name: Pong telemetry
+on:
+  pull_request:
+    paths:
+      - 'canal.html'
+      - 'assets/pong-*.js'
+      - 'functions/api/pong-telemetry.js'
+      - 'demo/pong-telemetry/**'
+      - 'pong-telemetry.test.mjs'
+      - '.github/workflows/pong-telemetry.yml'
+jobs:
+  telemetry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test pong-telemetry.test.mjs canal-previo-publico.test.mjs pong-completo.test.mjs pong-fondos.test.mjs panel-gate.test.mjs

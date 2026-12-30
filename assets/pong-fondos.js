@@ -1028,6 +1028,7 @@
       start, stop, handleCommand, boot,
       get active() { return !!side; },
       get side() { return side; },
+      get telemetryMode() { return !side ? 'playlist' : (adRole === 'winner' || adRole === 'full') ? 'cartela' : side === 'completo' ? 'pong-completo' : 'pong'; },
       stateAt: (ms) => engine.stateAt(ms == null ? nowMs() : ms),
       clockStatus: () => (clock ? clock.status() : { ready: false }),
       destroy: () => { stop(false); clearInterval(mirrorTimer); if (destroyPhilips) destroyPhilips(); },
