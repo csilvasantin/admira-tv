@@ -12,6 +12,7 @@ const MATCH_MS = 10 * 60 * 1000;
 const DT_MS = 10;
 const CONTROL_MS = 60 * 1000;
 const PADDLES = ['norte', 'sur'];
+import { madridDay, cleanAlias, rankRows } from './ranking.mjs';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -19,7 +20,8 @@ function json(data, status = 200) {
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
-      'access-control-allow-origin': '*',
+      'access-control-allow-origin': 'https://www.admira.live',
+      'access-control-allow-credentials': 'true',
       'access-control-allow-methods': 'GET,POST,OPTIONS',
       'access-control-allow-headers': 'content-type',
       'x-content-type-options': 'nosniff',
@@ -63,7 +65,7 @@ export class PongControl {
     for (const t of [epoch - 1, now]) {
       if (t <= 0) continue;
       const st = this.engine.stateAt(t);
-      for (const b of (st && st.breaks) || []) if (!out.some((x) => x.start === b.start)) out.push({ start: b.start, end: b.end });
+      for (const b of (st && st.breaks) || []) if (!out.some((x) => x.start === b.start)) out.push({ start: b.start, end: b.end, winner: b.winner });
     }
     return out.sort((a, b) => a.start - b.start);
   }
@@ -116,18 +118,49 @@ export class PongControl {
   async schedule() {
     const now = Date.now();
     const ends = PADDLES.map((p) => this.s.control[p] && this.controlClock(this.s.control[p], now).until).filter(Boolean);
-    if (ends.length) await this.ctx.storage.setAlarm(Math.min(...ends) + 50);
+    if (ends.length) await this.ctx.storage.setAlarm(Math.min(...ends, now + 1000) + 50);
   }
   async alarm() {
-    await this.load();
-    await this.expire(Date.now());
+    return this.ctx.blockConcurrencyWhile(async () => {
+      await this.load();
+      const now = Date.now();
+      await this.settle(now);
+      await this.expire(now);
+    });
+  }
+  async settle(now) {
+    // Settle before expiry/release/pruning; no client-supplied scores are accepted.
+    const writes = {};
+    const goals = this.breaks(now).filter(b => b.start <= now && b.start > (this.s.rankingCursor || 0));
+    for (const goal of goals) {
+      const c = this.s.control[goal.winner];
+      if (!c || !c.player || goal.start < c.since || goal.start >= this.controlClock(c, now).until) continue;
+      const key = 'ranking:' + madridDay(goal.start);
+      const rows = writes[key] || (await this.ctx.storage.get(key)) || {};
+      const row = rows[c.player] || { alias: c.alias, number: c.number, points: 0, joined: c.since };
+      row.points++;
+      rows[c.player] = row;
+      writes[key] = rows;
+    }
+    this.s.rankingCursor = Math.max(this.s.rankingCursor || 0, now);
+    writes.s = this.s;
+    await this.ctx.storage.put(writes); // one atomic batch with the replay cursor
   }
   async fetch(req) {
+    return this.ctx.blockConcurrencyWhile(() => this.handle(req));
+  }
+  async handle(req) {
     const url = new URL(req.url);
     const op = url.pathname.split('/').pop();
     const now = Date.now();
     const s = await this.load();
+    await this.settle(now);
     await this.expire(now);
+    if (op === 'ranking' && req.method === 'GET') {
+      const day = url.searchParams.get('day') || madridDay(now);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) return json({ ok: false, error: 'day' }, 400);
+      return json({ ok: true, day, timezone: 'Europe/Madrid', rows: rankRows((await this.ctx.storage.get('ranking:' + day)) || {}) });
+    }
     if (op === 'state' && req.method === 'GET') {
       this.prune(now);
       const epoch = Math.floor(now / MATCH_MS) * MATCH_MS;
@@ -143,15 +176,23 @@ export class PongControl {
     }
     if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
     let body = {};
-    try { body = await req.json(); } catch (_) {}
+    try { const raw = await req.text(); if (raw.length > 2048) return json({ ok: false, error: 'size' }, 413); body = JSON.parse(raw); if (!body || typeof body !== 'object') body = {}; } catch (_) { return json({ ok: false, error: 'json' }, 400); }
     const paddle = String(body.paddle || '');
     if (!PADDLES.includes(paddle)) return json({ ok: false, error: 'paddle' }, 400);
     if (op === 'claim') {
       if (String(body.token || '') !== s.tokens[paddle]) return json({ ok: false, error: 'token', message: 'QR caducado · escanea el QR actual' }, 403);
       if (s.control[paddle]) return json({ ok: false, error: 'ocupada', until: s.control[paddle].until }, 409);
+      const alias = cleanAlias(body.alias);
+      if (alias === null) return json({ ok: false, error: 'alias' }, 400);
       const session = newToken() + newToken();
+      const number = (s.playerNumber || 0) + 1;
+      s.playerNumber = number;
       const { epoch, tick } = this.tickOf(now);
-      s.control[paddle] = { session, since: now, until: now + CONTROL_MS };
+      s.control[paddle] = { session, player: newToken() + newToken(), alias, number, since: now, until: now + CONTROL_MS };
+      const dayKey = 'ranking:' + madridDay(now);
+      const rows = (await this.ctx.storage.get(dayKey)) || {};
+      rows[s.control[paddle].player] = { alias, number, points: 0, joined: now };
+      await this.ctx.storage.put(dayKey, rows);
       s.events.push({ epoch, tick, paddle, kind: 'claim', at: now, until: now + CONTROL_MS });
       await this.save();
       await this.schedule();
@@ -185,12 +226,34 @@ export class PongControl {
   }
 }
 
+export async function authenticated(req, fetchImpl = fetch) {
+  const cookie = req.headers.get('cookie');
+  if (!cookie) return false;
+  // Only read-only ranking/state proxies can use the admira.live login.
+  const live = req.method === 'GET' && /\/(ranking|state)$/.test(new URL(req.url).pathname) && req.headers.get('x-pong-login') === 'live';
+  const endpoint = live ? 'https://www.admira.live/puerta/estado' : 'https://admira.tv/auth/session?project=admira-tv';
+  try {
+    const r = await fetchImpl(endpoint, { headers: { cookie }, redirect: 'manual' });
+    if (!r.ok) return false;
+    const d = await r.json();
+    return live ? d.ok === true && typeof d.tipo === 'string' && !['dispositivo', 'invitado'].includes(d.tipo) : d.ok === true && d.allowed === true && !d.lectura;
+  } catch { return false; }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return json({ ok: true });
-    const m = /\/pong-control\/api\/(state|claim|input|release)$/.exec(url.pathname);
+    const m = /\/pong-control\/api\/(state|claim|input|release|ranking)$/.exec(url.pathname);
     if (!m) return json({ ok: false, error: 'ruta' }, 404);
+    // Check the existing server-side login; never trust a cookie's mere presence.
+    if (!(await authenticated(req))) return json({ ok: false, error: 'unauthorized' }, 401);
+    if (req.method === 'POST') {
+      const origin = req.headers.get('origin');
+      if (origin && !['https://admira.tv', 'https://www.admira.tv'].includes(origin)) return json({ ok: false, error: 'origin' }, 403);
+      if (!req.headers.get('content-type')?.toLowerCase().startsWith('application/json')) return json({ ok: false, error: 'content_type' }, 415);
+      if (Number(req.headers.get('content-length')) > 2048) return json({ ok: false, error: 'size' }, 413);
+    }
     const id = env.PONG_CONTROL.idFromName('callao');
     const stub = env.PONG_CONTROL.get(id);
     const inner = new URL(req.url);
