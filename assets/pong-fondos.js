@@ -111,6 +111,16 @@
     return null;
   }
 
+  // 30-dic-2026 11:47 (Carlos: «estan al reves»): la mitad que se pinta en cada vertical se invierte.
+  // 01V (Palacio, #palacioPrensa) y su gemelo muestran la mitad que antes salia en 05V, y 05V (Fnac) la que salia en 01V.
+  // Las ordenes fondonorte/fondosur no cambian de destino; solo se intercambia la mitad dibujada.
+  function displaySide(side, screen) {
+    if (side !== 'norte' && side !== 'sur') return side;
+    const sc = String(screen || '').toLowerCase();
+    if (/admiranext0[15]/.test(sc)) return side === 'norte' ? 'sur' : 'norte';
+    return side;
+  }
+
   function mirrorSourceFor(screen) {
     const sc = String(screen || '').toLowerCase();
     if (sc === 'virtual-admiranext01-vertical') return 'admiranext01-b';
@@ -303,6 +313,7 @@
     let clockRefreshTimer = null;
     let mirrorTimer = null;
     let mirrorSince = 0;
+    let topTimer = null;
     let mirrorInitialized = false;
 
     const clock = opts.clock || (typeof root !== 'undefined' && root.AdmiraPrecisionSync
@@ -335,7 +346,7 @@
       host.setAttribute('data-adm-ok', '1');
       host.setAttribute('aria-live', 'off');
       host.style.cssText = [
-        'position:fixed', 'inset:0', 'z-index:99990', 'pointer-events:none',
+        'position:fixed', 'inset:0', 'z-index:2147483647', 'pointer-events:none',
         'background:#030806', 'overflow:hidden', 'display:flex', 'align-items:center', 'justify-content:center',
       ].join(';');
       canvas = document.createElement('canvas');
@@ -344,11 +355,25 @@
       canvas.style.cssText = 'width:100%;height:100%;display:block;image-rendering:pixelated;';
       host.appendChild(canvas);
       ctx = canvas.getContext('2d');
-      const parent = document.getElementById('wrap') || document.body;
+      // 30-dic-2026: colgado de <body> (no de #wrap) para que ningun overlay del canal con z-index maximo
+      // (#adtvDots, standby, faultPopup, indicador de descarga) quede por encima dentro de otro contexto de apilado.
+      const parent = document.body || document.documentElement;
       if (parent) parent.appendChild(host);
+      keepOnTop();
+    }
+
+    // Mientras el Pong esta activo, su capa es el ultimo hijo de <body>: gana a cualquier overlay posterior con el mismo z-index.
+    function keepOnTop() {
+      if (!host || !side) return;
+      try {
+        const b = document.body;
+        if (b && (host.parentNode !== b || b.lastElementChild !== host)) b.appendChild(host);
+        if (host.style.zIndex !== '2147483647') host.style.zIndex = '2147483647';
+      } catch (_) {}
     }
 
     function unmountCanvas() {
+      clearInterval(topTimer); topTimer = null;
       if (host && host.parentNode) host.parentNode.removeChild(host);
       host = null; canvas = null; ctx = null;
     }
@@ -359,7 +384,7 @@
       const st = engine.stateAt(ms);
       const lang = detectLang();
       const T = TEXTS[lang] || TEXTS.es;
-      const isNorte = side === 'norte';
+      const isNorte = displaySide(side, screen) === 'norte';
       const offsetX = isNorte ? 0 : HALF_W;
 
       // Fondo CRT Mac 1984
@@ -474,6 +499,8 @@
         try { localStorage.setItem(storageKey, s); } catch (_) {}
       }
       mountCanvas();
+      clearInterval(topTimer);
+      topTimer = setInterval(keepOnTop, 500);
       syncClockNow();
       clearInterval(clockRefreshTimer);
       clockRefreshTimer = setInterval(syncClockNow, 30000);
@@ -583,6 +610,6 @@
 
   return {
     COURT_W, COURT_H, HALF_W, DT_MS, MATCH_MS, TEXTS,
-    detectLang, parseCommand, mirrorSourceFor, createEngine, createController, formatMadridMs,
+    detectLang, parseCommand, displaySide, mirrorSourceFor, createEngine, createController, formatMadridMs,
   };
 });
