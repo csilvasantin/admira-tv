@@ -122,13 +122,13 @@
 <!-- Motor condicional XPL (catálogo de hechos/acciones + engine). Copia vendorizada
      del canónico xpaceos/admira-xp/scripts/xpl-runtime.js — el adapter XPLCanal (abajo,
      en el script principal) lo usa para que las reglas conduzcan el contenido real. -->
-<script src="/assets/mba-auto-sync.js?v=26.12.2026.r1.2219"></script>
-<script src="/assets/precision-sync.js?v=26.12.2026.r1.2219"></script>
-<script src="/playout-group-math.js?v=26.12.2026.r1.2219"></script>
-<script src="/assets/showsync.js?v=26.12.2026.r1.2219"></script>
-<script src="xpl-runtime.js?v=26.12.2026.r1.2219"></script>
+<script src="/assets/mba-auto-sync.js?v=30.12.2026.r1.1015"></script>
+<script src="/assets/precision-sync.js?v=30.12.2026.r1.1015"></script>
+<script src="/playout-group-math.js?v=30.12.2026.r1.1015"></script>
+<script src="/assets/showsync.js?v=30.12.2026.r1.1015"></script>
+<script src="xpl-runtime.js?v=30.12.2026.r1.1015"></script>
 <script>
-  window.ADMIRA_VERSION='v.26.12.2026.r1.22:19';
+  window.ADMIRA_VERSION='v.30.12.2026.r1.10:15';
   const __adtvParams = new URLSearchParams(location.search);
   const __adtvClean = __adtvParams.get('chrome') === '0' || __adtvParams.get('clean') === '1' || __adtvParams.get('embed') === 'mupi';
   if (__adtvClean) document.documentElement.classList.add('clean');
@@ -581,7 +581,7 @@
   <aside id="chan"></aside>
 </div>
 
-<script src="/assets/seamless-video.js?v=26.12.2026.r1.2219"></script>
+<script src="/assets/seamless-video.js?v=30.12.2026.r1.1015"></script>
 <script src="/shared/park-player-info.js"></script>
 <script>
 (function(){
@@ -596,8 +596,8 @@
 })();
 </script>
 <script src="/assets/import-priorities.js"></script>
-<script src="/assets/stock-variants.js?v=26.12.2026.r1.2219"></script>
-<script src="/assets/player-pairing.js?v=26.12.2026.r1.2219"></script>
+<script src="/assets/stock-variants.js?v=30.12.2026.r1.1015"></script>
+<script src="/assets/player-pairing.js?v=30.12.2026.r1.1015"></script>
 <script src="/assets/terminator-catalog.js"></script>
 <script>
 // Stock desde api.admira.store (Cloudflare, mismo infra que admira.tv) en vez del R2
@@ -764,13 +764,34 @@ if(qs.get('machine')) save('adtv_machine', scr.machine);
 // control remoto (pollMode/pollCmd hacen return), su segmentación cae a la global
 // ('all') en vez de la suya, y el proof-of-play no se imputa. El id = screen sin '-mupi'.
 if(!scr.circuit && scr.screen){ scr.circuit = String(scr.screen).replace(/-mupi$/,''); save('adtv_circuit', scr.circuit); }
-let muted  = qs.has('muted') ? qs.get('muted') !== '0' : (LS('adtv_muted','1'))==='1';
+// Planeta (Carlos, 30-dic-2026): cada pantalla arranca silenciada salvo que se haya activado expresamente su sonido.
+// No hereda el ajuste global antiguo ni el parámetro de la URL. Los previos conservan su comportamiento.
+const PLANETA_AUDIO=!window.__ADTV_PREVIO && !VIRTUAL_PLAYER && /^admiranext0[1-5]-[ab]$/i.test(String(scr.screen||''));
+const PLANETA_AUDIO_KEY='adtv_planeta_audio:'+String(scr.screen||'').toLowerCase();
+let planetaAudioOn=PLANETA_AUDIO && LS(PLANETA_AUDIO_KEY,'off')==='on';
+function planetaAudioElegir(on){
+  if(!PLANETA_AUDIO) return;
+  planetaAudioOn=!!on;
+  save(PLANETA_AUDIO_KEY,planetaAudioOn?'on':'off');
+}
+function planetaAudioAplicar(){
+  if(PLANETA_AUDIO) muted=!planetaAudioOn;
+}
+let muted  = PLANETA_AUDIO ? !planetaAudioOn : qs.has('muted') ? qs.get('muted') !== '0' : (LS('adtv_muted','1'))==='1';
 let volume = (v=>{ let n=parseFloat(v); if(!Number.isFinite(n)) n=1; if(n>1) n=n/100; return Math.max(0,Math.min(1,n)); })(qs.get('volume')||LS('adtv_vol','1'));
 var AUDIO_METER=null;
 var _audioStateTimer=0;
 function playerAudioState(){
   const isMuted=!!muted||volume<=0, meter=AUDIO_METER||{};
   return {muted:isMuted,volume:Math.round(volume*100),level:isMuted?0:Math.round(Math.max(0,Math.min(1,meter.level||0))*100),analyzed:!!meter.analyser};
+}
+if(PLANETA_AUDIO && typeof document!=='undefined'){
+  const guardarSilencioPlaneta=e=>{
+    const el=e.target;
+    if(el && 'muted' in el && (!planetaAudioOn || muted) && !el.muted) el.muted=true;
+  };
+  document.addEventListener('play',guardarSilencioPlaneta,true);
+  document.addEventListener('volumechange',guardarSilencioPlaneta,true);
 }
 function pushAudioStateSoon(){
   clearTimeout(_audioStateTimer); _audioStateTimer=setTimeout(()=>{
@@ -1121,6 +1142,11 @@ function freshBadge(txt){
 }
 function applyAudio(){
   if(window.__ADTV_PREVIO) muted=!homeAudioAllowed(mediaEl);
+  if(typeof PLANETA_AUDIO!=='undefined'&&PLANETA_AUDIO){
+    // Un fallo de autorreproducción puede silenciar temporalmente; nunca activa el sonido por sí solo.
+    if(!planetaAudioOn) muted=true;
+    if(muted) document.querySelectorAll('audio,video').forEach(el=>{ el.muted=true; });
+  }
   if(mediaEl&&'muted'in mediaEl){ mediaEl.muted=muted; mediaEl.volume=volume; }
   $('mute').textContent=(muted||volume===0)?'🔇':(volume<0.5?'🔉':'🔊'); $('vol').value=volume;
   if(!window.__ADTV_PREVIO || !HOME_PREVIEW){
@@ -1137,6 +1163,7 @@ function applyAudio(){
 // Volumen en 0–1 o en % (12-nov-2026, Mac Mini: «volume 39» llegaba como 39 y se recortaba a 1 → 100 %).
 function normVolume(v,fallback){ let n=parseFloat(v); if(!Number.isFinite(n)) return fallback; if(n>1) n=n/100; return Math.max(0,Math.min(1,n)); }
 function setAudio(on, level){
+  planetaAudioElegir(on);
   muted=!on;
   if(on){ const n=normVolume(level,NaN); volume=Number.isFinite(n)&&n>0?Math.max(0.1,n):(volume||1); }
   applyAudio();
@@ -1433,8 +1460,8 @@ function applyXplDirective(d){
     ['medio','audience','category','age','slot','tag','format'].forEach(k=>{ if(d[k]!=null&&seg[k]!==String(d[k]).toLowerCase()){ seg[k]=String(d[k]).toLowerCase(); changed=true; } });
     ['max','refreshSec','imgSec','audioSec'].forEach(k=>{ if(d[k]!=null){ const n=parseInt(d[k],10); if(n&&cfg[k]!==n){ cfg[k]=n; changed=true; } } });
     if(d.refresh!=null){ const n=parseInt(d.refresh,10); if(n&&cfg.refreshSec!==n){ cfg.refreshSec=n; changed=true; } }
-    if(d.muted!=null){ muted=!!d.muted; applyAudio(); }
-    if(d.volume!=null){ volume=normVolume(d.volume,volume); muted=volume===0; applyAudio(); }
+    if(d.muted!=null){ muted=PLANETA_AUDIO?!planetaAudioOn:!!d.muted; applyAudio(); }
+    if(d.volume!=null){ volume=normVolume(d.volume,volume); muted=PLANETA_AUDIO?(!planetaAudioOn||volume===0):volume===0; applyAudio(); }
     if(changed){ save('adtv_seg',JSON.stringify(seg)); save('adtv_max',cfg.max); save('adtv_refresh',cfg.refreshSec); syncSegPanel(); seenSig=''; rebuild(true); }
     return changed;
   } finally { applyingXpl=false; }
@@ -2762,7 +2789,7 @@ async function xtoreMusicPlayAudio(el,it,token){
 function xtoreMusicTap(){
   if(!xtoreMusicEnabled())return false;
   if(mediaEl&&mediaEl.play){
-    muted=false;if(volume===0)volume=0.6;applyAudio();
+    planetaAudioElegir(true);muted=false;if(volume===0)volume=0.6;applyAudio();
     xtoreMusicPlayAudio(mediaEl,_xtoreMusicItem,_playTok);
   }
   return true;
@@ -3482,6 +3509,7 @@ function videoDecodeGuardWait(v, started, frames, now){
 const coffeeTransitions=window.AdmiraSeamlessVideo?window.AdmiraSeamlessVideo.create(stage):{clear(){}};
 function coffeeItem(it){return !!it&&String(it.id||'').startsWith('starbucks-gdg51-seven-20261015-r');}
 async function play(i, forced){
+  planetaAudioAplicar();
   orderImportQueue();
   if(_standby||paused) return;
   if(_sdLock&&_sdLock.item&&!forced){   // bucle del Stream Deck: ni rebuild ni sincro ni playlist lo pisan
@@ -4394,8 +4422,8 @@ function restartFeed(){ if(feedTimer) clearInterval(feedTimer); feedTimer=setInt
 
 // ── controles ──
 $('prev').onclick=prev; $('next').onclick=next; $('pause').onclick=()=>setPaused(!paused);
-$('mute').onclick=()=>{ muted=!muted; if(!muted&&volume===0) volume=0.6; if(!muted&&mediaEl&&mediaEl.play&&!paused&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{}); applyAudio(); };
-$('vol').oninput=e=>{ volume=parseFloat(e.target.value); muted=(volume===0); applyAudio(); };
+$('mute').onclick=()=>{ muted=!muted; planetaAudioElegir(!muted); if(!muted&&volume===0) volume=0.6; if(!muted&&mediaEl&&mediaEl.play&&!paused&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{}); applyAudio(); };
+$('vol').oninput=e=>{ volume=parseFloat(e.target.value); muted=(volume===0); planetaAudioElegir(!muted); applyAudio(); };
 $('rail').addEventListener('click',e=>{ const it=e.target.closest('.rail-it'); if(!it) return; disableAdmiraSync(); if(directOn){ directOn=false; try{ localStorage.removeItem('adtv_direct'); }catch(_){} } play(+it.dataset.i); });
 // ── reordenar la cola arrastrando ──
 let _dragSrc=-1; const _railHost=$('railItems');
@@ -4805,7 +4833,7 @@ function runCli(raw){ const v=String(raw||'').trim(); if(!v) return; stopForcedL
   if(cmd==='audioon'||cmd==='soundon'||cmd==='unmute'||(cmd==='audio'&&rest.toLowerCase()!=='off')){ setAudio(true,rest); flashCli('🔊 audio on'); return; }
   if(cmd==='audiooff'||cmd==='soundoff'||cmd==='muteoff'||(cmd==='audio'&&rest.toLowerCase()==='off')){ setAudio(false); flashCli('🔇 audio off'); return; }
   if(cmd==='mute'||cmd==='muted'){ setAudio(rest==='0'); flashCli(rest==='0'?'🔊 audio on':'🔇 audio off'); return; }
-  if(cmd==='volume'||cmd==='vol'){ let v=parseFloat(rest); if(v>1) v=v/100; v=Math.max(0,Math.min(1, isNaN(v)?volume:v)); volume=v; muted=(v<=0); applyAudio(); if(!muted&&mediaEl&&mediaEl.play&&!paused&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{}); flashCli('🔊 '+Math.round(v*100)+'%'); return; }
+  if(cmd==='volume'||cmd==='vol'){ let v=parseFloat(rest); if(v>1) v=v/100; v=Math.max(0,Math.min(1, isNaN(v)?volume:v)); volume=v; muted=(v<=0); planetaAudioElegir(!muted); applyAudio(); if(!muted&&mediaEl&&mediaEl.play&&!paused&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{}); flashCli('🔊 '+Math.round(v*100)+'%'); return; }
   // MODO PEDIDO POR EL OPERADOR: manda más que el gobierno remoto. Sin esto, poner una
   // pantalla en sincro desde el mando duraba 12 s — pollMode leía el modo del circuito
   // (p.ej. 'conditional') y lo deshacía. Misma doctrina que _liveTag/URL_TAG: la orden
@@ -5495,8 +5523,8 @@ window.addEventListener('keydown',e=>{
   }
   if(e.key===' '){ setPaused(!paused); e.preventDefault(); }
   else if(e.key.toLowerCase()==='m') $('mute').click();
-  else if(e.key==='+'||e.key==='='){ volume=Math.min(1,volume+0.1); muted=false; applyAudio(); e.preventDefault(); }   // volumen a +/−
-  else if(e.key==='-'){ volume=Math.max(0,volume-0.1); muted=(volume===0); applyAudio(); e.preventDefault(); }
+  else if(e.key==='+'||e.key==='='){ planetaAudioElegir(true); volume=Math.min(1,volume+0.1); muted=false; applyAudio(); e.preventDefault(); }   // volumen a +/−
+  else if(e.key==='-'){ volume=Math.max(0,volume-0.1); muted=(volume===0); if(muted)planetaAudioElegir(false); applyAudio(); e.preventDefault(); }
 });
 // ── ALWAYS ON TOP (r38): la EMISIÓN nunca se tapa ────────────────────────────
 // Doctrina DOOH: nada se pone encima del contenido — ni alert/confirm/prompt, ni
@@ -6736,6 +6764,7 @@ async function executeQueuedCommand(c){
   // Playback commands must use the confirmed player dispatcher, not runCli:
   // runCli has no plain pause/play command and previously acknowledged a no-op.
   if(['pause','play','next','prev','first','last','mute','unmute','vol-up','vol-down','toggle-pause'].includes(cmd)) return applyCtrlCmd(cmd);
+  if(PLANETA_AUDIO && ['audioon','soundon','audiooff','soundoff'].includes(cmd)) return applyCtrlCmd(['audioon','soundon'].includes(cmd)?'unmute':'mute');
   // Creador de incidencias: fallo inyectado de laboratorio (fault-rotate[-90|-180|-270] / fault-clear).
   const fault=faultCommand(raw);
   if(fault) return applyFaultCommand(fault,c);
@@ -6906,12 +6935,12 @@ async function applyCtrlCmd(cmd){
     case 'toggle-pause':
       if(_standby||paused) return remoteStartPlayback();
       setPaused(true); return 'executed';
-    case 'mute':   muted=true; applyAudio(); flashCli('🔇 mute'); return 'executed';
-    case 'unmute': muted=false; if(volume===0) volume=0.6; if(mediaEl&&mediaEl.play&&!paused&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{}); applyAudio(); flashCli('🔊 unmute'); return 'executed';
+    case 'mute':   planetaAudioElegir(false); muted=true; applyAudio(); flashCli('🔇 mute'); return 'executed';
+    case 'unmute': planetaAudioElegir(true); muted=false; if(volume===0) volume=0.6; if(mediaEl&&mediaEl.play&&!paused&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{}); applyAudio(); flashCli('🔊 unmute'); return 'executed';
     case 'toggle-mute': { const b=$('mute'); if(b) b.click(); return b?'executed':'ignored'; }
     case 'rotate-90': applyDisplayRotation(90); flashCli('↻ pantalla '+displayRotation+'°'); return 'executed';
-    case 'vol-up':   volume=Math.min(1,volume+0.1); muted=false; if(mediaEl&&mediaEl.play&&!paused&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{}); applyAudio(); flashCli('🔊 '+Math.round(volume*100)+'%'); return 'executed';
-    case 'vol-down': volume=Math.max(0,volume-0.1); muted=(volume===0); applyAudio(); flashCli('🔉 '+Math.round(volume*100)+'%'); return 'executed';
+    case 'vol-up':   planetaAudioElegir(true); volume=Math.min(1,volume+0.1); muted=false; if(mediaEl&&mediaEl.play&&!paused&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{}); applyAudio(); flashCli('🔊 '+Math.round(volume*100)+'%'); return 'executed';
+    case 'vol-down': volume=Math.max(0,volume-0.1); muted=(volume===0); if(muted)planetaAudioElegir(false); if(typeof PLANETA_AUDIO!=='undefined'&&PLANETA_AUDIO&&!planetaAudioOn)muted=true; applyAudio(); flashCli('🔉 '+Math.round(volume*100)+'%'); return 'executed';
     case 'ontop-on':     if(window.ADM_ONTOP&&!window.ADM_ONTOP.on) window.ADM_ONTOP.toggle(); return 'executed';
     case 'ontop-off':    if(window.ADM_ONTOP&&window.ADM_ONTOP.on) window.ADM_ONTOP.toggle(); return 'executed';
     case 'ontop-toggle': if(window.ADM_ONTOP) window.ADM_ONTOP.toggle(); return window.ADM_ONTOP?'executed':'ignored';
@@ -7179,7 +7208,7 @@ const AdmiraPlayerContextMenu=(function(){
   }
   function toggleMute(){
     const off=isMutedNow();
-    muted=!off;
+    muted=!off; if(typeof planetaAudioElegir==='function')planetaAudioElegir(!muted);
     if(!muted&&volume<=0) volume=0.6;
     if(!muted&&mediaEl&&mediaEl.play&&!paused&&!mediaEl._xtoreStartPending) mediaEl.play().catch(()=>{});
     applyAudio();
@@ -7332,7 +7361,7 @@ window.AdmiraPlayerContextMenu=AdmiraPlayerContextMenu;
 // directo persistente (sobrevive recarga) o por URL ?direct=
 const _dr=qs.get('direct')||LS('adtv_direct',''); if(_dr) enterDirect(_dr);
 </script>
-  <script src="/assets/admira-version-watch.js?v=26.12.2026.r1.2219" defer></script>
+  <script src="/assets/admira-version-watch.js?v=30.12.2026.r1.1015" defer></script>
 <script>
 // PUNTOS DE ESTADO (24-nov-2026): amarillo = consulta de la lista; verde = descarga en curso (_dl con piezas).
 (function(){
