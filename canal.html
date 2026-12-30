@@ -122,12 +122,12 @@
 <!-- Motor condicional XPL (catálogo de hechos/acciones + engine). Copia vendorizada
      del canónico xpaceos/admira-xp/scripts/xpl-runtime.js — el adapter XPLCanal (abajo,
      en el script principal) lo usa para que las reglas conduzcan el contenido real. -->
-<script src="/assets/mba-auto-sync.js?v=30.12.2026.r18.1300"></script>
-<script src="/assets/precision-sync.js?v=30.12.2026.r18.1300"></script>
-<script src="/playout-group-math.js?v=30.12.2026.r18.1300"></script>
-<script src="/assets/showsync.js?v=30.12.2026.r18.1300"></script>
+<script src="/assets/mba-auto-sync.js?v=30.12.2026.r21.1319"></script>
+<script src="/assets/precision-sync.js?v=30.12.2026.r21.1319"></script>
+<script src="/playout-group-math.js?v=30.12.2026.r21.1319"></script>
+<script src="/assets/showsync.js?v=30.12.2026.r21.1319"></script>
 <script src="/assets/qrcode-generator.js"></script>
-<script src="/assets/pong-fondos.js?v=30.12.2026.r18.1300"></script>
+<script src="/assets/pong-fondos.js?v=30.12.2026.r21.1319"></script>
 <script>
 /* Telemetría ligera Pong (30-dic-2026): informa versión cargada, previo, motor y última orden de Pong por id de pantalla.
    Solo para las pantallas del Pong de Callao. ES5, sin datos personales. */
@@ -163,9 +163,9 @@
   }catch(_){}
 })();
 </script>
-<script src="xpl-runtime.js?v=30.12.2026.r18.1300"></script>
+<script src="xpl-runtime.js?v=30.12.2026.r21.1319"></script>
 <script>
-  window.ADMIRA_VERSION='v.30.12.2026.r18.13:00';
+  window.ADMIRA_VERSION='v.30.12.2026.r21.13:19';
   const __adtvParams = new URLSearchParams(location.search);
   const __adtvClean = __adtvParams.get('chrome') === '0' || __adtvParams.get('clean') === '1' || __adtvParams.get('embed') === 'mupi';
   if (__adtvClean) document.documentElement.classList.add('clean');
@@ -618,7 +618,7 @@
   <aside id="chan"></aside>
 </div>
 
-<script src="/assets/seamless-video.js?v=30.12.2026.r18.1300"></script>
+<script src="/assets/seamless-video.js?v=30.12.2026.r21.1319"></script>
 <script src="/shared/park-player-info.js"></script>
 <script>
 (function(){
@@ -633,8 +633,8 @@
 })();
 </script>
 <script src="/assets/import-priorities.js"></script>
-<script src="/assets/stock-variants.js?v=30.12.2026.r18.1300"></script>
-<script src="/assets/player-pairing.js?v=30.12.2026.r18.1300"></script>
+<script src="/assets/stock-variants.js?v=30.12.2026.r21.1319"></script>
+<script src="/assets/player-pairing.js?v=30.12.2026.r21.1319"></script>
 <script src="/assets/terminator-catalog.js"></script>
 <script>
 // Stock desde api.admira.store (Cloudflare, mismo infra que admira.tv) en vez del R2
@@ -7462,6 +7462,26 @@ const ADM_PONG_FONDOS=(function(){
   }catch(_){ return null; }
 })();
 
+// 13:14 (Carlos): en cada punto, la pantalla que lo pierde ensena UNA pieza de su propia playlist
+// mientras la partida esta congelada; al volver, sigue la lista donde estaba.
+(function(){
+  let saved=null;
+  window.addEventListener('admira-pong-ad', function(ev){
+    const d=(ev&&ev.detail)||{};
+    try{
+      if(d.phase==='start'){
+        if(saved===null) saved=cur;
+        if(typeof next==='function') next();
+      }else if(d.phase==='resume'){
+        if(saved!==null && playlist && playlist.length){
+          const i=saved; saved=null;
+          play(i+1);
+        } else saved=null;
+      }
+    }catch(_){}
+  });
+})();
+
 // ── MANDO REMOTO POR PANTALLA (adcelerate/mando): cola de control por SCREEN.
 //   Una pantalla enrolada usa SU credencial (no ADMIN_TOKEN), ligada server-side
 //   a machine↔screen. El alta se abre con ?enroll=<reto de 10 min>; el token se
@@ -7944,7 +7964,7 @@ window.AdmiraPlayerContextMenu=AdmiraPlayerContextMenu;
 // directo persistente (sobrevive recarga) o por URL ?direct=
 const _dr=qs.get('direct')||LS('adtv_direct',''); if(_dr) enterDirect(_dr);
 </script>
-  <script src="/assets/admira-version-watch.js?v=30.12.2026.r18.1300" defer></script>
+  <script src="/assets/admira-version-watch.js?v=30.12.2026.r21.1319" defer></script>
 <script>
 // PUNTOS DE ESTADO (24-nov-2026): amarillo = consulta de la lista; verde = descarga en curso (_dl con piezas).
 (function(){

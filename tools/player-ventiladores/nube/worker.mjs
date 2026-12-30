@@ -13,6 +13,7 @@ import { normalizarReposo } from './streamdeck-reposo.mjs';
 import { lanzaderaEstado } from './lanzadera-estado.mjs';
 import { normalizarPrevio, guardarPrevio, resumenTodos, PANTALLAS_PREVIO } from './streamdeck-previo.mjs';
 import { encolar, recoger, acusar, consultar } from './streamdeck-cola.mjs';
+import { guardarCatalogo, puenteEnLinea, vistaNube, hashPagina, ordenNube } from './streamdeck-nube.mjs';
 
 const json = (v, status = 200) => new Response(JSON.stringify(v), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
@@ -145,16 +146,43 @@ export class Supercomputer extends DurableObject {
         }
         // Señal de REPOSO (10-nov-2026): solo cambia si el cuerpo trae el campo; null la borra. Sin campo, todo como antes.
         if (Object.prototype.hasOwnProperty.call(body, 'reposo')) this.sd.reposo = normalizarReposo(body.reposo, Date.now());
+        // Catalogo de paginas y ultima cara, guardados para que el gemelo funcione con AdmiraNeXT01 apagado.
+        if (body.catalogo) { try { await guardarCatalogo(this.ctx.storage, body.catalogo); } catch (_) {} }
+        if (b64 || body.keys) {
+          try { await this.ctx.storage.put('sdultimo', { ...this.sd, bytes: Array.from(this.sd.bytes || []) }); } catch (_) {}
+        }
+        try { await this.ctx.storage.delete('sdvirt'); } catch (_) {}
         return json({ ok: true, hash: this.sd.hash });
       }
       if (url.pathname === '/streamdeck/estado' && metodo === 'GET') {
+        if (!this.sd) { const g = await this.ctx.storage.get('sdultimo'); if (g) this.sd = { ...g, bytes: Uint8Array.from(g.bytes || []) }; }
         const sd = this.sd, ahora = Date.now();
+        if (sd && !puenteEnLinea(sd, ahora)) {
+          const vn = await vistaNube(this.ctx.storage, sd);
+          if (vn.pagina && vn.despierto) {
+            const p = vn.pagina;
+            return json({ ok: true, ahora, enLinea: false, nube: true, visto: sd.visto || 0,
+              serial: sd.serial || null, pageId: p.pageId, keyCount: Object.keys(p.keys || {}).length, hash: await hashPagina(p),
+              pageName: p.pageName || '', profileName: sd.profileName || '', pages: sd.pages || 0, pageIndex: -1,
+              folder: !!p.folder, vista: 'virtual', keys: p.keys || {}, reposo: null });
+          }
+        }
         return json({ ok: true, ahora, enLinea: !!sd && ahora - sd.visto < 15000, visto: sd?.visto || 0,
           serial: sd?.serial || null, pageId: sd?.pageId || null, keyCount: sd?.keyCount || 0, hash: sd?.hash || null,
           pageName: sd?.pageName || '', profileName: sd?.profileName || '', pages: sd?.pages || 0, pageIndex: sd?.pageIndex ?? -1,
           folder: !!sd?.folder, vista: sd?.vista || 'fisica', keys: sd?.keys || {}, reposo: sd?.reposo || null });
       }
       if (url.pathname === '/streamdeck/face.png' && metodo === 'GET') {
+        if (!this.sd) { const g = await this.ctx.storage.get('sdultimo'); if (g) this.sd = { ...g, bytes: Uint8Array.from(g.bytes || []) }; }
+        if (this.sd && !puenteEnLinea(this.sd)) {
+          const vn = await vistaNube(this.ctx.storage, this.sd);
+          if (vn.pagina && vn.despierto) {
+            const etagN = '"' + await hashPagina(vn.pagina) + '"';
+            const hn = { 'content-type': 'image/png', 'cache-control': 'no-store', etag: etagN, 'x-visto': String(this.sd.visto), 'x-en-linea': '0' };
+            if (request.headers.get('if-none-match') === etagN) return new Response(null, { status: 304, headers: hn });
+            return new Response(vn.pagina.bytes, { headers: hn });
+          }
+        }
         const sd = this.sd;
         if (!sd) return new Response(null, { status: 404, headers: { 'cache-control': 'no-store' } });
         const etag = '"' + sd.hash + '"';
@@ -185,7 +213,11 @@ export class Supercomputer extends DurableObject {
         return new Response(p.imagen.bytes, { headers: h });
       }
       if (url.pathname === '/streamdeck/cmd' && metodo === 'POST') {
-        const r = await encolar(this.ctx.storage, await request.json().catch(() => null), request.headers.get('x-usuario') || '');
+        if (!this.sd) { const g = await this.ctx.storage.get('sdultimo'); if (g) this.sd = { ...g, bytes: Uint8Array.from(g.bytes || []) }; }
+        const cuerpoCmd = await request.json().catch(() => null);
+        const rn = await ordenNube(this.ctx.storage, this.sd, cuerpoCmd, request.headers.get('x-usuario') || '');
+        if (rn) { this.sdvirtActivo = true; return json(rn.cuerpo, rn.status); }
+        const r = await encolar(this.ctx.storage, cuerpoCmd, request.headers.get('x-usuario') || '');
         return json(r.cuerpo, r.status);
       }
       const cmd = /^\/streamdeck\/cmd\/([a-z0-9-]{4,40})$/.exec(url.pathname);

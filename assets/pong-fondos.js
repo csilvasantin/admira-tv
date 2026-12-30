@@ -29,6 +29,7 @@
   const MAX_VY = 7.4;
   const AI_MAX_STEP = 5.15;   // velocidad tope de la IA (como mac-hoy.js) para que haya goles
   const SERVE_PAUSE_TICKS = 55; // 550 ms de pausa en saque / celebración de gol
+  const AD_BREAK_MS = 12000;    // 13:14 anuncio: la partida se congela 12 s
 
   const STORAGE_PREFIX = 'adtv_pong_fondos:';
   const CMD_HOSTS = ['https://api.admira.store/locations/cmd', 'https://brain.digitalavatar.ai/locations/cmd'];
@@ -180,7 +181,8 @@
     function humanAt(tick, paddle) {
       let active = null;
       for (const e of timeline) {
-        if (e.tick > tick) break;
+        const et = e.wallTick != null ? e.wallTick : e.tick;
+        if (et > tick) break;
         if (e.paddle !== paddle) continue;
         if (e.kind === 'claim') active = { y: null };
         else if (e.kind === 'release') active = null;
@@ -260,8 +262,8 @@
       let targetNorte = st.vx < 0 ? (st.by + BALL_SIZE / 2 + st.norteErr * fatigue) : centerY;
       let targetSur = st.vx > 0 ? (st.by + BALL_SIZE / 2 + st.surErr * fatigue) : centerY;
 
-      const hN = humanAt(st.tick, 'norte');
-      const hS = humanAt(st.tick, 'sur');
+      const hN = humanAt(st.simWallTick != null ? st.simWallTick : st.tick, 'norte');
+      const hS = humanAt(st.simWallTick != null ? st.simWallTick : st.tick, 'sur');
       if (hN && hN.y != null) targetNorte = minP + clamp(hN.y, 0, 1) * (maxP - minP) + PADDLE_H / 2;
       if (hS && hS.y != null) targetSur = minP + clamp(hS.y, 0, 1) * (maxP - minP) + PADDLE_H / 2;
       const stepN = hN ? HUMAN_MAX_STEP : AI_MAX_STEP;
@@ -329,28 +331,68 @@
       }
     }
 
+    // Reloj de juego con pausas por punto (13:14, Carlos): tras cada gol la partida se congela AD_BREAK_MS
+    // de reloj común. Todas las pantallas calculan las mismas pausas y siguen alineadas al volver.
+    let wall = null;
+    function resetWall(epoch) {
+      wall = { epoch, cursor: epoch, breakStart: 0, breakEnd: 0, winner: null, breaks: [] };
+    }
+    function advanceWall(now) {
+      const epoch = Math.floor(now / MATCH_MS) * MATCH_MS;
+      if (!wall || wall.epoch !== epoch || now < wall.cursor) resetWall(epoch);
+      let guard = 0;
+      while (guard++ < 400000) {
+        if (wall.breakEnd) {
+          if (now < wall.breakEnd) return;
+          wall.cursor = wall.breakEnd;
+          wall.breakEnd = 0;
+          wall.breakStart = 0;
+          wall.winner = null;
+          continue;
+        }
+        if (wall.cursor + DT_MS > now) return;
+        const before = cache.scoreNorte + cache.scoreSur;
+        cache.simWallTick = Math.floor((wall.cursor - wall.epoch) / DT_MS);
+        stepOne(cache);
+        wall.cursor += DT_MS;
+        const after = cache.scoreNorte + cache.scoreSur;
+        if (after > before) {
+          wall.breakStart = wall.cursor;
+          wall.breakEnd = wall.cursor + AD_BREAK_MS;
+          wall.winner = cache.lastGoal;
+          wall.breaks.push({ start: wall.breakStart, end: wall.breakEnd, winner: wall.winner, scoreNorte: cache.scoreNorte, scoreSur: cache.scoreSur });
+          if (wall.breaks.length > 400) wall.breaks.shift();
+        }
+      }
+    }
+
     function stateAt(serverNowMs) {
       const now = Number(serverNowMs);
       if (!Number.isFinite(now) || now <= 0) return clonePublic(initState(0));
       const epoch = Math.floor(now / MATCH_MS) * MATCH_MS;
-      const elapsed = now - epoch;
-      const targetTick = Math.floor(elapsed / DT_MS);
-      const alpha = (elapsed - targetTick * DT_MS) / DT_MS;
-
-      if (!cache || cache.epoch !== epoch || targetTick < cache.tick) {
+      if (!cache || cache.epoch !== epoch) cache = initState(epoch);
+      if (!wall || wall.epoch !== epoch || now < wall.cursor) {
         cache = initState(epoch);
+        resetWall(epoch);
       }
-      while (cache.tick < targetTick) stepOne(cache);
-
+      advanceWall(now);
+      const inBreak = !!(wall.breakEnd && now < wall.breakEnd);
+      const alpha = inBreak ? 0 : (now - wall.cursor) / DT_MS;
       const snap = clonePublic(cache);
-      if (snap.pauseTicks === 0 && alpha > 0) {
+      if (!inBreak && snap.pauseTicks === 0 && alpha > 0) {
         snap.bx += snap.vx * alpha;
         snap.by = clamp(snap.by + snap.vy * alpha, BORDER_Y, BOTTOM_Y - BALL_SIZE);
       }
+      snap.inBreak = inBreak;
+      snap.breakWinner = inBreak ? wall.winner : null;
+      snap.breakStart = inBreak ? wall.breakStart : 0;
+      snap.breakEnd = inBreak ? wall.breakEnd : 0;
+      snap.wallTick = Math.floor((now - epoch) / DT_MS);
+      snap.breaks = wall.breaks;
       return snap;
     }
 
-    return { stateAt, setTimeline, humanActive, COURT_W, COURT_H, HALF_W, DT_MS, MATCH_MS };
+    return { stateAt, setTimeline, humanActive, COURT_W, COURT_H, HALF_W, DT_MS, MATCH_MS, AD_BREAK_MS };
   }
 
   function formatMadridMs(ms) {
@@ -481,8 +523,8 @@
       const sy = (bottom - top) / PLAY_H;
       const Y = (v) => top + (v - BORDER_Y) * sy;
       const en = lang == 'en';
-      const hN = engine.humanActive ? engine.humanActive(st.tick, 'norte') : false;
-      const hS = engine.humanActive ? engine.humanActive(st.tick, 'sur') : false;
+      const hN = engine.humanActive ? engine.humanActive(st.wallTick != null ? st.wallTick : st.tick, 'norte') : false;
+      const hS = engine.humanActive ? engine.humanActive(st.wallTick != null ? st.wallTick : st.tick, 'sur') : false;
       const green = '#7fe28d', amber = '#ffb000';
       ctx.save();
       ctx.fillStyle = green; ctx.shadowColor = 'rgba(120, 255, 160, 0.72)'; ctx.shadowBlur = 12;
@@ -536,15 +578,81 @@
       ctx.restore();
     }
 
+
+    let adBreakKey = 0;
+    let adRole = '';
+    function brandOf(displayed) {
+      return displayed === 'norte' ? 'FNAC' : 'PALACIO';
+    }
+    function updateAdBreak(ms, st, lang) {
+      if (!st.inBreak) {
+        if (adRole === 'loser' && host) host.style.visibility = 'visible';
+        if (adRole) {
+          try { window.dispatchEvent(new CustomEvent('admira-pong-ad', { detail: { phase: 'resume' } })); } catch (_) {}
+        }
+        adRole = '';
+        adBreakKey = 0;
+        return '';
+      }
+      const shown = side === 'completo' ? 'completo' : displaySide(side, screen);
+      const role = shown === 'completo' ? 'full' : (shown === st.breakWinner ? 'winner' : 'loser');
+      if (adBreakKey !== st.breakStart) {
+        adBreakKey = st.breakStart;
+        adRole = role;
+        if (role === 'loser') {
+          if (host) host.style.visibility = 'hidden';
+          try { window.dispatchEvent(new CustomEvent('admira-pong-ad', { detail: { phase: 'start', winner: st.breakWinner, until: st.breakEnd } })); } catch (_) {}
+        } else if (host) host.style.visibility = 'visible';
+      }
+      return role;
+    }
+    function drawBreakCard(st, lang, full) {
+      const en = lang === 'en';
+      const winner = st.breakWinner;
+      const brand = brandOf(winner);
+      const left = Math.max(0, Math.ceil((st.breakEnd - nowMs()) / 1000));
+      const W = canvas.width, H = canvas.height;
+      ctx.save();
+      ctx.fillStyle = 'rgba(3, 8, 6, 0.82)';
+      const bw = full ? 980 : 470, bh = full ? 360 : 420;
+      const x = (W - bw) / 2, y = (H - bh) / 2;
+      ctx.fillRect(x, y, bw, bh);
+      ctx.strokeStyle = '#7fe28d';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(x, y, bw, bh);
+      ctx.fillStyle = '#7fe28d';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(120, 255, 160, 0.72)';
+      ctx.shadowBlur = 14;
+      ctx.font = 'bold ' + (full ? 64 : 42) + 'px "Courier New", Consolas, monospace';
+      ctx.fillText((en ? 'POINT ' : 'PUNTO ') + brand, W / 2, y + bh * 0.28);
+      ctx.font = 'bold ' + (full ? 92 : 72) + 'px "Courier New", Consolas, monospace';
+      ctx.fillText(st.scoreNorte + ' : ' + st.scoreSur, W / 2, y + bh * 0.52);
+      ctx.font = 'bold ' + (full ? 30 : 22) + 'px "Courier New", Consolas, monospace';
+      const loserBrand = brandOf(winner === 'norte' ? 'sur' : 'norte');
+      const line = full
+        ? (en ? 'AD ON ' + loserBrand + ' · BACK IN ' + left + ' s' : 'PUBLICIDAD EN ' + loserBrand + ' · VUELTA EN ' + left + ' s')
+        : (en ? 'BACK TO THE MATCH IN ' + left + ' s' : 'VOLVEMOS A LA PARTIDA EN ' + left + ' s');
+      ctx.fillText(line, W / 2, y + bh * 0.76);
+      ctx.restore();
+    }
+
     function drawFrame() {
       if (!side || !ctx) { rafId = null; return; }
       const ms = nowMs();
       const st = engine.stateAt(ms);
       const lang = detectLang();
       const T = TEXTS[lang] || TEXTS.es;
+      const ad = updateAdBreak(ms, st, lang);
+      if (ad === 'loser') {
+        rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
       if (side == 'completo') {
         if (canvas.width != 1920 || canvas.height != 1080) { canvas.width = 1920; canvas.height = 1080; }
         drawFull(ms, st, lang, T);
+        if (st.inBreak) drawBreakCard(st, lang, true);
         rafId = requestAnimationFrame(drawFrame);
         return;
       }
@@ -579,7 +687,7 @@
 
       // Pala de este lado. En modo interactivo (alguien la lleva desde el movil) cambia a ambar.
       const shownPaddle = isNorte ? 'norte' : 'sur';
-      const humanNow = engine.humanActive ? engine.humanActive(st.tick, shownPaddle) : false;
+      const humanNow = engine.humanActive ? engine.humanActive(st.wallTick != null ? st.wallTick : st.tick, shownPaddle) : false;
       if (humanNow) {
         ctx.fillStyle = '#ffb000';
         ctx.shadowColor = 'rgba(255, 190, 60, 0.9)';
@@ -671,6 +779,7 @@
 
       ctx.restore();
 
+      if (st.inBreak) drawBreakCard(st, lang, false);
       rafId = requestAnimationFrame(drawFrame);
     }
 
@@ -735,6 +844,9 @@
 
     function stop(persist) {
       side = null;
+      adRole = '';
+      adBreakKey = 0;
+      try { window.dispatchEvent(new CustomEvent('admira-pong-ad', { detail: { phase: 'resume' } })); } catch (_) {}
       if (persist !== false) {
         try { localStorage.removeItem(storageKey); } catch (_) {}
       }
