@@ -122,15 +122,50 @@
 <!-- Motor condicional XPL (catálogo de hechos/acciones + engine). Copia vendorizada
      del canónico xpaceos/admira-xp/scripts/xpl-runtime.js — el adapter XPLCanal (abajo,
      en el script principal) lo usa para que las reglas conduzcan el contenido real. -->
-<script src="/assets/mba-auto-sync.js?v=30.12.2026.r15.1237"></script>
-<script src="/assets/precision-sync.js?v=30.12.2026.r15.1237"></script>
-<script src="/playout-group-math.js?v=30.12.2026.r15.1237"></script>
-<script src="/assets/showsync.js?v=30.12.2026.r15.1237"></script>
+<script src="/assets/mba-auto-sync.js?v=30.12.2026.r18.1300"></script>
+<script src="/assets/precision-sync.js?v=30.12.2026.r18.1300"></script>
+<script src="/playout-group-math.js?v=30.12.2026.r18.1300"></script>
+<script src="/assets/showsync.js?v=30.12.2026.r18.1300"></script>
 <script src="/assets/qrcode-generator.js"></script>
-<script src="/assets/pong-fondos.js?v=30.12.2026.r15.1237"></script>
-<script src="xpl-runtime.js?v=30.12.2026.r15.1237"></script>
+<script src="/assets/pong-fondos.js?v=30.12.2026.r18.1300"></script>
 <script>
-  window.ADMIRA_VERSION='v.30.12.2026.r15.12:37';
+/* Telemetría ligera Pong (30-dic-2026): informa versión cargada, previo, motor y última orden de Pong por id de pantalla.
+   Solo para las pantallas del Pong de Callao. ES5, sin datos personales. */
+(function(){
+  try{
+    var q=new URLSearchParams(location.search);
+    var sc=String(q.get('screen')||'').toLowerCase();
+    var OK={ 'p7-mupi':1,'terminator-philips':1,'admiranext01-b':1,'admiranext05-b':1,'virtual-admiranext01-vertical':1,'virtual-admiranext05-vertical':1 };
+    if(!OK[sc]) return;
+    var errs=[];
+    window.addEventListener('error',function(e){ try{ if(errs.length<3) errs.push(String(e.message||'').slice(0,60)); }catch(_){} });
+    var last='';
+    function report(){
+      var c=window.ADM_PONG_FONDOS;
+      var body={ screen:sc, v:String(window.ADMIRA_VERSION||''), previo:window.__ADTV_PREVIO?1:0,
+        pong:c?(c.active?'on':'off'):'sin-script', side:c&&c.side?String(c.side):'', last:last,
+        err:errs.join(' | '), ua:String(navigator.userAgent||'').slice(0,200), href:String(location.pathname+location.search).slice(0,120) };
+      try{ fetch('/api/pong-telemetry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',keepalive:true}).catch(function(){}); }catch(_){}
+      // Respaldo por GET (también vale si algo bloquea POST).
+      try{ var qs=[]; for(var k in body) qs.push(k+'='+encodeURIComponent(body[k])); (new Image()).src='/api/pong-telemetry?'+qs.join('&')+'&t='+Date.now(); }catch(_){}
+    }
+    function pollLast(){
+      var ids=(sc==='p7-mupi'||sc==='terminator-philips')?'p7-mupi,terminator-philips,admiranext01-b,admiranext05-b':sc;
+      fetch('/api/pong-follow?ids='+ids+'&t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){
+        if(!d||!d.queues) return;
+        var best=null;
+        d.queues.forEach(function(qq){ (qq&&qq.commands||[]).forEach(function(c){ if(!best||Number(c.ts)>Number(best.ts)||(Number(c.ts)===Number(best.ts)&&Number(c.cid)>Number(best.cid))) best=c; }); });
+        if(best) last=String(best.cmd||'')+'@'+String(best.cid||'');
+      }).catch(function(){});
+    }
+    var start=function(){ pollLast(); setTimeout(report,4000); setInterval(function(){ pollLast(); setTimeout(report,1500); },30000); };
+    if(document.readyState==='complete') start(); else window.addEventListener('load',start);
+  }catch(_){}
+})();
+</script>
+<script src="xpl-runtime.js?v=30.12.2026.r18.1300"></script>
+<script>
+  window.ADMIRA_VERSION='v.30.12.2026.r18.13:00';
   const __adtvParams = new URLSearchParams(location.search);
   const __adtvClean = __adtvParams.get('chrome') === '0' || __adtvParams.get('clean') === '1' || __adtvParams.get('embed') === 'mupi';
   if (__adtvClean) document.documentElement.classList.add('clean');
@@ -583,7 +618,7 @@
   <aside id="chan"></aside>
 </div>
 
-<script src="/assets/seamless-video.js?v=30.12.2026.r15.1237"></script>
+<script src="/assets/seamless-video.js?v=30.12.2026.r18.1300"></script>
 <script src="/shared/park-player-info.js"></script>
 <script>
 (function(){
@@ -598,8 +633,8 @@
 })();
 </script>
 <script src="/assets/import-priorities.js"></script>
-<script src="/assets/stock-variants.js?v=30.12.2026.r15.1237"></script>
-<script src="/assets/player-pairing.js?v=30.12.2026.r15.1237"></script>
+<script src="/assets/stock-variants.js?v=30.12.2026.r18.1300"></script>
+<script src="/assets/player-pairing.js?v=30.12.2026.r18.1300"></script>
 <script src="/assets/terminator-catalog.js"></script>
 <script>
 // Stock desde api.admira.store (Cloudflare, mismo infra que admira.tv) en vez del R2
@@ -7769,7 +7804,7 @@ window.AdmiraPlayerContextMenu=AdmiraPlayerContextMenu;
 // directo persistente (sobrevive recarga) o por URL ?direct=
 const _dr=qs.get('direct')||LS('adtv_direct',''); if(_dr) enterDirect(_dr);
 </script>
-  <script src="/assets/admira-version-watch.js?v=30.12.2026.r15.1237" defer></script>
+  <script src="/assets/admira-version-watch.js?v=30.12.2026.r18.1300" defer></script>
 <script>
 // PUNTOS DE ESTADO (24-nov-2026): amarillo = consulta de la lista; verde = descarga en curso (_dl con piezas).
 (function(){

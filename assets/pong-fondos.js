@@ -817,7 +817,26 @@
       let destroyed = false;
       localChangeAt = 0;
 
+      // 30-dic-2026: si el navegador interno está en «previo», canal.html contesta 403 local a /locations/cmd.
+      // La ruta del mismo origen /api/pong-follow devuelve solo las órdenes de Pong y no pasa por ese bloqueo.
+      let followProxy = null;
+      const readProxy = async () => {
+        if (followProxy && Date.now() - followProxy.at < 1200) return followProxy.data;
+        try {
+          const r = await fetch('/api/pong-follow?ids=' + ids.join(',') + '&t=' + Date.now(), { cache: 'no-store' });
+          if (!r.ok) return null;
+          const d = await r.json();
+          if (!d || !d.ok || !Array.isArray(d.queues)) return null;
+          followProxy = { at: Date.now(), data: d.queues };
+          return d.queues;
+        } catch (_) { return null; }
+      };
       const readQueue = async (id) => {
+        const viaProxy = await readProxy();
+        if (viaProxy) {
+          const q = viaProxy.find(x => x && x.id === id);
+          if (q) return { id, data: { commands: q.commands || [] } };
+        }
         for (let k = 0; k < CMD_HOSTS.length; k++) {
           const h = (hostIndex + k) % CMD_HOSTS.length;
           const ctl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -894,7 +913,7 @@
       start, stop, handleCommand, boot,
       get active() { return !!side; },
       get side() { return side; },
-      stateAt: (ms) => engine.stateAt(ms ?? nowMs()),
+      stateAt: (ms) => engine.stateAt(ms == null ? nowMs() : ms),
       clockStatus: () => (clock ? clock.status() : { ready: false }),
       destroy: () => { stop(false); clearInterval(mirrorTimer); if (destroyPhilips) destroyPhilips(); },
     };
