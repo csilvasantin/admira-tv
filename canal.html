@@ -4758,7 +4758,7 @@ async function xDropStart(d,cached){
     try{$('pause').textContent='⏸';}catch(_){}
   }
   cancelScheduledStock();
-  try{if(window.ADM_PONG_FONDOS?.active)window.ADM_PONG_FONDOS.stop(true);}catch(_){}
+  try{if(window.ADM_PONG_FONDOS?.active&&window.ADM_PONG_FONDOS.side!=='completo')window.ADM_PONG_FONDOS.stop(true);}catch(_){}
   if(d.cols>1){_muroTile={num:d.num,col:d.col,cols:d.cols};save(MURO_KEY,JSON.stringify(_muroTile));paintMuroTile();}
   else muroClear();
   _coldWaiting=false;_warmWaiting=false;dlLine(null);
