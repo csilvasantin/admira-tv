@@ -115,7 +115,7 @@ async function generateWithGrok(env, recentTitles, minute, fetchImpl = fetch) {
   const apiKey = env?.XAI_API_KEY;
   if (!apiKey) return null;
 
-  const models = [env?.XAI_TEXT_MODEL || 'grok-4.5', 'grok-3-mini'];
+  const models = [env?.XAI_EINK_MODEL || 'grok-4-1-fast-non-reasoning', 'grok-3-mini', env?.XAI_TEXT_MODEL || 'grok-4.5'];
   const avoid = recentTitles.slice(-24).map((t, i) => (i + 1) + '. ' + t).join('\n');
   const seedAngles = [
     'escaparate interactivo', 'animación sutil en bucle', 'storytelling en tienda',
@@ -130,7 +130,7 @@ async function generateWithGrok(env, recentTitles, minute, fetchImpl = fetch) {
 
   for (const model of models) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 11000);
+    const timer = setTimeout(() => controller.abort(), 6500);
     try {
       const res = await fetchImpl('https://api.x.ai/v1/responses', {
         method: 'POST',

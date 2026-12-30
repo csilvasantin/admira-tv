@@ -343,7 +343,7 @@ export async function renderIdeaPng(idea) {
   cv.drawText('ADMIRITO', 28, 30, 'sub', YELLOW);
   const wAdm = cv.measureText('ADMIRITO', 'sub');
   cv.drawText(' · CREATIVO', 28 + wAdm, 30, 'sub', WHITE);
-  cv.drawText('TINTA ELECTRÓNICA · 1 MIN', 28, 56, 'meta', WHITE);
+  cv.drawText('TINTA ELECTRÓNICA · ~90 S', 28, 56, 'meta', WHITE);
 
   // Etiqueta roja de número de idea en cabecera
   const numTag = '#' + String(idea.numero || 1).padStart(3, '0');
@@ -416,17 +416,18 @@ export async function renderIdeaPng(idea) {
   // Pie de página con hora Madrid y firma
   cv.rect(24, 734, WIDTH - 48, 3, BLACK);
   const tz = idea.zonaMadrid || 'CET';
-  const hora = (idea.horaMadrid || '--:--') + ' ' + tz + ' · ' + (idea.fechaMadrid || '');
-  cv.drawText(hora, 26, 752, 'meta', BLACK);
+  const fechaCorta = String(idea.fechaMadrid || '').replace(/^(\d{2}\/\d{2})\/\d{2}(\d{2})$/, '$1/$2');
+  const hora = (idea.horaMadrid || '--:--') + ' ' + tz + ' · ' + fechaCorta;
+  cv.drawText(hora, 24, 752, 'meta', BLACK);
   const horaW = cv.measureText(hora, 'meta');
-  const fuenteTag = idea.fuente === 'grok' ? 'GROK' : 'ADMIRITO';
-  const fw = cv.measureText(fuenteTag, 'meta') + 12;
-  cv.roundRect(26 + horaW + 10, 749, fw, 20, 4, RED);
-  cv.drawText(fuenteTag, 26 + horaW + 16, 752, 'meta', WHITE);
+  const fuenteTag = idea.fuente === 'grok' ? 'GROK' : 'BANCO';
+  const fw = cv.measureText(fuenteTag, 'meta') + 10;
+  cv.roundRect(24 + horaW + 8, 749, fw, 20, 4, RED);
+  cv.drawText(fuenteTag, 24 + horaW + 13, 752, 'meta', WHITE);
 
   const firma = '#admirito · admira.tv';
   const firmaW = cv.measureText(firma, 'meta');
-  cv.drawText(firma, WIDTH - 26 - firmaW, 752, 'meta', BLACK);
+  cv.drawText(firma, WIDTH - 24 - firmaW, 752, 'meta', BLACK);
 
   return encodeIndexedPng(cv.px, WIDTH, HEIGHT);
 }
