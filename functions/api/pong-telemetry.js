@@ -35,6 +35,10 @@ export async function onRequestPost(ctx) { return save(ctx.request); }
 
 export async function onRequestGet({ request }) {
   const u = new URL(request.url);
+  // 30-dic: un GET sin datos (p.ej. ?screen=...) NO debe pisar lo guardado con un registro vacio.
+  if (u.searchParams.get('read') !== '1' && !u.searchParams.get('v') && !u.searchParams.get('ua')) {
+    u.searchParams.set('read', '1');
+  }
   if (u.searchParams.get('read') !== '1') return save(request);
   const want = clean(u.searchParams.get('screen'), 48).toLowerCase();
   const ids = want ? [want] : [...SCREENS];
@@ -42,6 +46,11 @@ export async function onRequestGet({ request }) {
   for (const s of ids) {
     const hit = await caches.default.match(key(s));
     out[s] = hit ? await hit.json() : null;
+  }
+  // terminator-philips es la misma Philips 07 que p7-mupi (alias): si no informa por su cuenta, refleja p7-mupi.
+  const tp = out['terminator-philips'], pm = out['p7-mupi'];
+  if ((!want || want === 'terminator-philips') && pm && (!tp || !tp.version)) {
+    out['terminator-philips'] = { ...pm, screen: 'terminator-philips', aliasOf: 'p7-mupi' };
   }
   return Response.json({ ok: true, screens: out, now: Date.now() }, { headers: { 'Cache-Control': 'no-store' } });
 }

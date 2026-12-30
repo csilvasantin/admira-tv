@@ -69,9 +69,31 @@
     document.body.classList.toggle('activo', !!session);
     $('pala').style.top = (6 + y * 88) + '%';
   }
+  // 30-dic: el minuto se pausa durante la pausa de anuncio/cartela; el servidor devuelve el «until» efectivo.
+  var paused = false, remBase = null, remAt = 0;
+  function applyClock(d) {
+    if (!d || !d.ok) return;
+    if (d.now) offset = d.now - Date.now();
+    if (d.until) until = d.until;
+    paused = !!d.paused;
+    if (typeof d.remainingMs === 'number') { remBase = d.remainingMs; remAt = d.now || Date.now(); }
+  }
+  function pollClock() {
+    if (!session) return;
+    fetch(API + 'state', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!session || !d || !d.ok) return;
+      var c = d.control && d.control[paddle];
+      if (d.now) offset = d.now - Date.now();
+      if (!c) return;
+      until = c.until; paused = !!c.paused;
+      if (typeof c.remainingMs === 'number') { remBase = c.remainingMs; remAt = d.now; }
+    }).catch(function () {});
+  }
+  setInterval(pollClock, 1000);
   function tick() {
     if (!session) { $('tiempo').textContent = ''; return; }
     var left = Math.max(0, until - (Date.now() + offset));
+    if (paused && remBase !== null) left = remBase;
     $('tiempo').textContent = Math.ceil(left / 1000) + ' s';
     if (left <= 0) { session = null; msg = t('fin'); render(); }
   }
@@ -87,7 +109,7 @@
       render(); return;
     }
     post('claim', { paddle: paddle, token: token }).then(function (d) {
-      if (d.ok) { session = d.session; until = d.until; offset = d.now - Date.now(); msg = ''; send(true); }
+      if (d.ok) { session = d.session; until = d.until; offset = d.now - Date.now(); applyClock(d); msg = ''; send(true); }
       else if (d.error === 'ocupada') msg = t('ocupada');
       else if (d.error === 'token') msg = t('caducado');
       else msg = t('error');
@@ -102,6 +124,7 @@
     var s = session;
     post('input', { paddle: paddle, session: s, y: y }).then(function (d) {
       pending = false;
+      if (d.ok && session === s) applyClock(d);
       if (!d.ok && d.error === 'sin_control' && session === s) { session = null; msg = t('fin'); render(); }
     }).catch(function () { pending = false; });
   }
