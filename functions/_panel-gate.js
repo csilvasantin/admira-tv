@@ -11,7 +11,7 @@ import { readDeviceSession } from "./_dispositivo-analizador.js";
 // Canal, player y snapshots NO pasan por aquí: emisión DOOH siempre libre.
 const PANELES = new Set([
   "cms", "cms/calendar", "remotecontrol", "mando", "users", "usuarios", "accesscontrol",
-  "playlists", "emision", "programacion/sombra",
+  "playlists", "playlists/pong-callao", "emision", "programacion/sombra",
 ]);
 // Árbol completo (página + .mjs/.css): el analizador Xtore no puede ir sin login.
 const PREFIJOS_PANEL = Object.freeze([
