@@ -1,50 +1,64 @@
-// Admirito Creativo · generador de ideas cada minuto para tinta electrónica SY11-ab (admira.tv).
-// Usa Grok (xAI /v1/responses con env.XAI_API_KEY) y guarda historial en env.ACCESS (KV) para no repetir.
-// Si Grok no responde o no está configurado, recurre a un banco curado de ideas creativas de Admirito.
+// Admirito Creativo · generador de ideas para tinta electrónica SY11-ab (admira.tv).
+// Cada idea va firmada por un consejero de AdmiraNeXT aplicando su guía de estilo viva
+// (admira.live/api/consejeros/estilo) y las valoraciones 👍/👎 de Carlos.
+// Usa Grok (xAI /v1/responses con env.XAI_API_KEY) y guarda historial en env.ACCESS (KV).
 
 const HISTORY_KEY = 'admirito-eink:history';
 const LATEST_KEY = 'admirito-eink:latest';
 const MINUTE_PREFIX = 'admirito-eink:m:';
+const STYLE_CACHE_PREFIX = 'admirito-eink:estilo-cache:';
+export const RATINGS_KEY = 'admirito-eink:ratings:v1';
 const HISTORY_MAX = 36;
 const MINUTE_TTL_S = 86400;
+const STYLE_CACHE_TTL_S = 600;
+const STYLE_API_DEFAULT = 'https://www.admira.live/api/consejeros/estilo';
+
+export const CONSEJEROS_ADMIRITO = Object.freeze([
+  { slug: 'john-lasseter', persona: 'John Lasseter', apellido: 'Lasseter', hashtag: 'jlasseter', creativo: true },
+  { slug: 'walt-disney', persona: 'Walt Disney', apellido: 'Disney', hashtag: 'wdisney', creativo: true },
+  { slug: 'dieter-rams', persona: 'Dieter Rams', apellido: 'Rams', hashtag: 'drams', creativo: true },
+  { slug: 'george-lucas', persona: 'George Lucas', apellido: 'Lucas', hashtag: 'glucas', creativo: true },
+  { slug: 'jony-ive', persona: 'Jony Ive', apellido: 'Ive', hashtag: 'jive', creativo: true },
+  { slug: 'ryan-reynolds', persona: 'Ryan Reynolds', apellido: 'Reynolds', hashtag: 'rreynolds', creativo: true },
+  { slug: 'carlos-silva', persona: 'Carlos Silva', apellido: 'Silva', hashtag: 'csilva', creativo: true },
+  { slug: 'carlo-bonomi', persona: 'Carlo Bonomi', apellido: 'Bonomi', hashtag: 'cbonomi', creativo: true },
+  { slug: 'steve-jobs', persona: 'Steve Jobs', apellido: 'Jobs', hashtag: 'sjobs', creativo: false },
+  { slug: 'steve-wozniak', persona: 'Steve Wozniak', apellido: 'Wozniak', hashtag: 'swozniak', creativo: false },
+  { slug: 'warren-buffett', persona: 'Warren Buffett', apellido: 'Buffett', hashtag: 'wbuffett', creativo: false },
+  { slug: 'elon-musk', persona: 'Elon Musk', apellido: 'Musk', hashtag: 'emusk', creativo: false },
+  { slug: 'jensen-huang', persona: 'Jensen Huang', apellido: 'Huang', hashtag: 'jhuang', creativo: false },
+  { slug: 'mira-murati', persona: 'Mira Murati', apellido: 'Murati', hashtag: 'mmurati', creativo: false },
+]);
+
+// Ruleta ponderada hacia los consejeros creativos (aparecen 2 veces frente a 1 de los racionales).
+const RULETA_CONSEJEROS = [
+  ...CONSEJEROS_ADMIRITO.filter((c) => c.creativo),
+  ...CONSEJEROS_ADMIRITO,
+];
+
+export function pickConsejero(minute, slugOverride = '') {
+  const clean = String(slugOverride || '').trim().toLowerCase();
+  if (clean) {
+    const found = CONSEJEROS_ADMIRITO.find((c) => c.slug === clean || c.hashtag === clean.replace(/^#/, ''));
+    if (found) return found;
+  }
+  const idx = Math.abs(Number(minute) || 0) % RULETA_CONSEJEROS.length;
+  return RULETA_CONSEJEROS[idx];
+}
 
 export const IDEA_BANK = [
-  { categoria: 'ESCAPARATE VIVO', cliente: 'Flagship retail · moda y café', titulo: 'El espejo que dibuja tu lluvia en colores cálidos', idea: 'Cuando llueve fuera, las pantallas del escaparate convierten las gotas reales en pinceladas animadas que siguen a quien se detiene y revelan la bebida caliente del día.', impacto: 'Trigger meteo + cámara de presencia en admira.tv.' },
-  { categoria: 'STORYTELLING', cliente: 'Parques y ocio familiar', titulo: 'Una historia de 15 segundos que cambia con la cola', idea: 'Cada minuto de espera desbloquea un capítulo animado distinto protagonizado por la mascota del parque, con guiños en directo al tiempo real de embarque.', impacto: 'Guion dinámico conectado al sensor de aforo.' },
-  { categoria: 'ANIMACIÓN 3D', cliente: 'Centros comerciales', titulo: 'El personaje que salta de una pantalla a otra', idea: 'Un pequeño avatar cruza físicamente el pasillo saltando de un tótem al siguiente al ritmo de las pisadas del público, guiando hacia la zona de restauración.', impacto: 'Sincro multipantalla milimétrica en XpaceOS.' },
-  { categoria: 'AVATAR CREATIVO', cliente: 'Cafeterías y QSR', titulo: 'Admirito barista recomienda según tu humor', idea: 'Un avatar amable en el menú board propone una combinación sorpresa del día en tono cercano y con animación breve cuando baja el tráfico de caja.', impacto: 'Modo hora valle con activación por franja.' },
-  { categoria: 'DOOH · GRAN FORMATO', cliente: 'Plazas y gran pantalla LED', titulo: 'Postales animadas del cielo de la ciudad', idea: 'La fachada LED reinterpreta la luz real del atardecer en estilo cómic de cuatro tintas, invitando a mirar arriba cada cambio de hora en punto.', impacto: 'Carrusel horario sincronizado con luz solar.' },
-  { categoria: 'RETAIL INTERACTIVO', cliente: 'Tiendas de deporte', titulo: 'Reto de ritmo de 20 segundos en escaparate', idea: 'El escaparate lanza una silueta animada que marca un paso de calentamiento; quien la imita desde la acera enciende la barra de energía y desbloquea un cupón QR.', impacto: 'Sensor de movimiento + QR rotativo en tienda.' },
-  { categoria: 'EXPERIENCIA', cliente: 'Hoteles y recepción', titulo: 'Mapa ilustrado del barrio que respira', idea: 'Un mapa estilo libro ilustrado en el lobby va cambiando del desayuno a la cena: cafés humeantes por la mañana, museos al mediodía y terrazas al caer la tarde.', impacto: 'Programación por franja horaria en admira.tv.' },
-  { categoria: 'ANIMACIÓN', cliente: 'Librerías y cultura', titulo: 'Portadas que cobran vida durante 8 segundos', idea: 'Cada portada recomendada se anima con un gesto mínimo —una hoja que vuela, una lámpara que parpadea— sin ruido visual, como tinta mágica.', impacto: 'Bucle suave en vertical 9:16 con pausa editorial.' },
-  { categoria: 'STORYTELLING', cliente: 'Supermercados y frescos', titulo: 'El viaje de la naranja desde el huerto', idea: 'Una microfábula animada de tres viñetas en la sección de frutería cuenta de dónde viene el producto de temporada y en qué receta brilla hoy.', impacto: 'Plantilla editable desde Pixeria en 1 clic.' },
-  { categoria: 'TINTA ELECTRÓNICA', cliente: 'Salas de reuniones y oficinas', titulo: 'Cartel de puerta con viñeta creativa diaria', idea: 'Entre reunión y reunión, la placa de tinta electrónica de la sala regala un reto creativo de un minuto para romper el hielo antes de empezar.', impacto: 'Bajo consumo extremo + refresco solo al cambiar.' },
-  { categoria: 'RETAIL · VITRINA', cliente: 'Joyería y relojería', titulo: 'Reloj narrativo que celebra cada hora en punto', idea: 'A cada hora exacta, un autómata animado aparece dos segundos en la pantalla trasera de la vitrina para presentar una pieza distinta de la colección.', impacto: 'Trigger horario exacto sincronizado en red.' },
-  { categoria: 'EXPERIENCIA', cliente: 'Aeropuertos y estaciones', titulo: 'Respiro visual de 30 segundos entre vuelos', idea: 'Una pausa cinematográfica en blanco, negro y amarillo invita a estirar los hombros y muestra la puerta y el clima del destino con estética de cartel clásico.', impacto: 'Datos en vivo + diseño de alta legibilidad.' },
-  { categoria: 'AVATARES', cliente: 'Concesionarios y movilidad', titulo: 'Copiloto ilustrado que explica la autonomía', idea: 'En lugar de una tabla fría, un avatar dibuja en directo a qué playa o montaña llegas hoy con una sola carga desde esta misma ciudad.', impacto: 'Cálculo local de ruta + escena animada.' },
-  { categoria: 'STORYTELLING', cliente: 'Restaurantes y tapas', titulo: 'La pizarra viva del chef en cuatro colores', idea: 'Cada plato recién salido de cocina aparece en pantalla como un grabado rápido con el aroma en líneas rojas y las raciones que quedan.', impacto: 'Actualización instantánea desde el móvil.' },
-  { categoria: 'ANIMACIÓN', cliente: 'Farmacias y bienestar', titulo: 'Consejo estacional en cómic de 3 viñetas', idea: 'Polen, sol o frío explicados con humor cálido y cero tecnicismos en una tira animada que se entiende de un vistazo desde la calle.', impacto: 'Trigger de calidad del aire y temperatura.' },
-  { categoria: 'DOOH · CREATIVO', cliente: 'Marcas de música y eventos', titulo: 'Espectrograma ilustrado del pulso urbano', idea: 'Las pantallas reaccionan al ritmo horario de la plaza con ondas tipográficas vivas y anuncian los conciertos de la semana como carteles serigrafiados.', impacto: 'Modo cartel serigráfico + agenda en vivo.' },
-  { categoria: 'RETAIL', cliente: 'Jugueterías y familias', titulo: 'Buzón de criaturas inventadas por niños', idea: 'Las pantallas muestran cada tarde un personaje nuevo inspirado en palabras elegidas por los visitantes mediante un QR en el escaparate.', impacto: 'Moderación automática + galería en pantalla.' },
-  { categoria: 'EXPERIENCIA', cliente: 'Museos y exposiciones', titulo: 'El detalle secreto que casi nadie mira', idea: 'Una lupa animada recorre una obra de la sala y señala un personaje escondido en el fondo para invitar a volver a mirarla de cerca.', impacto: 'Microcápsula de 12 s en bucle silencioso.' },
-  { categoria: 'STORYTELLING', cliente: 'Gimnasios y clubes', titulo: 'Cuenta atrás épica para la próxima clase', idea: 'Cinco minutos antes de empezar, las pantallas del vestíbulo lanzan una animación estilo cartel deportivo retro que sube el ánimo del grupo.', impacto: 'Sincronizado con el horario del club.' },
-  { categoria: 'ANIMACIÓN', cliente: 'Panaderías artesanales', titulo: 'Aroma visual de horneado recién salido', idea: 'Cada vez que sale una hornada de masa madre, un botón en obrador dispara una ilustración con vapor rojo y la cuenta de barras calientes.', impacto: 'Botón IoT físico conectado a admira.tv.' },
-  { categoria: 'AVATAR CREATIVO', cliente: 'Ferias y stands B2B', titulo: 'Admirito rompe el hielo con una pregunta', idea: 'En el tótem del stand, Admirito lanza cada minuto una pregunta provocadora sobre el futuro del sector que invita a parar y conversar.', impacto: 'Modo stand autónomo + código QR de demo.' },
-  { categoria: 'RETAIL', cliente: 'Ópticas y diseño', titulo: 'Prueba de color según la luz del día', idea: 'El escaparate alterna paletas cálidas y frías al ritmo del sol exterior para mostrar cómo cambian las monturas y cristales en cada momento.', impacto: 'Sensor de luminosidad + escenas XpaceOS.' },
-  { categoria: 'STORYTELLING', cliente: 'Cines y teatros', titulo: 'Tráiler en 4 viñetas sin spoilers', idea: 'En el vestíbulo, cada película se resume en cuatro fotogramas ilustrados con tipografía clásica que despiertan curiosidad sin desvelar la trama.', impacto: 'Rotación automática vinculada a cartelera.' },
-  { categoria: 'EXPERIENCIA', cliente: 'Banca y oficinas modernas', titulo: 'Metas de ahorro dibujadas como viajes', idea: 'Pantallas serenas convierten conceptos financieros abstractos en pequeños cuentos visuales sobre proyectos cotidianos y cercanos.', impacto: 'Estética editorial calmada de alto contraste.' },
-  { categoria: 'ANIMACIÓN', cliente: 'Tiendas de mascotas', titulo: 'Galería de mascotas vecinas del barrio', idea: 'Cada día la pantalla del escaparate homenajea con una ilustración rápida a una mascota cliente del barrio, generando comunidad y sonrisas.', impacto: 'Envío de foto con moderación en 1 paso.' },
-  { categoria: 'DOOH', cliente: 'Turismo y destinos', titulo: 'Ventana en directo a tres rincones secretos', idea: 'Una pantalla vertical en el centro muestra tres postales vivas de pueblos cercanos según el tiempo que hace allí en ese preciso instante.', impacto: 'Datos meteo en tiempo real + mapa QR.' },
-  { categoria: 'RETAIL', cliente: 'Floristerías y decoración', titulo: 'Lenguaje de las flores en cápsulas de 10 s', idea: 'Cada ramo del escaparate cobra contexto con una tarjeta ilustrada que cuenta qué emoción regala y cómo cuidarlo en casa.', impacto: 'Etiquetas digitales sincronizadas en tienda.' },
-  { categoria: 'STORYTELLING', cliente: 'Universidades y campus', titulo: 'Dato sorprendente del día en cartel gráfico', idea: 'Un descubrimiento científico o creativo explicado en una sola frase contundente con ilustración minimalista en cada pasillo del campus.', impacto: 'Edición colaborativa por facultades.' },
-  { categoria: 'EXPERIENCIA', cliente: 'Estaciones de servicio EV', titulo: 'Mini-reto de 5 minutos mientras recargas', idea: 'Durante la carga rápida, la pantalla propone una microhistoria visual y sugiere el café o rincón local más cercano a dos minutos a pie.', impacto: 'Contenido adaptado al tiempo real de carga.' },
-  { categoria: 'ANIMACIÓN', cliente: 'Moda sostenible', titulo: 'La segunda vida de cada prenda en cómic', idea: 'Una animación lineal muestra cuánta agua se ahorra y qué historia nueva empieza cuando se repara o recicla una prenda en tienda.', impacto: 'Contador de impacto en vivo en el probador.' },
-  { categoria: 'AVATARES', cliente: 'Centros de salud y clínicas', titulo: 'Sala de espera con respiración guiada', idea: 'Un personaje nube muy calmado marca un ritmo visual suave de inhalación y exhalación que relaja la espera sin saturar la vista.', impacto: 'Bucle sereno pensado para baja fatiga visual.' },
-  { categoria: 'RETAIL', cliente: 'Electrónica y gaming', titulo: 'Modo retro 8-bit a las horas en punto', idea: 'Durante dos minutos cada hora, todas las pantallas de la tienda cambian a estética arcade clásica con un mini-desafío colectivo.', impacto: 'Orquestación sincronizada de toda la tienda.' },
-  { categoria: 'STORYTELLING', cliente: 'Bodegas y gastronomía', titulo: 'Mapa sensorial de sabores en cuatro tintas', idea: 'En vez de notas técnicas largas, tres iconos y una metáfora poética describen cada vino o café de especialidad de forma memorable.', impacto: 'Cartela visual lista para pantallas y e-ink.' },
-  { categoria: 'EXPERIENCIA', cliente: 'Coworkings creativos', titulo: 'El tablón de chispas de la comunidad', idea: 'Cada hora la pantalla junta dos disciplinas al azar de los miembros del espacio y propone una colaboración disparatada pero posible.', impacto: 'Generador creativo automático en admira.tv.' },
-  { categoria: 'ANIMACIÓN', cliente: 'Aerolíneas y lounges', titulo: 'Reloj de husos horarios con microescenas', idea: 'Tokio desayuna, Barcelona almuerza y Nueva York despierta: tres mini-escenas animadas muestran la hora mundial sin aburrir.', impacto: 'Sincronía horaria global en tiempo real.' },
-  { categoria: 'RETAIL', cliente: 'Perfumería y cosmética', titulo: 'Paisaje visual para cada fragancia', idea: 'Al levantar un frasco del expositor, la pantalla despliega una ilustración atmosférica del paisaje que inspiró esa nota olfativa.', impacto: 'Sensor lift-and-learn conectado a XpaceOS.' },
+  { categoria: 'ESCAPARATE VIVO', cliente: 'Flagship retail · moda y café', titulo: 'El espejo que dibuja tu lluvia en color', idea: 'Cuando llueve fuera, las pantallas convierten las gotas en pinceladas animadas que siguen a quien se detiene y revelan la bebida caliente del día.', impacto: 'Trigger meteo + cámara de presencia en admira.tv.' },
+  { categoria: 'STORYTELLING', cliente: 'Parques y ocio familiar', titulo: 'Una historia de 15 s que cambia con la cola', idea: 'Cada minuto de espera desbloquea un capítulo animado de la mascota del parque, con guiños en directo al tiempo real de embarque.', impacto: 'Guion dinámico conectado al sensor de aforo.' },
+  { categoria: 'ANIMACIÓN 3D', cliente: 'Centros comerciales', titulo: 'El personaje que salta entre pantallas', idea: 'Un pequeño avatar cruza el pasillo saltando de un tótem al siguiente al ritmo de las pisadas del público, guiando hacia restauración.', impacto: 'Sincro multipantalla milimétrica en XpaceOS.' },
+  { categoria: 'AVATAR CREATIVO', cliente: 'Cafeterías y QSR', titulo: 'Admirito barista sugiere según tu humor', idea: 'Un avatar amable en el menú board propone una combinación sorpresa del día con tono cercano y animación breve cuando baja el tráfico.', impacto: 'Modo hora valle activado por franja horaria.' },
+  { categoria: 'DOOH · GRAN FORMATO', cliente: 'Plazas y gran pantalla LED', titulo: 'Postales animadas del cielo de la ciudad', idea: 'La fachada LED reinterpreta la luz real del atardecer en estilo cómic de cuatro tintas, invitando a mirar arriba a cada hora en punto.', impacto: 'Carrusel horario sincronizado con luz solar.' },
+  { categoria: 'RETAIL INTERACTIVO', cliente: 'Tiendas de deporte', titulo: 'Reto de ritmo de 20 s en el escaparate', idea: 'Una silueta animada marca un paso de calentamiento; quien la imita desde la acera enciende la barra de energía y desbloquea un cupón QR.', impacto: 'Sensor de movimiento + QR rotativo en tienda.' },
+  { categoria: 'EXPERIENCIA', cliente: 'Hoteles y recepción', titulo: 'Mapa ilustrado del barrio que respira', idea: 'Un mapa de libro ilustrado cambia del desayuno a la cena: cafés humeantes por la mañana, museos al mediodía y terrazas al atardecer.', impacto: 'Programación por franja horaria en admira.tv.' },
+  { categoria: 'ANIMACIÓN', cliente: 'Librerías y cultura', titulo: 'Portadas que cobran vida durante 8 s', idea: 'Cada portada recomendada se anima con un gesto mínimo —una hoja que vuela o una lámpara que parpadea— sin ruido visual.', impacto: 'Bucle suave en vertical 9:16 con pausa editorial.' },
+  { categoria: 'STORYTELLING', cliente: 'Supermercados y frescos', titulo: 'El viaje de la naranja desde el huerto', idea: 'Una microfábula animada de tres viñetas en frutería cuenta de dónde viene el producto de temporada y en qué receta brilla hoy.', impacto: 'Plantilla editable desde Pixeria en 1 clic.' },
+  { categoria: 'TINTA ELECTRÓNICA', cliente: 'Salas de reuniones y oficinas', titulo: 'Cartel de puerta con viñeta creativa', idea: 'Entre reunión y reunión, la placa de tinta electrónica de la sala regala un reto creativo de un minuto para romper el hielo.', impacto: 'Bajo consumo extremo y refresco solo al cambiar.' },
+  { categoria: 'RETAIL · VITRINA', cliente: 'Joyería y relojería', titulo: 'Reloj narrativo para cada hora en punto', idea: 'A cada hora exacta, un autómata animado aparece dos segundos tras la vitrina para presentar una pieza distinta de la colección.', impacto: 'Trigger horario exacto sincronizado en red.' },
+  { categoria: 'EXPERIENCIA', cliente: 'Aeropuertos y estaciones', titulo: 'Respiro visual de 30 s entre vuelos', idea: 'Una pausa en blanco, negro y amarillo invita a estirar los hombros y muestra puerta y clima del destino como cartel clásico.', impacto: 'Datos en vivo con diseño de alta legibilidad.' },
 ];
 
 export function formatMadridTime(date) {
@@ -68,12 +82,25 @@ export function formatMadridTime(date) {
   };
 }
 
-function cleanText(s, maxLen) {
-  return String(s || '')
+/**
+ * Limpia texto y recorta SIEMPRE en límite de palabra (nunca a mitad de palabra).
+ */
+export function cleanTextWordSafe(s, maxLen) {
+  const norm = String(s || '')
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
+    .trim();
+  if (!maxLen || norm.length <= maxLen) return norm;
+  const slice = norm.slice(0, maxLen + 1);
+  const lastSpace = slice.lastIndexOf(' ');
+  let cut = lastSpace > Math.floor(maxLen * 0.45) ? slice.slice(0, lastSpace) : norm.slice(0, maxLen);
+  cut = cut.replace(/[,;:\-–—¿¡(]+$/, '').trim();
+  // Evita dejar preposición o artículo suelto al final
+  const words = cut.split(' ');
+  while (words.length > 2 && /^(de|del|la|el|en|a|y|o|con|por|para|un|una|los|las|al|que)$/i.test(words[words.length - 1])) {
+    words.pop();
+  }
+  return words.join(' ').replace(/[,;:\-–—]+$/, '').trim();
 }
 
 const IDEA_SCHEMA = {
@@ -92,15 +119,15 @@ const IDEA_SCHEMA = {
 const SYSTEM_PROMPT = [
   'Eres Admirito en tu versión creativa: el asistente nube creativo de Admira (admira.tv / AdmiraNeXT).',
   'Hablas en español de España, cálido, chispeante, concreto y muy visual.',
-  'Tu misión es generar UNA idea creativa original y accionable para mostrar en una pantalla de tinta electrónica de 480x800 píxeles.',
+  'Tu misión es generar UNA idea creativa original y accionable para mostrar en una pantalla de tinta electrónica de 480x800 píxeles, firmada con el estilo vivo del consejero asignado.',
   'Territorios: storytelling visual, animación, experiencias interactivas de digital signage / retail / DOOH / escaparates / avatares / parques / eventos para clientes de Admira.',
-  'Reglas de formato (estrictas para que luzca nítida en tinta electrónica):',
-  '- categoria: 1 a 3 palabras en mayúsculas (máx 20 caracteres, ej. "ESCAPARATE VIVO", "STORYTELLING", "ANIMACIÓN 3D", "AVATAR CREATIVO").',
-  '- cliente: sector o tipo de espacio concreto (máx 34 caracteres, ej. "Cafeterías y retail urbano").',
-  '- titulo: titular potente y memorable (máx 54 caracteres, sin comillas ni emojis).',
-  '- idea: explicación clara, viva y concreta en 1 o 2 frases (entre 95 y 175 caracteres, sin emojis).',
-  '- impacto: cómo se activa en pantalla en 1 frase corta (máx 68 caracteres, ej. "Trigger meteo + escena dinámica en admira.tv.").',
-  '- NUNCA repitas ni parafrasees ninguno de los títulos recientes que se te indiquen.',
+  'Reglas de formato (ESTRICTAS para que quepa completo sin truncar ni una sola palabra en 480x800):',
+  '- categoria: 1 a 3 palabras en mayúsculas (máx 20 caracteres).',
+  '- cliente: sector o tipo de espacio concreto (máx 30 caracteres).',
+  '- titulo: titular potente y memorable (máx 46 caracteres, sin comillas ni emojis, frase completa).',
+  '- idea: explicación clara, viva y concreta en 1 o 2 frases COMPLETAS (entre 85 y 155 caracteres, terminada en punto, sin emojis).',
+  '- impacto: cómo se activa en pantalla en 1 frase corta COMPLETA (máx 60 caracteres, terminada en punto).',
+  '- NUNCA repitas ni parafrasees ninguno de los títulos recientes prohibidos.',
 ].join('\n');
 
 function extractOutputText(payload) {
@@ -111,22 +138,116 @@ function extractOutputText(payload) {
   return payload?.choices?.[0]?.message?.content || '';
 }
 
-async function generateWithGrok(env, recentTitles, minute, fetchImpl = fetch) {
+export async function fetchEstiloConsejero(env, consejero, fetchImpl = fetch) {
+  const kv = env?.ACCESS;
+  const cacheKey = STYLE_CACHE_PREFIX + consejero.slug;
+  if (kv) {
+    try {
+      const cached = await kv.get(cacheKey, { type: 'json' });
+      if (cached && typeof cached === 'object' && cached.slug === consejero.slug) {
+        return cached;
+      }
+    } catch (_) {}
+  }
+
+  const base = env?.ADMIRITO_STYLE_API || STYLE_API_DEFAULT;
+  try {
+    const res = await fetchImpl(base + '?slug=' + encodeURIComponent(consejero.slug), {
+      headers: { accept: 'application/json', 'user-agent': 'admira-tv-admirito-eink' },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.ok && data.guia) {
+        if (kv) {
+          try { await kv.put(cacheKey, JSON.stringify(data.guia), { expirationTtl: STYLE_CACHE_TTL_S }); } catch (_) {}
+        }
+        return data.guia;
+      }
+    }
+  } catch (_) {}
+
+  return {
+    slug: consejero.slug,
+    persona: consejero.persona,
+    hashtag: consejero.hashtag,
+    version: 1,
+    tono: 'Cálido, visual y directo en español de España.',
+    ritmo: 'Titular claro, escena concreta y remate accionable.',
+    composicion: 'Un foco visual limpio con contraste BWRY.',
+    paletaVisual: 'Negro tinta, blanco papel, amarillo foco y rojo acento.',
+    ganchos: [],
+    siHacer: [],
+    noHacer: [],
+    leccionesRecientes: [],
+  };
+}
+
+export async function readRatingsForConsejero(env, slug) {
+  const kv = env?.ACCESS;
+  if (!kv) return { ups: [], downs: [] };
+  try {
+    const raw = await kv.get(RATINGS_KEY, { type: 'json' });
+    const list = Array.isArray(raw) ? raw : [];
+    const mine = list.filter((r) => r && r.consejeroSlug === slug);
+    const ups = mine.filter((r) => r.voto === 'up').slice(0, 3);
+    const downs = mine.filter((r) => r.voto === 'down').slice(0, 3);
+    return { ups, downs };
+  } catch (_) {
+    return { ups: [], downs: [] };
+  }
+}
+
+export function buildStylePrompt({ consejero, guia, ratings, angle, recentTitles }) {
+  const avoid = (recentTitles || []).slice(-24).map((t, i) => (i + 1) + '. ' + t).join('\n');
+  const lines = [
+    'Genera una idea creativa completamente nueva enfocada en: ' + angle + '.',
+    '',
+    'ESTILO DEL CONSEJERO QUE FIRMA ESTA IDEA: ' + consejero.persona + ' (#' + consejero.hashtag + ', guía v' + (guia?.version || 1) + ')',
+  ];
+  if (guia) {
+    if (guia.tono) lines.push('- Tono: ' + guia.tono);
+    if (guia.ritmo) lines.push('- Ritmo: ' + guia.ritmo);
+    if (guia.composicion) lines.push('- Composición: ' + guia.composicion);
+    if (guia.paletaVisual) lines.push('- Paleta / claves visuales: ' + guia.paletaVisual);
+    if (Array.isArray(guia.ganchos) && guia.ganchos.length) lines.push('- Ganchos preferidos: ' + guia.ganchos.slice(0, 3).join(' | '));
+    if (Array.isArray(guia.siHacer) && guia.siHacer.length) lines.push('- Sí hacer: ' + guia.siHacer.slice(0, 3).join(' | '));
+    if (Array.isArray(guia.noHacer) && guia.noHacer.length) lines.push('- No hacer: ' + guia.noHacer.slice(0, 3).join(' | '));
+    if (Array.isArray(guia.leccionesRecientes) && guia.leccionesRecientes.length) {
+      lines.push('- Lecciones recientes aprendidas: ' + guia.leccionesRecientes.slice(0, 3).map((l) => l.leccion || l).join(' | '));
+    }
+  }
+  if (ratings?.ups?.length) {
+    lines.push('', 'EJEMPLOS QUE GUSTARON A CARLOS (👍 — inspira tu estilo en esto):');
+    for (const u of ratings.ups) {
+      lines.push('- «' + (u.titulo || u.ideaId) + '»' + (u.nota ? ' (Nota: ' + u.nota + ')' : ''));
+    }
+  }
+  if (ratings?.downs?.length) {
+    lines.push('', 'PATRONES QUE NO GUSTARON A CARLOS (👎 — EVITAR estrictamente):');
+    for (const d of ratings.downs) {
+      lines.push('- «' + (d.titulo || d.ideaId) + '»' + (d.nota ? ' (Evitar: ' + d.nota + ')' : ''));
+    }
+  }
+  if (avoid) {
+    lines.push('', 'Títulos recientes PROHIBIDOS (no repetir tema ni enfoque):', avoid);
+  }
+  return lines.join('\n');
+}
+
+async function generateWithGrok(env, { recentTitles, minute, consejero, guia, ratings }, fetchImpl = fetch) {
   const apiKey = env?.XAI_API_KEY;
   if (!apiKey) return null;
 
   const models = [env?.XAI_EINK_MODEL || 'grok-4-1-fast-non-reasoning', 'grok-3-mini', env?.XAI_TEXT_MODEL || 'grok-4.5'];
-  const avoid = recentTitles.slice(-24).map((t, i) => (i + 1) + '. ' + t).join('\n');
   const seedAngles = [
     'escaparate interactivo', 'animación sutil en bucle', 'storytelling en tienda',
     'avatar anfitrión', 'gran formato urbano DOOH', 'tinta electrónica creativa',
     'trigger de clima o franja horaria', 'experiencia familiar o cultural',
     'retail sensorial', 'evento en vivo o feria',
   ];
-  const angle = seedAngles[minute % seedAngles.length];
-  const userPrompt =
-    'Genera una idea creativa completamente nueva enfocada en: ' + angle + '.\n' +
-    (avoid ? 'Títulos recientes PROHIBIDOS (no repetir tema ni enfoque):\n' + avoid : '');
+  const angle = seedAngles[Math.abs(minute) % seedAngles.length];
+  const userPrompt = buildStylePrompt({ consejero, guia, ratings, angle, recentTitles });
 
   for (const model of models) {
     const controller = new AbortController();
@@ -142,7 +263,7 @@ async function generateWithGrok(env, recentTitles, minute, fetchImpl = fetch) {
         body: JSON.stringify({
           model,
           store: false,
-          temperature: 0.95,
+          temperature: 0.9,
           input: [
             { role: 'system', content: [{ type: 'input_text', text: SYSTEM_PROMPT }] },
             { role: 'user', content: [{ type: 'input_text', text: userPrompt }] },
@@ -163,15 +284,15 @@ async function generateWithGrok(env, recentTitles, minute, fetchImpl = fetch) {
       const raw = extractOutputText(data);
       if (!raw) continue;
       const parsed = JSON.parse(raw);
-      const titulo = cleanText(parsed.titulo, 58);
-      const idea = cleanText(parsed.idea, 190);
+      const titulo = cleanTextWordSafe(parsed.titulo, 52);
+      const idea = cleanTextWordSafe(parsed.idea, 165);
       if (!titulo || !idea) continue;
       return {
-        categoria: cleanText(parsed.categoria, 22).toUpperCase() || 'IDEA CREATIVA',
-        cliente: cleanText(parsed.cliente, 38) || 'Clientes Admira',
+        categoria: cleanTextWordSafe(parsed.categoria, 22).toUpperCase() || 'IDEA CREATIVA',
+        cliente: cleanTextWordSafe(parsed.cliente, 34) || 'Retail y espacios Admira',
         titulo,
         idea,
-        impacto: cleanText(parsed.impacto, 74) || 'Lista para activar en admira.tv.',
+        impacto: cleanTextWordSafe(parsed.impacto, 66) || 'Activación directa en admira.tv.',
         fuente: 'grok',
         modelo: model,
       };
@@ -183,64 +304,72 @@ async function generateWithGrok(env, recentTitles, minute, fetchImpl = fetch) {
 }
 
 function pickFromBank(recentTitles, minute) {
-  const recentSet = new Set(recentTitles.map((t) => t.toLowerCase()));
-  const start = Math.abs(minute * 7 + 3) % IDEA_BANK.length;
-  for (let i = 0; i < IDEA_BANK.length; i++) {
-    const cand = IDEA_BANK[(start + i) % IDEA_BANK.length];
-    if (!recentSet.has(cand.titulo.toLowerCase())) {
-      return { ...cand, fuente: 'banco', modelo: 'admirito-bank-v1' };
-    }
-  }
-  return { ...IDEA_BANK[start], fuente: 'banco', modelo: 'admirito-bank-v1' };
+  const recentSet = new Set(recentTitles.map((t) => String(t).toLowerCase()));
+  const candidates = IDEA_BANK.filter((item) => !recentSet.has(item.titulo.toLowerCase()));
+  const pool = candidates.length ? candidates : IDEA_BANK;
+  const idx = Math.abs(minute) % pool.length;
+  return { ...pool[idx], fuente: 'banco', modelo: 'admirito-bank' };
 }
 
-export async function getOrCreateIdea(env, options = {}) {
-  const nowMs = typeof options.nowMs === 'number' ? options.nowMs : Date.now();
-  const minute = typeof options.minute === 'number' && Number.isFinite(options.minute)
-    ? Math.floor(options.minute)
-    : Math.floor(nowMs / 60000);
-  const force = Boolean(options.force);
-  const kv = env?.ACCESS || null;
-  const origin = options.origin || 'https://admira.tv';
-  const fetchImpl = options.fetchImpl || fetch;
+export async function getRecentIdeas(env, limit = 8) {
+  const kv = env?.ACCESS;
+  if (!kv) return [];
+  try {
+    const raw = await kv.get(HISTORY_KEY, { type: 'json' });
+    if (!Array.isArray(raw)) return [];
+    return raw.slice(-Math.max(1, Math.min(20, limit))).reverse();
+  } catch (_) {
+    return [];
+  }
+}
 
+export async function getOrCreateIdea(env, { nowMs = Date.now(), origin = 'https://admira.tv', force = false, minute: minuteOverride, consejeroSlug = '', fetchImpl = fetch } = {}) {
+  const minute = typeof minuteOverride === 'number' ? minuteOverride : Math.floor(nowMs / 60000);
   const minuteKey = MINUTE_PREFIX + minute;
-  if (kv && !force) {
+  const kv = env?.ACCESS;
+
+  if (kv && !force && !consejeroSlug) {
     try {
       const cached = await kv.get(minuteKey, { type: 'json' });
-      if (cached && cached.titulo && cached.idea) {
-        return cached;
-      }
+      if (cached && cached.id && cached.titulo) return cached;
     } catch (_) {}
   }
 
-  let history = { seq: 0, titles: [] };
+  let history = [];
   if (kv) {
     try {
-      const stored = await kv.get(HISTORY_KEY, { type: 'json' });
-      if (stored && typeof stored === 'object') {
-        history = {
-          seq: Number(stored.seq) || 0,
-          titles: Array.isArray(stored.titles) ? stored.titles.slice(-HISTORY_MAX) : [],
-        };
-      }
+      const h = await kv.get(HISTORY_KEY, { type: 'json' });
+      if (Array.isArray(h)) history = h;
     } catch (_) {}
   }
 
+  const recentTitles = history.map((h) => h.titulo).filter(Boolean);
+  const prevNumero = history.length ? Number(history[history.length - 1].numero || history.length) : 0;
+  const numero = prevNumero + 1;
+
+  const consejero = pickConsejero(force ? (minute + numero) : minute, consejeroSlug);
+  const [guia, ratings] = await Promise.all([
+    fetchEstiloConsejero(env, consejero, fetchImpl),
+    readRatingsForConsejero(env, consejero.slug),
+  ]);
+
   const generated =
-    (await generateWithGrok(env, history.titles, minute, fetchImpl)) ||
-    pickFromBank(history.titles, minute);
+    (await generateWithGrok(env, { recentTitles, minute: force ? minute + numero : minute, consejero, guia, ratings }, fetchImpl)) ||
+    pickFromBank(recentTitles, force ? minute + numero : minute);
 
-  const nextSeq = history.seq + 1;
-  const id = force ? ('admirito-' + minute + '-' + nextSeq) : ('admirito-' + minute);
-  const stampDate = new Date(minute * 60000);
-  const madrid = formatMadridTime(stampDate);
+  const date = new Date(nowMs);
+  const { horaMadrid, fechaMadrid, zonaMadrid } = formatMadridTime(date);
+  const id = 'adm-' + minute + '-' + numero;
 
-  const record = {
+  const idea = {
     ok: true,
     id,
     minute,
-    numero: nextSeq,
+    numero,
+    generadoEn: date.toISOString(),
+    horaMadrid,
+    fechaMadrid,
+    zonaMadrid,
     categoria: generated.categoria,
     cliente: generated.cliente,
     titulo: generated.titulo,
@@ -248,41 +377,50 @@ export async function getOrCreateIdea(env, options = {}) {
     impacto: generated.impacto,
     fuente: generated.fuente,
     modelo: generated.modelo,
-    horaMadrid: madrid.horaMadrid,
-    fechaMadrid: madrid.fechaMadrid,
-    zonaMadrid: madrid.zonaMadrid,
-    generadoEn: new Date(nowMs).toISOString(),
-    imageUrl: origin + '/api/admirito-eink/image?id=' + encodeURIComponent(id),
+    consejero: {
+      slug: consejero.slug,
+      persona: consejero.persona,
+      apellido: consejero.apellido,
+      hashtag: consejero.hashtag,
+      versionEstilo: Number(guia?.version) || 1,
+    },
+    imageUrl: origin.replace(/\/$/, '') + '/api/admirito-eink/image?id=' + encodeURIComponent(id),
   };
 
   if (kv) {
-    const nextTitles = [...history.titles, record.titulo].slice(-HISTORY_MAX);
+    const nextHistory = [
+      ...history,
+      {
+        id,
+        minute,
+        numero,
+        titulo: idea.titulo,
+        categoria: idea.categoria,
+        horaMadrid: idea.horaMadrid,
+        zonaMadrid: idea.zonaMadrid,
+        consejero: idea.consejero,
+      },
+    ].slice(-HISTORY_MAX);
     try {
       await Promise.all([
-        kv.put(minuteKey, JSON.stringify(record), { expirationTtl: MINUTE_TTL_S }),
-        kv.put(LATEST_KEY, JSON.stringify(record), { expirationTtl: MINUTE_TTL_S }),
-        kv.put(HISTORY_KEY, JSON.stringify({ seq: nextSeq, titles: nextTitles })),
+        kv.put(minuteKey, JSON.stringify(idea), { expirationTtl: MINUTE_TTL_S }),
+        kv.put('admirito-eink:id:' + id, JSON.stringify(idea), { expirationTtl: MINUTE_TTL_S }),
+        kv.put(LATEST_KEY, JSON.stringify(idea)),
+        kv.put(HISTORY_KEY, JSON.stringify(nextHistory)),
       ]);
     } catch (_) {}
   }
 
-  return record;
+  return idea;
 }
 
-export async function getIdeaByIdOrMinute(env, { id, minute, force, origin, nowMs, fetchImpl } = {}) {
-  const kv = env?.ACCESS || null;
-  if (id && !force) {
-    const m = /^admirito-(\d+)(?:-\d+)?$/.exec(String(id));
-    if (m) {
-      const targetMin = Number(m[1]);
-      if (kv) {
-        try {
-          const cached = await kv.get(MINUTE_PREFIX + targetMin, { type: 'json' });
-          if (cached && cached.titulo) return cached;
-        } catch (_) {}
-      }
-      return getOrCreateIdea(env, { minute: targetMin, force: false, origin, nowMs, fetchImpl });
-    }
+export async function getIdeaByIdOrMinute(env, { id, minute, force = false, consejeroSlug = '', nowMs = Date.now(), origin = 'https://admira.tv', fetchImpl = fetch } = {}) {
+  const kv = env?.ACCESS;
+  if (kv && id && !force) {
+    try {
+      const byId = await kv.get('admirito-eink:id:' + id, { type: 'json' });
+      if (byId && byId.titulo) return byId;
+    } catch (_) {}
   }
-  return getOrCreateIdea(env, { minute, force, origin, nowMs, fetchImpl });
+  return getOrCreateIdea(env, { nowMs, origin, force, minute, consejeroSlug, fetchImpl });
 }

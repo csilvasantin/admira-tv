@@ -6,27 +6,52 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Admirito Creativo · Tinta electrónica SY11-ab · admira.tv</title>
 <style>
-  :root { --bg:#0d1017; --card:#161b26; --fg:#f2f5fa; --muted:#97a3b8; --accent:#ffd60a; --red:#ff3b30; --border:rgba(255,255,255,.12); }
+  :root { --bg:#0d1017; --card:#161b26; --fg:#f2f5fa; --muted:#97a3b8; --accent:#ffd60a; --red:#ff3b30; --green:#34c759; --purple:#b794ff; --border:rgba(255,255,255,.12); }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); min-height:100dvh; display:flex; align-items:center; justify-content:center; padding:20px; }
-  .wrap { display:grid; grid-template-columns:minmax(280px,360px) minmax(280px,420px); gap:24px; max-width:840px; width:100%; align-items:start; }
-  @media (max-width:720px){ .wrap { grid-template-columns:1fr; } }
+  .wrap { display:grid; grid-template-columns:minmax(280px,360px) minmax(290px,460px); gap:24px; max-width:880px; width:100%; align-items:start; }
+  @media (max-width:740px){ .wrap { grid-template-columns:1fr; } }
   .frame { background:#111; border:10px solid #222836; border-radius:28px; padding:10px; box-shadow:0 24px 60px rgba(0,0,0,.55); }
   .frame img { display:block; width:100%; height:auto; border-radius:14px; background:#fff; image-rendering:pixelated; }
   .panel { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:20px; }
   h1 { margin:0 0 6px; font-size:22px; }
   h1 span { color:var(--accent); }
-  .sub { margin:0 0 16px; color:var(--muted); font-size:14px; line-height:1.45; }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:13.5px; line-height:1.45; }
   .meta { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
-  .pill { font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; background:rgba(255,214,10,.14); color:var(--accent); border:1px solid rgba(255,214,10,.3); }
+  .pill { font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; background:rgba(255,214,10,.14); color:var(--accent); border:1px solid rgba(255,214,10,.3); text-decoration:none; }
   .pill.red { background:rgba(255,59,48,.16); color:#ff7b74; border-color:rgba(255,59,48,.35); }
+  .pill.purple { background:rgba(183,148,255,.16); color:var(--purple); border-color:rgba(183,148,255,.35); }
   .idea-title { font-size:18px; font-weight:700; margin:0 0 8px; }
   .idea-text { font-size:14.5px; line-height:1.5; color:#dce4f2; margin:0 0 14px; }
-  .impact { font-size:13px; color:var(--accent); background:rgba(255,214,10,.08); border-left:3px solid var(--accent); padding:8px 10px; border-radius:6px; margin-bottom:16px; }
+  .impact { font-size:13px; color:var(--accent); background:rgba(255,214,10,.08); border-left:3px solid var(--accent); padding:8px 10px; border-radius:6px; margin-bottom:14px; }
+  .rate-box { background:rgba(255,255,255,.035); border:1px solid var(--border); border-radius:14px; padding:12px 14px; margin-bottom:14px; }
+  .rate-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+  .rate-head strong { font-size:13px; color:#eef2fb; }
+  .auth-tag { font-size:11.5px; color:var(--muted); }
+  .auth-tag.ok { color:#7CFFb0; }
+  .rate-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .rate-note { flex:1; min-width:170px; background:#0d111a; color:var(--fg); border:1px solid var(--border); border-radius:10px; padding:8px 10px; font:inherit; font-size:13px; }
+  .rate-note::placeholder { color:#6f7b91; }
+  .btn-rate { font:inherit; font-size:14px; font-weight:700; padding:7px 13px; border-radius:10px; cursor:pointer; border:1px solid var(--border); background:rgba(255,255,255,.07); color:var(--fg); transition:.15s; }
+  .btn-rate:hover { background:rgba(255,255,255,.14); }
+  .btn-rate.active-up { background:rgba(52,199,89,.22); border-color:var(--green); color:#7CFFb0; }
+  .btn-rate.active-down { background:rgba(255,59,48,.22); border-color:var(--red); color:#ff8a84; }
+  .rate-status { margin:8px 0 0; font-size:12.5px; color:var(--muted); min-height:1.2em; }
+  .rate-status.ok { color:#7CFFb0; }
+  .rate-status.err { color:#ff8a84; }
   .row { display:flex; gap:10px; flex-wrap:wrap; }
   button, a.btn { font:inherit; font-size:13.5px; font-weight:600; padding:9px 14px; border-radius:999px; cursor:pointer; text-decoration:none; border:1px solid var(--border); color:var(--fg); background:rgba(255,255,255,.06); }
   button.primary { background:var(--accent); color:#111; border-color:var(--accent); }
-  .foot { margin-top:14px; font-size:12.5px; color:var(--muted); }
+  .foot { margin-top:12px; font-size:12.5px; color:var(--muted); }
+  .recent { margin-top:14px; border-top:1px solid var(--border); padding-top:12px; }
+  .recent h2 { margin:0 0 8px; font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .recent-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  .recent-item { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07); border-radius:10px; padding:6px 10px; }
+  .recent-meta { min-width:0; flex:1; }
+  .recent-title { font-weight:600; color:#e6ecf8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .recent-sub { font-size:11.5px; color:var(--muted); }
+  .recent-btns { display:flex; gap:4px; flex:0 0 auto; }
+  .recent-btns button { padding:4px 8px; font-size:12px; border-radius:8px; }
 </style>
 </head>
 <body>
@@ -36,43 +61,198 @@
   </div>
   <div class="panel">
     <h1><span>Admirito</span> · Creativo</h1>
-    <p class="sub">Genera una idea creativa nueva cada minuto en formato tinta electrónica 480×800 (4 colores BWRY) para el powerbank SY11-ab conectado a admira.tv.</p>
+    <p class="sub">Ideas creativas en tinta electrónica 480×800 (4 colores BWRY) para el powerbank SY11-ab, firmadas con la guía de estilo viva de cada consejero.</p>
     <div class="meta">
       <span class="pill" id="m-num">Cargando…</span>
       <span class="pill red" id="m-cat">—</span>
+      <a class="pill purple" id="m-style" href="https://www.admira.live/consejeros/" target="_blank" rel="noopener">🎨 Estilo —</a>
       <span class="pill" id="m-src">—</span>
     </div>
     <p class="idea-title" id="t-title">Cargando idea de Admirito…</p>
     <p class="idea-text" id="t-idea"></p>
     <div class="impact" id="t-impact"></div>
+
+    <div class="rate-box" id="rate-box">
+      <div class="rate-head">
+        <strong>Valorar esta idea (entrena el estilo del consejero)</strong>
+        <span class="auth-tag" id="auth-tag">Comprobando sesión…</span>
+      </div>
+      <div class="rate-row">
+        <button type="button" class="btn-rate" id="btn-up" aria-label="Me gusta esta idea">👍 Me gusta</button>
+        <button type="button" class="btn-rate" id="btn-down" aria-label="No me gusta esta idea">👎 Mejorar</button>
+        <input type="text" class="rate-note" id="rate-note" maxlength="200" placeholder="Nota opcional de estilo (ej. más visual, demasiado serio…)">
+      </div>
+      <p class="rate-status" id="rate-status" aria-live="polite"></p>
+    </div>
+
     <div class="row">
       <button class="primary" id="btn-next">Nueva idea ahora</button>
       <a class="btn" href="/api/admirito-eink/image" target="_blank" rel="noopener">Abrir PNG 480×800</a>
       <a class="btn" href="https://www.ainimation.studio/digital-twins/eink-sy11-ab/" target="_blank" rel="noopener">Gemelo 3D SY11</a>
     </div>
     <p class="foot" id="t-foot">Siguiente cambio automático en <strong id="t-cd">60</strong> s.</p>
+
+    <div class="recent" id="recent-wrap" hidden>
+      <h2>Ideas recientes</h2>
+      <ul class="recent-list" id="recent-list"></ul>
+    </div>
   </div>
 </div>
 <script>
 let lastId = '';
+let currentIdea = null;
+let ratingsSummary = {};
+let authState = { checked: false, allowed: false, email: '' };
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+async function checkAuth() {
+  const tag = document.getElementById('auth-tag');
+  try {
+    const r = await fetch('/auth/session?project=admira-tv', { cache: 'no-store', credentials: 'same-origin' });
+    const d = r.ok ? await r.json() : null;
+    if (d && d.allowed) {
+      authState = { checked: true, allowed: true, email: d.email || 'sesión activa' };
+      tag.textContent = '✓ ' + authState.email;
+      tag.className = 'auth-tag ok';
+      return;
+    }
+  } catch (_) {}
+  authState = { checked: true, allowed: false, email: '' };
+  tag.innerHTML = '🔒 Requiere <a href="/?returnTo=/admirito-eink/" style="color:#ffd60a">sesión admira.tv</a>';
+  tag.className = 'auth-tag';
+}
+
+async function loadRatings() {
+  try {
+    const r = await fetch('/api/admirito-eink/ratings?limit=40', { cache: 'no-store' });
+    const d = r.ok ? await r.json() : null;
+    if (d && d.ok && d.resumenPorIdea) {
+      ratingsSummary = d.resumenPorIdea;
+      paintCurrentVote();
+    }
+  } catch (_) {}
+}
+
+function paintCurrentVote() {
+  const upBtn = document.getElementById('btn-up');
+  const downBtn = document.getElementById('btn-down');
+  upBtn.className = 'btn-rate';
+  downBtn.className = 'btn-rate';
+  if (!currentIdea) return;
+  const info = ratingsSummary[currentIdea.id];
+  if (info && info.ultimoVoto === 'up') upBtn.className = 'btn-rate active-up';
+  if (info && info.ultimoVoto === 'down') downBtn.className = 'btn-rate active-down';
+}
+
+async function sendVote(ideaObj, voto, notaInput) {
+  const st = document.getElementById('rate-status');
+  st.className = 'rate-status';
+  st.textContent = 'Guardando valoración…';
+  try {
+    const r = await fetch('/api/admirito-eink/ratings', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        ideaId: ideaObj.id,
+        voto,
+        nota: String(notaInput || '').trim(),
+        consejeroSlug: ideaObj.consejero?.slug || '',
+        consejeroPersona: ideaObj.consejero?.persona || '',
+        titulo: ideaObj.titulo || '',
+        idea: ideaObj.idea || '',
+      }),
+    });
+    const d = await r.json().catch(() => null);
+    if (r.ok && d && d.ok) {
+      ratingsSummary[ideaObj.id] = d.resumen || { ultimoVoto: voto, ultimaNota: notaInput || '' };
+      paintCurrentVote();
+      st.className = 'rate-status ok';
+      st.textContent = (voto === 'up' ? '👍 Guardada' : '👎 Guardada') + ' para el próximo entrenamiento de ' + (ideaObj.consejero?.persona || 'el consejero') + '.';
+      if (currentIdea && ideaObj.id === currentIdea.id) {
+        document.getElementById('rate-note').value = '';
+      }
+      renderRecent(currentIdea?.recientes || []);
+    } else if (r.status === 401) {
+      st.className = 'rate-status err';
+      st.innerHTML = 'Inicia sesión en <a href="/?returnTo=/admirito-eink/" style="color:#ffd60a">admira.tv</a> para guardar tus valoraciones.';
+    } else {
+      st.className = 'rate-status err';
+      st.textContent = 'No se pudo guardar la valoración (' + r.status + ').';
+    }
+  } catch (_) {
+    st.className = 'rate-status err';
+    st.textContent = 'Error de conexión al guardar la valoración.';
+  }
+}
+
+function renderRecent(recientes) {
+  const wrap = document.getElementById('recent-wrap');
+  const list = document.getElementById('recent-list');
+  const items = (Array.isArray(recientes) ? recientes : []).filter((x) => x && x.id !== lastId).slice(0, 5);
+  if (!items.length) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  list.innerHTML = items.map((item) => {
+    const info = ratingsSummary[item.id];
+    const upCls = info && info.ultimoVoto === 'up' ? 'btn-rate active-up' : 'btn-rate';
+    const dnCls = info && info.ultimoVoto === 'down' ? 'btn-rate active-down' : 'btn-rate';
+    const cons = item.consejero ? ('estilo ' + item.consejero.apellido + ' · v' + (item.consejero.versionEstilo || 1)) : 'Admirito';
+    return '<li class="recent-item">'
+      + '<div class="recent-meta"><div class="recent-title">' + esc(item.titulo) + '</div>'
+      + '<div class="recent-sub">#' + String(item.numero || 0).padStart(3, '0') + ' · ' + esc(item.horaMadrid || '') + ' · ' + esc(cons) + '</div></div>'
+      + '<div class="recent-btns">'
+      + '<button type="button" class="' + upCls + '" data-rid="' + esc(item.id) + '" data-v="up" aria-label="Me gusta">👍</button>'
+      + '<button type="button" class="' + dnCls + '" data-rid="' + esc(item.id) + '" data-v="down" aria-label="Mejorar">👎</button>'
+      + '</div></li>';
+  }).join('');
+  list.querySelectorAll('button[data-rid]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = items.find((x) => x.id === btn.dataset.rid);
+      if (target) sendVote(target, btn.dataset.v, '');
+    });
+  });
+}
+
 async function load(force = false) {
   try {
-    const r = await fetch('/api/admirito-eink/current' + (force ? '?force=1' : ''), { cache: 'no-store' });
+    const r = await fetch('/api/admirito-eink/current?history=1' + (force ? '&force=1' : ''), { cache: 'no-store' });
     const d = await r.json();
     if (!d || !d.ok) return;
+    currentIdea = d;
     document.getElementById('m-num').textContent = '#' + String(d.numero || 1).padStart(3, '0') + ' · ' + d.horaMadrid + ' ' + (d.zonaMadrid || 'CET');
     document.getElementById('m-cat').textContent = d.categoria;
     document.getElementById('m-src').textContent = d.fuente === 'grok' ? 'Grok (' + d.modelo + ')' : 'Banco Admirito';
+    const styleEl = document.getElementById('m-style');
+    if (d.consejero && d.consejero.persona) {
+      styleEl.textContent = '🎨 Estilo ' + d.consejero.persona + ' · v' + (d.consejero.versionEstilo || 1);
+      styleEl.href = 'https://www.admira.live/consejero.html?p=' + encodeURIComponent(d.consejero.slug) + '#estilo';
+    }
     document.getElementById('t-title').textContent = d.titulo;
     document.getElementById('t-idea').textContent = d.idea;
     document.getElementById('t-impact').textContent = 'En pantalla: ' + d.impacto;
     if (d.id !== lastId) {
       lastId = d.id;
       document.getElementById('eink').src = d.imageUrl + '&t=' + Date.now();
+      document.getElementById('rate-status').textContent = '';
     }
+    paintCurrentVote();
+    renderRecent(d.recientes || []);
   } catch (e) {}
 }
+
 document.getElementById('btn-next').addEventListener('click', () => load(true));
+document.getElementById('btn-up').addEventListener('click', () => {
+  if (currentIdea) sendVote(currentIdea, 'up', document.getElementById('rate-note').value);
+});
+document.getElementById('btn-down').addEventListener('click', () => {
+  if (currentIdea) sendVote(currentIdea, 'down', document.getElementById('rate-note').value);
+});
+
+checkAuth();
+loadRatings();
 load(false);
 setInterval(() => {
   const s = 60 - (Math.floor(Date.now() / 1000) % 60);
