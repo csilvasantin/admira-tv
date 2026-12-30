@@ -69,3 +69,7 @@
   Cache-Control: no-store, private
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
+
+/demo/palacio/*
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow

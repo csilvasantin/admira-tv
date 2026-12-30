@@ -127,6 +127,7 @@
 <script src="/playout-group-math.js?v=30.12.2026.r30.1458"></script>
 <script src="/assets/showsync.js?v=30.12.2026.r30.1458"></script>
 <script src="/assets/qrcode-generator.js"></script>
+<script src="/assets/palacio-respaldo.js?v=8620"></script>
 <script src="/assets/pong-fondos.js?v=30.12.2026.r30.1458"></script>
 <script>
 /* Telemetría ligera Pong (30-dic-2026): informa versión cargada, previo, motor y última orden de Pong por id de pantalla.
@@ -1100,7 +1101,7 @@ function matchesSeg(it,s){
   if(s.format){ const tg=labels.map(normTag); if(!tg.includes(normTag(s.format))) return false; } return true; }
 function matches(it){ return matchesSeg(it,seg); }
 // ── NOVEDAD AL AIRE: detección y turno en exclusiva ──────────────────────────
-function freshOn(){ return FRESH.sec>0 && !syncOn && !PREVIEW.on && !directOn; }
+function freshOn(){ return !palacioLocalSelection() && FRESH.sec>0 && !syncOn && !PREVIEW.on && !directOn; }
 function freshActive(){ return !!(FRESH.item && Date.now()<FRESH.until); }
 // Se llama en cada refresco del catálogo, con `all` ya ordenado (nuevo → viejo).
 function freshScan(){
@@ -4197,6 +4198,27 @@ function defaultOrder(arr){
     return String(b.createdAt||'').localeCompare(String(a.createdAt||''));
   });
 }
+// 01V Palacio and its twin: only the exact existing tag selects their local stock.
+function palacioLocalSelection(){
+  const api=window.AdmiraPalacio, screen=String(scr.screen||qs.get('screen')||'');
+  if(!api?.isTarget(screen)||syncOn||PREVIEW.on||HOME_PREVIEW||directOn||
+    (_extendedAssignment&&_extendedAssignment.item)||_forcedTagPlayback||(_sdLock&&_sdLock.item)||
+    (seg.ids&&seg.ids.length)||(seg.tag&&!api.isTag(seg.tag))) return null;
+  const lang=(qs.get('lang')||document.documentElement.lang||navigator.language||'es').slice(0,2);
+  return api.select(screen,[...all,...(_stockFull||[])],lang);
+}
+function rebuildPalacio(restart){
+  const selected=palacioLocalSelection(); if(!selected)return false;
+  const previous=playlist[cur]&&String(playlist[cur].id||'');
+  playlist=selected;cur=previous?playlist.findIndex(it=>String(it.id)===previous):-1;
+  const lang=(qs.get('lang')||document.documentElement.lang||'es').slice(0,2);
+  const label=window.AdmiraPalacio.text(lang)[selected[0]._palacioFallback?'empty':'content'];
+  _plSource=label;_plPool=playlist.length;_liveTagEmpty=selected[0]._palacioFallback?'palacioPrensa':'';
+  $('segCount').textContent=label;setLive(label,true);renderChan();renderRail();
+  try{signagePlaylistPush();}catch(_){}
+  if(restart||cur<0||!stage.querySelector('video,img'))play(Math.max(0,cur));
+  return true;
+}
 function rebuild(restart){
   _plPool=0; _plSource='';
   // Mural extendido / Custom · Dual H·V: la asignación del panel no depende de la playlist propia
@@ -4210,6 +4232,7 @@ function rebuild(restart){
   if(String(programScreen()||programCircuit()||'').trim()&&!PREVIEW.on&&!DEFAULT_DRAFT.ready&&!(_extendedAssignment&&_extendedAssignment.item)&&!(syncOn&&SYNC_REMOTE)){
     stage.innerHTML='<div class="empty">Consultando la playlist de esta pantalla…</div>';nowEl.textContent='Playlist pendiente de consulta';return;
   }
+  if(rebuildPalacio(restart))return;
   if(DEFAULT_DRAFT.managedEmpty){
     ++_playTok;clearTimeout(timer);stopBar();usesAdv=false;xtoreMusicRelease();playlist=[];cur=-1;
     if(HOME_PREVIEW){
@@ -4460,7 +4483,8 @@ async function loadFeed(showStatus){
   // etiquetas de formato/aspecto/resolución desde la caché de dimensiones (instantáneo).
   for(const it of all){ const dd=dimCache[it.id]; if(dd){ applyFmt(it,dd); if(dd.dur>0&&!it._syncDurationLocked) it._dur=Math.ceil(dd.dur); it._fmtDone=true; } }
   // la firma incluye tags+categoría: si editas el metadato de un vídeo, se detecta y reordena.
-  const sig=all.map(v=>v.id+'~'+((v.tags||[]).join('.'))+'~'+(v.category||'')+(xtoreMusicEnabled()?'~'+v.type+'~'+v.url+'~'+v.createdAt:'')).join(',')+'|'+JSON.stringify(seg)+'|'+cfg.max+'|'+playoutMode+'|'+(itemsForScreenSignature());
+  const palacioSig=window.AdmiraPalacio?.isTarget(scr.screen)?JSON.stringify(palacioLocalSelection()):'';
+  const sig=palacioSig+'|'+all.map(v=>v.id+'~'+((v.tags||[]).join('.'))+'~'+(v.category||'')+(xtoreMusicEnabled()?'~'+v.type+'~'+v.url+'~'+v.createdAt:'')).join(',')+'|'+JSON.stringify(seg)+'|'+cfg.max+'|'+playoutMode+'|'+(itemsForScreenSignature());
   const isNew=(sig!==seenSig);
   if(isNew){ seenSig=sig; rebuild(false); }                   // 🔴 hay novedad → actualiza
   // NOVEDAD AL AIRE: después de rebuild (la pieza ya está en playlist si toca).
@@ -4591,7 +4615,7 @@ async function ensureTaggedExtras(){
   return added;
 }
 async function stockFullIndex(){
-  if(_stockFull&&Date.now()-_stockFullAt<600000)return _stockFull;
+  if(_stockFull&&Date.now()-_stockFullAt<(window.AdmiraPalacio?.isTarget(scr.screen)?10000:600000))return _stockFull;
   if(!_stockLoading)_stockLoading=(async()=>{
     const r=await fetch('https://stock.admira.store/stock/index.json',{signal:AbortSignal.timeout(4500)});
     if(!r.ok)throw Error('Stock unavailable');
@@ -7539,6 +7563,11 @@ const ADM_PONG_FONDOS=(function(){
   function clearLayer(){ if(layer){ while(layer.firstChild) layer.removeChild(layer.firstChild); } media=null; }
   function fallbackCard(keep){
     ensureLayer(); if(!keep) clearLayer();
+    if(window.AdmiraPalacio?.isTarget(sc)){
+      const im=makeImage(window.AdmiraPalacio.card().url);im.style.opacity='1';
+      im.setAttribute('data-fallback','1');layer.appendChild(im);if(!keep)media=im;
+      log('cartela Palacio de la Prensa');return;
+    }
     const c=document.createElement('canvas'); c.width=1080; c.height=1920;
     c.style.cssText='position:absolute;inset:0;width:100%;height:100%';
     const x=c.getContext('2d');
@@ -7564,7 +7593,7 @@ const ADM_PONG_FONDOS=(function(){
     if(readyNow){ el.style.opacity='1'; dropPrev(); }
     else {
       if(!prevKids.length){ fallbackCard(true); layer.appendChild(el); }
-      const onReady=()=>{ if(media!==el) return; el.style.opacity='1'; dropPrev(); const fc=layer.querySelector('canvas[data-fallback]'); if(fc&&fc!==el) fc.remove(); };
+      const onReady=()=>{ if(media!==el) return; el.style.opacity='1'; dropPrev(); const fc=layer.querySelector('[data-fallback]'); if(fc&&fc!==el) fc.remove(); };
       el.addEventListener(k==='video'?'loadeddata':'load', onReady, {once:true});
       if(k==='video') el.addEventListener('playing', onReady, {once:true});
     }
@@ -7593,7 +7622,13 @@ const ADM_PONG_FONDOS=(function(){
   function check(){
     if(!active||!media) return;
     const el=media, it=el._item, age=Date.now()-shownAt;
-    if(el.tagName==='CANVAS') return;
+    if(window.AdmiraPalacio?.isTarget(sc)){
+      const p=pick(cursor), fallback=el.hasAttribute('data-fallback')||it?._palacioFallback;
+      if(p&&fallback&&!p.it._palacioFallback){show(p,false);return;}
+      if(p?.it._palacioFallback&&!fallback){fallbackCard();return;}
+      if(fallback)return;
+    }
+    if(el.tagName==='CANVAS'||el.hasAttribute('data-fallback')) return;
     if(el.tagName==='VIDEO'){
       if(el.error){ fail('error'); return; }
       const ready=el.readyState>=2 && el.videoWidth>0;
