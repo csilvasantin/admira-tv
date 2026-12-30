@@ -119,3 +119,12 @@ test('large and malformed claim payloads fail without mutating control',async()=
   assert.equal((await f.control.fetch(post('claim',{alias:'x'.repeat(3000)}))).status,413);
   assert.equal(f.control.s.control.norte,null);
 });
+test('credentialed CORS accepts both canonical TV origins and refuses unrelated sites',async()=>{
+  for(const origin of ['https://admira.tv','https://www.admira.tv']) {
+    const r=await worker.fetch(new Request('https://admira.tv/pong-control/api/state',{headers:{origin}}),{});
+    assert.equal(r.status,401); assert.equal(r.headers.get('access-control-allow-origin'),origin);
+    assert.equal(r.headers.get('access-control-allow-credentials'),'true');
+  }
+  const r=await worker.fetch(new Request('https://admira.tv/pong-control/api/state',{headers:{origin:'https://example.test'}}),{});
+  assert.equal(r.headers.get('access-control-allow-origin'),null);
+});

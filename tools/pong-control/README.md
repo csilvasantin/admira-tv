@@ -21,7 +21,7 @@ node --test tools/pong-control/ranking.test.mjs pong-interactivo.test.mjs pong-c
 (cd tools/pong-control && npx --no-install wrangler deploy --dry-run)
 ```
 
-Also run `node --test pong-ranking-proxy.test.mjs` in the companion admira.live repository. Total: 24 passing tests across both repositories.
+Also run `node --test pong-ranking-proxy.test.mjs` in the companion admira.live repository. Total: 25 passing tests across both repositories.
 
 ## Release and rollback / Publicación y vuelta atrás
 

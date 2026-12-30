@@ -20,8 +20,6 @@ function json(data, status = 200) {
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
-      'access-control-allow-origin': 'https://www.admira.live',
-      'access-control-allow-credentials': 'true',
       'access-control-allow-methods': 'GET,POST,OPTIONS',
       'access-control-allow-headers': 'content-type',
       'x-content-type-options': 'nosniff',
@@ -240,8 +238,7 @@ export async function authenticated(req, fetchImpl = fetch) {
   } catch { return false; }
 }
 
-export default {
-  async fetch(req, env) {
+async function dispatch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return json({ ok: true });
     const m = /\/pong-control\/api\/(state|claim|input|release|ranking)$/.exec(url.pathname);
@@ -259,5 +256,18 @@ export default {
     const inner = new URL(req.url);
     inner.pathname = '/' + m[1];
     return stub.fetch(new Request(inner, req));
+}
+
+export default {
+  async fetch(req, env) {
+    const response = await dispatch(req, env);
+    const origin = req.headers.get('origin');
+    const headers = new Headers(response.headers);
+    headers.set('Vary', 'Origin');
+    if (['https://admira.tv', 'https://www.admira.tv', 'https://admira.live', 'https://www.admira.live'].includes(origin)) {
+      headers.set('Access-Control-Allow-Origin', origin);
+      headers.set('Access-Control-Allow-Credentials', 'true');
+    }
+    return new Response(response.body, { status:response.status, headers });
   },
 };
