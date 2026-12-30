@@ -5,7 +5,6 @@ import { FONTS } from './_font.js';
 export const WIDTH = 480;
 export const HEIGHT = 800;
 
-// Paleta exacta de la SY11-ab: 0=negro, 1=blanco, 2=rojo, 3=amarillo
 export const BLACK = 0;
 export const WHITE = 1;
 export const RED = 2;
@@ -37,7 +36,7 @@ function decodeGlyph(font, ch) {
   return decoded;
 }
 
-class Canvas {
+export class Canvas {
   constructor(w = WIDTH, h = HEIGHT, bg = WHITE) {
     this.w = w;
     this.h = h;
@@ -159,40 +158,70 @@ class Canvas {
     return cx - x;
   }
 
+  /**
+   * Envuelve texto en líneas sin cortar jamás una palabra por la mitad.
+   * Si el texto excede maxLines, recorta en límite de palabra y añade '...'.
+   */
   wrapText(text, fontName, maxWidth, maxLines = 6) {
     const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return { lines: [], truncated: false };
     const lines = [];
     let cur = '';
-    for (const word of words) {
+    let idx = 0;
+    for (; idx < words.length; idx++) {
+      const word = words[idx];
       const candidate = cur ? cur + ' ' + word : word;
       if (this.measureText(candidate, fontName) <= maxWidth) {
         cur = candidate;
       } else {
-        if (cur) lines.push(cur);
-        cur = word;
-        if (lines.length >= maxLines) break;
-      }
-    }
-    if (cur && lines.length < maxLines) lines.push(cur);
-    if (lines.length === maxLines && words.length > 0) {
-      const joined = lines.join(' ');
-      if (joined.length < words.join(' ').length) {
-        let last = lines[maxLines - 1];
-        while (last.length > 4 && this.measureText(last + '...', fontName) > maxWidth) {
-          last = last.slice(0, -1).trimEnd();
+        if (cur) {
+          lines.push(cur);
+          if (lines.length >= maxLines) break;
+          cur = word;
+        } else {
+          lines.push(word);
+          if (lines.length >= maxLines) { idx++; break; }
+          cur = '';
         }
-        lines[maxLines - 1] = last + '...';
       }
     }
-    return lines;
+    let truncated = idx < words.length;
+    if (!truncated && cur) {
+      if (lines.length < maxLines) lines.push(cur);
+      else truncated = true;
+    }
+    if (truncated && lines.length > 0) {
+      const lastWords = lines[lines.length - 1].split(' ').filter(Boolean);
+      while (lastWords.length > 1 && this.measureText(lastWords.join(' ').replace(/[,;:\-–—]+$/, '') + '...', fontName) > maxWidth) {
+        lastWords.pop();
+      }
+      let last = lastWords.join(' ').replace(/[,;:\-–—]+$/, '').trim();
+      // Solo si una única palabra larguísima excede el ancho total
+      while (last.length > 3 && this.measureText(last + '...', fontName) > maxWidth) {
+        last = last.slice(0, -1).trimEnd();
+      }
+      lines[lines.length - 1] = last + '...';
+    }
+    return { lines, truncated };
+  }
+
+  /**
+   * Intenta ajustar el texto en la primera fuente donde quepa sin truncar;
+   * si en todas excede, usa la más compacta recortada en límite de palabra.
+   */
+  fitText(text, candidates, maxWidth) {
+    let best = null;
+    for (const c of candidates) {
+      const res = this.wrapText(text, c.font, maxWidth, c.maxLines);
+      best = { ...res, font: c.font, lineStep: c.lineStep };
+      if (!res.truncated) return best;
+    }
+    return best;
   }
 }
 
-// Dibuja la mascota Admirito (niño-nube creativo de digitalavatar.ai) adaptada a 4 colores BWRY.
 function drawAdmirito(cv, cx, cy) {
-  // Aura creativa amarilla con puntos
   cv.circle(cx, cy + 4, 58, YELLOW);
-  // Silueta de nube (contorno negro grueso + relleno blanco)
   const puffs = [
     [cx - 30, cy + 12, 23],
     [cx + 30, cy + 12, 23],
@@ -205,41 +234,27 @@ function drawAdmirito(cv, cx, cy) {
   cv.rect(cx - 30, cy + 10, 60, 28, BLACK);
   for (const [px, py, r] of puffs) cv.circle(px, py, r, WHITE);
   cv.rect(cx - 30, cy + 8, 60, 25, WHITE);
-
-  // Sombra interior amarilla suave en la base de la nube
   cv.rect(cx - 26, cy + 25, 52, 6, YELLOW);
-
-  // Ojos expresivos
   cv.circle(cx - 14, cy + 2, 6, BLACK);
   cv.circle(cx + 14, cy + 2, 6, BLACK);
   cv.circle(cx - 12, cy, 2, WHITE);
   cv.circle(cx + 16, cy, 2, WHITE);
-
-  // Mofletes rojos creativos
   cv.circle(cx - 25, cy + 11, 4, RED);
   cv.circle(cx + 25, cy + 11, 4, RED);
-
-  // Sonrisa cálida
   for (let a = 20; a <= 160; a += 5) {
     const rad = (a * Math.PI) / 180;
-    const sx = cx + Math.cos(rad) * 12;
-    const sy = cy + 10 + Math.sin(rad) * 9;
-    cv.circle(sx, sy, 2, BLACK);
+    cv.circle(cx + Math.cos(rad) * 12, cy + 10 + Math.sin(rad) * 9, 2, BLACK);
   }
-
-  // Bombilla / chispa creativa roja sobre la cabeza
   const bx = cx + 34, by = cy - 38;
   cv.circle(bx, by, 13, BLACK);
   cv.circle(bx, by, 10, RED);
   cv.circle(bx - 3, by - 3, 3, YELLOW);
   cv.rect(bx - 4, by + 10, 8, 5, BLACK);
-  // Rayitos de chispa
   cv.line(bx, by - 16, bx, by - 23, BLACK, 2.5);
   cv.line(bx + 15, by - 8, bx + 22, by - 12, BLACK, 2.5);
   cv.line(bx - 14, by - 10, bx - 20, by - 15, BLACK, 2.5);
 }
 
-// CRC32 para bloques PNG
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -262,8 +277,7 @@ function pngChunk(type, data) {
   dv.setUint32(0, data.length, false);
   for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
   out.set(data, 8);
-  const crc = crc32(out.subarray(4, 8 + data.length));
-  dv.setUint32(8 + data.length, crc, false);
+  dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)), false);
   return out;
 }
 
@@ -288,12 +302,11 @@ async function deflateZlib(raw) {
 }
 
 async function encodeIndexedPng(px, w = WIDTH, h = HEIGHT) {
-  // 2 bits por píxel (4 colores) → 120 bytes por fila + 1 byte de filtro (0)
   const rowBytes = Math.ceil((w * 2) / 8);
   const raw = new Uint8Array((rowBytes + 1) * h);
   for (let y = 0; y < h; y++) {
     const rowOff = y * (rowBytes + 1);
-    raw[rowOff] = 0; // filter None
+    raw[rowOff] = 0;
     const srcOff = y * w;
     for (let x = 0; x < w; x += 4) {
       const p0 = px[srcOff + x] & 3;
@@ -303,32 +316,23 @@ async function encodeIndexedPng(px, w = WIDTH, h = HEIGHT) {
       raw[rowOff + 1 + (x >> 2)] = (p0 << 6) | (p1 << 4) | (p2 << 2) | p3;
     }
   }
-
   const ihdr = new Uint8Array(13);
   const idv = new DataView(ihdr.buffer);
   idv.setUint32(0, w, false);
   idv.setUint32(4, h, false);
-  ihdr[8] = 2; // bit depth 2
-  ihdr[9] = 3; // indexed color
-  ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-
+  ihdr[8] = 2; ihdr[9] = 3; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
   const plte = new Uint8Array(PALETTE_RGB.length * 3);
   for (let i = 0; i < PALETTE_RGB.length; i++) {
     plte[i * 3] = PALETTE_RGB[i][0];
     plte[i * 3 + 1] = PALETTE_RGB[i][1];
     plte[i * 3 + 2] = PALETTE_RGB[i][2];
   }
-
   const compressed = await deflateZlib(raw);
   const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-  const cIHDR = pngChunk('IHDR', ihdr);
-  const cPLTE = pngChunk('PLTE', plte);
-  const cIDAT = pngChunk('IDAT', compressed);
-  const cIEND = pngChunk('IEND', new Uint8Array(0));
-
-  const out = new Uint8Array(sig.length + cIHDR.length + cPLTE.length + cIDAT.length + cIEND.length);
+  const parts = [sig, pngChunk('IHDR', ihdr), pngChunk('PLTE', plte), pngChunk('IDAT', compressed), pngChunk('IEND', new Uint8Array(0))];
+  const out = new Uint8Array(parts.reduce((acc, p) => acc + p.length, 0));
   let o = 0;
-  for (const part of [sig, cIHDR, cPLTE, cIDAT, cIEND]) { out.set(part, o); o += part.length; }
+  for (const part of parts) { out.set(part, o); o += part.length; }
   return out;
 }
 
@@ -340,10 +344,14 @@ export async function renderIdeaPng(idea) {
 
   // Cabecera negra superior
   cv.rect(14, 14, WIDTH - 28, 66, BLACK);
-  cv.drawText('ADMIRITO', 28, 30, 'sub', YELLOW);
+  cv.drawText('ADMIRITO', 28, 28, 'sub', YELLOW);
   const wAdm = cv.measureText('ADMIRITO', 'sub');
-  cv.drawText(' · CREATIVO', 28 + wAdm, 30, 'sub', WHITE);
-  cv.drawText('TINTA ELECTRÓNICA · ~90 S', 28, 56, 'meta', WHITE);
+  cv.drawText(' · CREATIVO', 28 + wAdm, 28, 'sub', WHITE);
+
+  const firmaEstilo = idea.consejero && idea.consejero.apellido
+    ? ('estilo ' + idea.consejero.apellido + ' · v' + (idea.consejero.versionEstilo || 1))
+    : 'TINTA ELECTRÓNICA · ~90 S';
+  cv.drawText(firmaEstilo, 28, 56, 'meta', YELLOW);
 
   // Etiqueta roja de número de idea en cabecera
   const numTag = '#' + String(idea.numero || 1).padStart(3, '0');
@@ -353,64 +361,84 @@ export async function renderIdeaPng(idea) {
   cv.drawText(numTag, WIDTH - 24 - numW + Math.floor((numW - numTxtW) / 2), 34, 'sub', WHITE);
 
   // Zona superior de mascota + metadatos
-  cv.dots(18, 84, WIDTH - 36, 152, 10, YELLOW);
-  cv.rect(164, 92, WIDTH - 186, 136, WHITE);
-  cv.strokeRect(164, 92, WIDTH - 186, 136, 2, BLACK);
-
-  // Admirito a la izquierda
-  drawAdmirito(cv, 92, 166);
+  cv.dots(18, 84, WIDTH - 36, 150, 10, YELLOW);
+  cv.rect(164, 92, WIDTH - 186, 134, WHITE);
+  cv.strokeRect(164, 92, WIDTH - 186, 134, 2, BLACK);
+  drawAdmirito(cv, 92, 164);
 
   // Píldora roja de categoría
   const cat = String(idea.categoria || 'IDEA CREATIVA').toUpperCase().slice(0, 22);
   const catW = Math.min(WIDTH - 206, cv.measureText(cat, 'meta') + 20);
-  cv.roundRect(176, 104, catW, 30, 6, RED);
-  cv.drawText(cat, 186, 111, 'meta', WHITE);
+  cv.roundRect(176, 104, catW, 28, 6, RED);
+  cv.drawText(cat, 186, 110, 'meta', WHITE);
 
-  // Cliente / sector sugerido
-  cv.drawText('PARA:', 176, 146, 'meta', RED);
-  const clienteLines = cv.wrapText(idea.cliente || 'Retail y espacios Admira', 'sub', WIDTH - 208, 2);
-  let cy = 166;
-  for (const line of clienteLines) {
-    cv.drawText(line, 176, cy, 'sub', BLACK);
-    cy += 26;
+  // Cliente / sector sugerido (ajusta fuente si hace falta)
+  cv.drawText('PARA:', 176, 144, 'meta', RED);
+  const clienteFit = cv.fitText(
+    idea.cliente || 'Retail y espacios Admira',
+    [{ font: 'sub', maxLines: 2, lineStep: 26 }, { font: 'meta', maxLines: 3, lineStep: 20 }],
+    WIDTH - 208
+  );
+  let cy = 164;
+  for (const line of clienteFit.lines) {
+    cv.drawText(line, 176, cy, clienteFit.font, BLACK);
+    cy += clienteFit.lineStep;
   }
 
   // Doble línea divisoria
-  cv.rect(24, 246, WIDTH - 48, 4, BLACK);
-  cv.rect(24, 253, WIDTH - 48, 3, RED);
+  cv.rect(24, 244, WIDTH - 48, 4, BLACK);
+  cv.rect(24, 251, WIDTH - 48, 3, RED);
 
-  // Título grande de la idea con barra amarilla lateral
-  const titleLines = cv.wrapText(idea.titulo || 'Idea creativa de Admirito', 'title', WIDTH - 72, 3);
-  const titleBlockH = titleLines.length * 42 + 8;
-  cv.rect(24, 272, 10, titleBlockH, YELLOW);
-  cv.strokeRect(24, 272, 10, titleBlockH, 2, BLACK);
-  let ty = 274;
-  for (const line of titleLines) {
-    cv.drawText(line, 46, ty, 'title', BLACK);
-    ty += 42;
+  // Título grande con barra amarilla lateral (baja a 'sub' si excede 3 líneas)
+  const titleFit = cv.fitText(
+    idea.titulo || 'Idea creativa de Admirito',
+    [{ font: 'title', maxLines: 3, lineStep: 40 }, { font: 'sub', maxLines: 3, lineStep: 28 }],
+    WIDTH - 72
+  );
+  const titleBlockH = titleFit.lines.length * titleFit.lineStep + 8;
+  cv.rect(24, 268, 10, titleBlockH, YELLOW);
+  cv.strokeRect(24, 268, 10, titleBlockH, 2, BLACK);
+  let ty = 270;
+  for (const line of titleFit.lines) {
+    cv.drawText(line, 46, ty, titleFit.font, BLACK);
+    ty += titleFit.lineStep;
   }
 
-  // Cuerpo de la idea (texto limpio y muy legible en tinta electrónica)
-  const bodyTop = Math.max(380, ty + 18);
-  const bodyLines = cv.wrapText(idea.idea || '', 'body', WIDTH - 56, 6);
+  // Cuerpo de la idea: intenta 'body' (hasta 6 líneas); si no cabe entero, baja a 'meta' (hasta 9 líneas)
+  const bodyTop = Math.max(366, ty + 16);
+  const availH = 612 - bodyTop;
+  const maxBodyLines = Math.max(4, Math.min(7, Math.floor(availH / 29)));
+  const maxMetaLines = Math.max(6, Math.min(10, Math.floor(availH / 22)));
+  const bodyFit = cv.fitText(
+    idea.idea || '',
+    [
+      { font: 'body', maxLines: maxBodyLines, lineStep: 29 },
+      { font: 'meta', maxLines: maxMetaLines, lineStep: 22 },
+    ],
+    WIDTH - 56
+  );
   let by = bodyTop;
-  for (const line of bodyLines) {
-    cv.drawText(line, 28, by, 'body', BLACK);
-    by += 30;
+  for (const line of bodyFit.lines) {
+    cv.drawText(line, 28, by, bodyFit.font, BLACK);
+    by += bodyFit.lineStep;
   }
 
-  // Caja de impacto / formato en pantalla (amarilla con borde negro)
-  const boxY = Math.min(632, Math.max(596, by + 24));
+  // Caja de impacto / formato en pantalla
+  const boxY = Math.min(630, Math.max(602, by + 18));
   const boxH = 92;
   cv.roundRect(24, boxY, WIDTH - 48, boxH, 10, YELLOW, BLACK, 3);
   cv.roundRect(34, boxY - 12, 152, 24, 6, BLACK);
   cv.drawText('EN PANTALLA', 46, boxY - 8, 'meta', YELLOW);
 
-  const impLines = cv.wrapText(idea.impacto || 'Experiencia interactiva lista para activar en admira.tv.', 'sub', WIDTH - 76, 2);
-  let iy = boxY + 22;
-  for (const line of impLines) {
-    cv.drawText(line, 38, iy, 'sub', BLACK);
-    iy += 28;
+  const impFit = cv.fitText(
+    idea.impacto || 'Experiencia interactiva lista para activar en admira.tv.',
+    [{ font: 'sub', maxLines: 2, lineStep: 28 }, { font: 'meta', maxLines: 3, lineStep: 21 }],
+    WIDTH - 76
+  );
+  let iy = boxY + 20;
+  for (const line of impFit.lines) {
+    cv.drawText(line, 38, iy, impFit.font, BLACK);
+    iy += impFit.lineStep;
   }
 
   // Pie de página con hora Madrid y firma
