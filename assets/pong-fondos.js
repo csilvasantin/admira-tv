@@ -1,0 +1,588 @@
+/* MODO FONDO NORTE / FONDO SUR · PONG 1984 (Carlos, 30-dic-2026)
+ * Un único campo de Pong estilo Mac 1984 (fósforo verde #7fe28d sobre CRT #030806)
+ * dividido horizontalmente entre las dos pantallas verticales contiguas de la pared:
+ *   · Fondo Norte (01V / virtual-admiranext01-vertical): mitad izquierda [0 .. 540] (portería norte a la izq., red al borde der.)
+ *   · Fondo Sur   (05V / virtual-admiranext05-vertical): mitad derecha   [540 .. 1080] (red al borde izq., portería sur a la der.)
+ * Física determinista a 100 Hz derivada exclusivamente del reloj común Cloudflare (admira-clock-v1):
+ * todas las pantallas y gemelos calculan exactamente la misma posición de bola, palas y marcador en cada ms.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.AdmiraPongFondos = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const COURT_W = 1080;
+  const COURT_H = 960;
+  const HALF_W = COURT_W / 2; // 540x960 = 9:16 por pantalla vertical
+  const DT_MS = 10;           // paso fijo de 10 ms (100 Hz)
+  const MATCH_MS = 10 * 60 * 1000; // partida determinista cada 10 min
+  const BORDER_Y = 128;       // deja espacio superior para marcador e inferior para reloj sincro
+  const BOTTOM_Y = COURT_H - 96;
+  const PLAY_H = BOTTOM_Y - BORDER_Y;
+  const PADDLE_W = 18;
+  const PADDLE_H = 148;
+  const PADDLE_MARGIN = 34;
+  const BALL_SIZE = 22;
+  const BASE_VX = 6.2;        // ~1.7 s de lado a lado, cruza el borde cada ~0.85 s
+  const MAX_VY = 7.4;
+  const AI_MAX_STEP = 5.15;   // velocidad tope de la IA (como mac-hoy.js) para que haya goles
+  const SERVE_PAUSE_TICKS = 55; // 550 ms de pausa en saque / celebración de gol
+
+  const STORAGE_PREFIX = 'adtv_pong_fondos:';
+  const CMD_HOSTS = ['https://api.admira.store/locations/cmd', 'https://brain.digitalavatar.ai/locations/cmd'];
+  const CLOCK_URLS = ['/api/clock', 'https://brain.digitalavatar.ai/sync/clock'];
+
+  const TEXTS = {
+    es: {
+      title: 'PONG 1984 · MODO SINCRO',
+      norte: 'FONDO NORTE',
+      sur: 'FONDO SUR',
+      norteShort: 'NORTE',
+      surShort: 'SUR',
+      inSur: 'EN FONDO SUR →',
+      inNorte: '← EN FONDO NORTE',
+      goalNorte: '¡GOL FONDO NORTE!',
+      goalSur: '¡GOL FONDO SUR!',
+      clock: 'RELOJ SINCRO',
+      twin: 'GEMELO',
+    },
+    en: {
+      title: 'PONG 1984 · SYNC MODE',
+      norte: 'NORTH END',
+      sur: 'SOUTH END',
+      norteShort: 'NORTH',
+      surShort: 'SOUTH',
+      inSur: 'IN SOUTH END →',
+      inNorte: '← IN NORTH END',
+      goalNorte: 'NORTH END GOAL!',
+      goalSur: 'SOUTH END GOAL!',
+      clock: 'SYNC CLOCK',
+      twin: 'TWIN',
+    },
+  };
+
+  function detectLang(search) {
+    try {
+      const q = new URLSearchParams(search || (typeof location !== 'undefined' ? location.search : ''));
+      const p = String(q.get('lang') || q.get('idioma') || '').toLowerCase();
+      if (p.startsWith('en')) return 'en';
+      if (p.startsWith('es')) return 'es';
+    } catch (_) {}
+    try {
+      const saved = String(localStorage.getItem('admira_lang') || localStorage.getItem('adtv_lang') || '').toLowerCase();
+      if (saved.startsWith('en')) return 'en';
+      if (saved.startsWith('es')) return 'es';
+    } catch (_) {}
+    try {
+      if (typeof navigator !== 'undefined' && /^en/i.test(navigator.language || '')) return 'en';
+    } catch (_) {}
+    return 'es';
+  }
+
+  function mulberry32(seed) {
+    let a = (seed >>> 0) || 0x1984c0de;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function parseCommand(raw, screen) {
+    const cmd = String(raw || '').trim().replace(/^\//, '').split(/\s+/)[0].toLowerCase();
+    if (!cmd) return null;
+    if (['fondonorte', 'fondo-norte', 'pong-norte', 'pong-fondonorte'].includes(cmd)) return { action: 'start', side: 'norte' };
+    if (['fondosur', 'fondo-sur', 'pong-sur', 'pong-fondosur'].includes(cmd)) return { action: 'start', side: 'sur' };
+    if (['sincro-fondos', 'pong-fondos', 'fondos-on', 'pong-on', 'fondonortesur'].includes(cmd)) {
+      const sc = String(screen || '').toLowerCase();
+      const side = /05|sur/.test(sc) ? 'sur' : 'norte';
+      return { action: 'start', side };
+    }
+    if (['fondos-off', 'pong-off', 'sincro-fondos-off', 'pong-stop', 'fondos-stop', 'fondonorte-off', 'fondosur-off'].includes(cmd)) {
+      return { action: 'stop' };
+    }
+    return null;
+  }
+
+  function mirrorSourceFor(screen) {
+    const sc = String(screen || '').toLowerCase();
+    if (sc === 'virtual-admiranext01-vertical') return 'admiranext01-b';
+    if (sc === 'virtual-admiranext05-vertical') return 'admiranext05-b';
+    return null;
+  }
+
+  function createEngine() {
+    let cache = null;
+
+    function initState(epoch) {
+      const rng = mulberry32(Math.floor(epoch / MATCH_MS) ^ 0x1984);
+      const midY = BORDER_Y + (PLAY_H - PADDLE_H) / 2;
+      const dir = rng() < 0.5 ? 1 : -1;
+      const vy = (rng() * 5.2 - 2.6) || 2.1;
+      return {
+        epoch,
+        tick: 0,
+        rng,
+        pNorte: midY,
+        pSur: midY,
+        bx: HALF_W - BALL_SIZE / 2,
+        by: BORDER_Y + (PLAY_H - BALL_SIZE) / 2,
+        vx: BASE_VX * dir,
+        vy,
+        scoreNorte: 0,
+        scoreSur: 0,
+        pauseTicks: 20,
+        lastGoal: null, // 'norte' | 'sur' | null
+        rally: 0,
+        norteErr: (rng() - 0.5) * 34,
+        surErr: (rng() - 0.5) * 34,
+      };
+    }
+
+    function clonePublic(st) {
+      return {
+        epoch: st.epoch,
+        tick: st.tick,
+        pNorte: st.pNorte,
+        pSur: st.pSur,
+        bx: st.bx,
+        by: st.by,
+        vx: st.vx,
+        vy: st.vy,
+        scoreNorte: st.scoreNorte,
+        scoreSur: st.scoreSur,
+        pauseTicks: st.pauseTicks,
+        lastGoal: st.lastGoal,
+        rally: st.rally,
+      };
+    }
+
+    function serve(st, towardDir) {
+      st.bx = HALF_W - BALL_SIZE / 2;
+      st.by = BORDER_Y + PLAY_H * (0.25 + st.rng() * 0.5) - BALL_SIZE / 2;
+      st.vx = BASE_VX * towardDir;
+      const angle = (st.rng() * 5.4 - 2.7);
+      st.vy = Math.abs(angle) < 1.1 ? (angle < 0 ? -1.4 : 1.4) : angle;
+      st.pauseTicks = SERVE_PAUSE_TICKS;
+      st.rally = 0;
+      st.norteErr = (st.rng() - 0.5) * 44;
+      st.surErr = (st.rng() - 0.5) * 44;
+    }
+
+    function stepOne(st) {
+      st.tick++;
+      const minP = BORDER_Y + 8;
+      const maxP = BOTTOM_Y - PADDLE_H - 8;
+      const centerY = BORDER_Y + PLAY_H / 2;
+
+      // IA estilo Mac 1984: sigue la bola sólo cuando viene hacia su campo, con tope de velocidad.
+      // Cuando el peloteo supera 6 golpes, el error crece un poco para que haya goles reales.
+      const fatigue = st.rally > 6 ? 1.45 : 1.0;
+      const targetNorte = st.vx < 0 ? (st.by + BALL_SIZE / 2 + st.norteErr * fatigue) : centerY;
+      const targetSur = st.vx > 0 ? (st.by + BALL_SIZE / 2 + st.surErr * fatigue) : centerY;
+
+      const dN = targetNorte - (st.pNorte + PADDLE_H / 2);
+      st.pNorte = clamp(st.pNorte + clamp(dN, -AI_MAX_STEP, AI_MAX_STEP), minP, maxP);
+
+      const dS = targetSur - (st.pSur + PADDLE_H / 2);
+      st.pSur = clamp(st.pSur + clamp(dS, -AI_MAX_STEP, AI_MAX_STEP), minP, maxP);
+
+      if (st.pauseTicks > 0) {
+        st.pauseTicks--;
+        if (st.pauseTicks === 0) st.lastGoal = null;
+        return;
+      }
+
+      st.bx += st.vx;
+      st.by += st.vy;
+
+      // Rebotes techo y suelo
+      if (st.by <= BORDER_Y) {
+        st.by = BORDER_Y;
+        st.vy = Math.abs(st.vy);
+      } else if (st.by + BALL_SIZE >= BOTTOM_Y) {
+        st.by = BOTTOM_Y - BALL_SIZE;
+        st.vy = -Math.abs(st.vy);
+      }
+
+      // Pala Fondo Norte (izquierda)
+      const xN = PADDLE_MARGIN;
+      if (st.vx < 0 && st.bx <= xN + PADDLE_W && st.bx + BALL_SIZE >= xN - 8 &&
+          st.by + BALL_SIZE >= st.pNorte && st.by <= st.pNorte + PADDLE_H) {
+        st.bx = xN + PADDLE_W;
+        st.rally++;
+        const boost = Math.min(2.6, st.rally * 0.14);
+        st.vx = Math.abs(BASE_VX + boost);
+        const rel = ((st.by + BALL_SIZE / 2) - (st.pNorte + PADDLE_H / 2)) / (PADDLE_H / 2);
+        st.vy = clamp(st.vy + rel * 2.8, -MAX_VY, MAX_VY);
+        st.surErr = (st.rng() - 0.5) * (42 + Math.min(52, st.rally * 5));
+      }
+
+      // Pala Fondo Sur (derecha)
+      const xS = COURT_W - PADDLE_MARGIN - PADDLE_W;
+      if (st.vx > 0 && st.bx + BALL_SIZE >= xS && st.bx <= xS + PADDLE_W + 8 &&
+          st.by + BALL_SIZE >= st.pSur && st.by <= st.pSur + PADDLE_H) {
+        st.bx = xS - BALL_SIZE;
+        st.rally++;
+        const boost = Math.min(2.6, st.rally * 0.14);
+        st.vx = -Math.abs(BASE_VX + boost);
+        const rel = ((st.by + BALL_SIZE / 2) - (st.pSur + PADDLE_H / 2)) / (PADDLE_H / 2);
+        st.vy = clamp(st.vy + rel * 2.8, -MAX_VY, MAX_VY);
+        st.norteErr = (st.rng() - 0.5) * (42 + Math.min(52, st.rally * 5));
+      }
+
+      // Goles
+      if (st.bx + BALL_SIZE < -16) {
+        st.scoreSur++;
+        st.lastGoal = 'sur';
+        serve(st, 1);
+      } else if (st.bx > COURT_W + 16) {
+        st.scoreNorte++;
+        st.lastGoal = 'norte';
+        serve(st, -1);
+      }
+    }
+
+    function stateAt(serverNowMs) {
+      const now = Number(serverNowMs);
+      if (!Number.isFinite(now) || now <= 0) return clonePublic(initState(0));
+      const epoch = Math.floor(now / MATCH_MS) * MATCH_MS;
+      const elapsed = now - epoch;
+      const targetTick = Math.floor(elapsed / DT_MS);
+      const alpha = (elapsed - targetTick * DT_MS) / DT_MS;
+
+      if (!cache || cache.epoch !== epoch || targetTick < cache.tick) {
+        cache = initState(epoch);
+      }
+      while (cache.tick < targetTick) stepOne(cache);
+
+      const snap = clonePublic(cache);
+      if (snap.pauseTicks === 0 && alpha > 0) {
+        snap.bx += snap.vx * alpha;
+        snap.by = clamp(snap.by + snap.vy * alpha, BORDER_Y, BOTTOM_Y - BALL_SIZE);
+      }
+      return snap;
+    }
+
+    return { stateAt, COURT_W, COURT_H, HALF_W, DT_MS, MATCH_MS };
+  }
+
+  function formatMadridMs(ms) {
+    if (!Number.isFinite(ms)) return '--:--:--.---';
+    try {
+      const d = new Date(ms);
+      const f = new Intl.DateTimeFormat('es-ES', {
+        timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+      }).format(d);
+      const mmm = String(Math.floor(((ms % 1000) + 1000) % 1000)).padStart(3, '0');
+      return f + '.' + mmm;
+    } catch (_) {
+      const d = new Date(ms);
+      return d.toISOString().slice(11, 23);
+    }
+  }
+
+  function createController(options) {
+    const opts = options || {};
+    const screen = String(opts.screen || '');
+    const storageKey = STORAGE_PREFIX + (screen || 'unbound');
+    const engine = createEngine();
+    const isTwin = /^virtual-/i.test(screen);
+    let side = null; // 'norte' | 'sur' | null
+    let rafId = null;
+    let host = null;
+    let canvas = null;
+    let ctx = null;
+    let clockRefreshTimer = null;
+    let mirrorTimer = null;
+    let mirrorSince = 0;
+    let mirrorInitialized = false;
+
+    const clock = opts.clock || (typeof root !== 'undefined' && root.AdmiraPrecisionSync
+      ? root.AdmiraPrecisionSync.createClock({
+          load: () => { try { return JSON.parse(localStorage.getItem('adtv_pong_clock') || 'null'); } catch (_) { return null; } },
+          save: (v) => { try { localStorage.setItem('adtv_pong_clock', JSON.stringify(v)); } catch (_) {} },
+        })
+      : null);
+
+    async function syncClockNow() {
+      if (!clock || typeof fetch !== 'function') return false;
+      for (const u of CLOCK_URLS) {
+        try {
+          const ok = await clock.synchronize(fetch.bind(window), u);
+          if (ok) return true;
+        } catch (_) {}
+      }
+      return false;
+    }
+
+    function nowMs() {
+      if (clock && clock.ready) return clock.now();
+      return Date.now();
+    }
+
+    function mountCanvas() {
+      if (host && host.parentNode) return;
+      host = document.createElement('div');
+      host.id = 'admPongFondos';
+      host.setAttribute('data-adm-ok', '1');
+      host.setAttribute('aria-live', 'off');
+      host.style.cssText = [
+        'position:fixed', 'inset:0', 'z-index:99990', 'pointer-events:none',
+        'background:#030806', 'overflow:hidden', 'display:flex', 'align-items:center', 'justify-content:center',
+      ].join(';');
+      canvas = document.createElement('canvas');
+      canvas.width = HALF_W;
+      canvas.height = COURT_H;
+      canvas.style.cssText = 'width:100%;height:100%;display:block;image-rendering:pixelated;';
+      host.appendChild(canvas);
+      ctx = canvas.getContext('2d');
+      const parent = document.getElementById('wrap') || document.body;
+      if (parent) parent.appendChild(host);
+    }
+
+    function unmountCanvas() {
+      if (host && host.parentNode) host.parentNode.removeChild(host);
+      host = null; canvas = null; ctx = null;
+    }
+
+    function drawFrame() {
+      if (!side || !ctx) { rafId = null; return; }
+      const ms = nowMs();
+      const st = engine.stateAt(ms);
+      const lang = detectLang();
+      const T = TEXTS[lang] || TEXTS.es;
+      const isNorte = side === 'norte';
+      const offsetX = isNorte ? 0 : HALF_W;
+
+      // Fondo CRT Mac 1984
+      ctx.fillStyle = '#030806';
+      ctx.fillRect(0, 0, HALF_W, COURT_H);
+
+      // Scanlines sutiles CRT
+      ctx.fillStyle = 'rgba(127, 226, 141, 0.035)';
+      for (let y = 0; y < COURT_H; y += 6) ctx.fillRect(0, y, HALF_W, 2);
+
+      // Brillo fósforo verde #7fe28d (igual que .mac-hoy-pong)
+      ctx.save();
+      ctx.fillStyle = '#7fe28d';
+      ctx.strokeStyle = '#7fe28d';
+      ctx.shadowColor = 'rgba(120, 255, 160, 0.72)';
+      ctx.shadowBlur = 12;
+
+      // Líneas horizontales del campo (techo y suelo)
+      ctx.fillRect(0, BORDER_Y - 5, HALF_W, 5);
+      ctx.fillRect(0, BOTTOM_Y, HALF_W, 5);
+
+      // Red central discontinua en la costura entre las dos pantallas
+      const netX = isNorte ? HALF_W - 6 : 0;
+      for (let y = BORDER_Y + 8; y < BOTTOM_Y - 8; y += 30) {
+        ctx.fillRect(netX, y, 6, 16);
+      }
+
+      // Pala de este lado
+      if (isNorte) {
+        ctx.fillRect(PADDLE_MARGIN, st.pNorte, PADDLE_W, PADDLE_H);
+      } else {
+        ctx.fillRect(HALF_W - PADDLE_MARGIN - PADDLE_W, st.pSur, PADDLE_W, PADDLE_H);
+      }
+
+      // Pelota (si está en esta mitad o cruzando la costura)
+      const localBx = st.bx - offsetX;
+      const ballVisible = localBx + BALL_SIZE >= -4 && localBx <= HALF_W + 4;
+      if (ballVisible) {
+        ctx.fillRect(Math.round(localBx), Math.round(st.by), BALL_SIZE, BALL_SIZE);
+      }
+
+      // Cabecera superior: título + lado + marcador
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 16px "Courier New", Consolas, monospace';
+      const badge = (isNorte ? T.norte : T.sur) + (isTwin ? ' · ' + T.twin : '');
+      ctx.fillText(T.title + ' · ' + badge, HALF_W / 2, 16);
+
+      // Marcador grande estilo Pong 1984
+      ctx.font = 'bold 52px "Press Start 2P", "Courier New", monospace';
+      ctx.textAlign = 'right';
+      ctx.globalAlpha = isNorte ? 1 : 0.55;
+      ctx.fillText(String(st.scoreNorte), HALF_W / 2 - 26, 48);
+      ctx.globalAlpha = 0.7;
+      ctx.textAlign = 'center';
+      ctx.fillText(':', HALF_W / 2, 44);
+      ctx.textAlign = 'left';
+      ctx.globalAlpha = isNorte ? 0.55 : 1;
+      ctx.fillText(String(st.scoreSur), HALF_W / 2 + 26, 48);
+      ctx.globalAlpha = 1;
+
+      ctx.font = 'bold 13px "Courier New", Consolas, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(T.norteShort, HALF_W / 2 - 28, 104);
+      ctx.textAlign = 'left';
+      ctx.fillText(T.surShort, HALF_W / 2 + 28, 104);
+
+      // Indicador cuando la pelota está en la otra pantalla (las dos pantallas se hablan)
+      if (!ballVisible && !st.lastGoal) {
+        const pulse = 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(ms / 180));
+        ctx.globalAlpha = pulse;
+        ctx.font = 'bold 18px "Courier New", Consolas, monospace';
+        ctx.textAlign = isNorte ? 'right' : 'left';
+        const hintX = isNorte ? HALF_W - 22 : 22;
+        const hintY = clamp(st.by, BORDER_Y + 40, BOTTOM_Y - 50);
+        ctx.fillText(isNorte ? T.inSur : T.inNorte, hintX, hintY);
+        ctx.globalAlpha = 1;
+      }
+
+      // Aviso de gol breve
+      if (st.lastGoal && st.pauseTicks > 10) {
+        ctx.font = 'bold 28px "Courier New", Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(st.lastGoal === 'norte' ? T.goalNorte : T.goalSur, HALF_W / 2, BORDER_Y + PLAY_H / 2 - 20);
+      }
+
+      // Barra inferior de reloj de precisión (sincro-con-precisi-n)
+      const cStatus = clock ? clock.status() : { ready: false, rttMs: null, uncertaintyMs: null };
+      ctx.shadowBlur = 6;
+      ctx.font = 'bold 26px "Courier New", Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(formatMadridMs(ms), HALF_W / 2, BOTTOM_Y + 14);
+
+      ctx.font = '14px "Courier New", Consolas, monospace';
+      ctx.globalAlpha = 0.85;
+      const unc = Number.isFinite(cStatus.uncertaintyMs) ? '±' + Math.round(cStatus.uncertaintyMs) + 'ms' : 'local';
+      const rtt = Number.isFinite(cStatus.rttMs) ? 'RTT ' + Math.round(cStatus.rttMs) + 'ms' : '';
+      ctx.fillText(
+        T.clock + ' · T' + st.tick + ' · ' + unc + (rtt ? ' · ' + rtt : '') + ' · ' + (screen || ''),
+        HALF_W / 2,
+        BOTTOM_Y + 52
+      );
+      ctx.restore();
+
+      rafId = requestAnimationFrame(drawFrame);
+    }
+
+    function start(targetSide, persist) {
+      const s = targetSide === 'sur' ? 'sur' : 'norte';
+      side = s;
+      if (persist !== false) {
+        try { localStorage.setItem(storageKey, s); } catch (_) {}
+      }
+      mountCanvas();
+      syncClockNow();
+      clearInterval(clockRefreshTimer);
+      clockRefreshTimer = setInterval(syncClockNow, 30000);
+      if (!rafId && typeof requestAnimationFrame === 'function') {
+        rafId = requestAnimationFrame(drawFrame);
+      }
+      return true;
+    }
+
+    function stop(persist) {
+      side = null;
+      if (persist !== false) {
+        try { localStorage.removeItem(storageKey); } catch (_) {}
+      }
+      if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      rafId = null;
+      clearInterval(clockRefreshTimer);
+      clockRefreshTimer = null;
+      unmountCanvas();
+      return true;
+    }
+
+    function handleCommand(raw) {
+      const parsed = parseCommand(raw, screen);
+      if (!parsed) return null;
+      if (parsed.action === 'start') { start(parsed.side, true); return 'executed'; }
+      if (parsed.action === 'stop') { stop(true); return 'executed'; }
+      return null;
+    }
+
+    // Espejo sólo-lectura para los gemelos virtuales: si mandan fondonorte/fondosur/fondos-off
+    // a admiranext01-b o admiranext05-b, su gemelo virtual también arranca o para solo (sin hacer ACK).
+    function startTwinMirror() {
+      const phys = mirrorSourceFor(screen);
+      if (!phys || typeof fetch !== 'function') return;
+      const poll = async () => {
+        try {
+          const url = CMD_HOSTS[0] + '?id=' + encodeURIComponent(phys) + '&since=' + mirrorSince + '&t=' + Date.now();
+          const r = await fetch(url, { cache: 'no-store' });
+          if (!r.ok) return;
+          const d = await r.json();
+          const list = Array.isArray(d && d.cmds) ? d.cmds : (Array.isArray(d && d.commands) ? d.commands : []);
+          let maxCid = mirrorSince;
+          for (const item of list) {
+            const cid = Number(item && (item.cid || item.id)) || 0;
+            if (cid > maxCid) maxCid = cid;
+          }
+          if (!mirrorInitialized) {
+            mirrorInitialized = true;
+            // En el arranque, miramos la última orden de fondos del historial reciente
+            for (let i = list.length - 1; i >= 0; i--) {
+              const p = parseCommand(list[i] && list[i].cmd, screen);
+              if (p) {
+                if (p.action === 'start') start(p.side, false);
+                else if (p.action === 'stop') stop(false);
+                break;
+              }
+            }
+            mirrorSince = maxCid;
+            return;
+          }
+          for (const item of list) {
+            const cid = Number(item && (item.cid || item.id)) || 0;
+            if (cid <= mirrorSince) continue;
+            const p = parseCommand(item && item.cmd, screen);
+            if (p) {
+              if (p.action === 'start') start(p.side, true);
+              else if (p.action === 'stop') stop(true);
+            }
+          }
+          mirrorSince = maxCid;
+        } catch (_) {}
+      };
+      poll();
+      mirrorTimer = setInterval(poll, 1500);
+    }
+
+    function boot(search) {
+      let urlSide = '';
+      try {
+        const q = new URLSearchParams(search || (typeof location !== 'undefined' ? location.search : ''));
+        const f = String(q.get('fondos') || q.get('pong') || '').toLowerCase();
+        if (f === 'norte' || f === 'fondonorte') urlSide = 'norte';
+        else if (f === 'sur' || f === 'fondosur') urlSide = 'sur';
+        else if (f === '1' || f === 'auto' || f === 'sincro') urlSide = /05|sur/i.test(screen) ? 'sur' : 'norte';
+      } catch (_) {}
+      if (urlSide) {
+        start(urlSide, false);
+      } else {
+        try {
+          const saved = localStorage.getItem(storageKey);
+          if (saved === 'norte' || saved === 'sur') start(saved, false);
+        } catch (_) {}
+      }
+      startTwinMirror();
+    }
+
+    return {
+      start, stop, handleCommand, boot,
+      get active() { return !!side; },
+      get side() { return side; },
+      stateAt: (ms) => engine.stateAt(ms ?? nowMs()),
+      clockStatus: () => (clock ? clock.status() : { ready: false }),
+      destroy: () => { stop(false); clearInterval(mirrorTimer); },
+    };
+  }
+
+  return {
+    COURT_W, COURT_H, HALF_W, DT_MS, MATCH_MS, TEXTS,
+    detectLang, parseCommand, mirrorSourceFor, createEngine, createController, formatMadridMs,
+  };
+});

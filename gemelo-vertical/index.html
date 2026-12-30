@@ -11,7 +11,12 @@
   try {
     if (tag) { localStorage.setItem('adtv_live_tag:' + screen, tag); localStorage.setItem('adtv_live_tag:' + screen + ':at', String(Date.now())); }
   } catch (e) {}
-  location.replace('/canal.html?embed=mupi&screen=' + encodeURIComponent(screen));
+  var extra = '';
+  var fondos = (q.get('fondos') || q.get('pong') || '').toLowerCase().replace(/[^a-z0-9_-]/g,'');
+  var lang = (q.get('lang') || q.get('idioma') || '').toLowerCase().replace(/[^a-z]/g,'');
+  if (fondos) extra += '&fondos=' + encodeURIComponent(fondos);
+  if (lang) extra += '&lang=' + encodeURIComponent(lang);
+  location.replace('/canal.html?embed=mupi&screen=' + encodeURIComponent(screen) + extra);
 })();
 </script>
 </body></html>

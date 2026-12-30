@@ -122,13 +122,14 @@
 <!-- Motor condicional XPL (catálogo de hechos/acciones + engine). Copia vendorizada
      del canónico xpaceos/admira-xp/scripts/xpl-runtime.js — el adapter XPLCanal (abajo,
      en el script principal) lo usa para que las reglas conduzcan el contenido real. -->
-<script src="/assets/mba-auto-sync.js?v=30.12.2026.r2.1037"></script>
-<script src="/assets/precision-sync.js?v=30.12.2026.r2.1037"></script>
-<script src="/playout-group-math.js?v=30.12.2026.r2.1037"></script>
-<script src="/assets/showsync.js?v=30.12.2026.r2.1037"></script>
-<script src="xpl-runtime.js?v=30.12.2026.r2.1037"></script>
+<script src="/assets/mba-auto-sync.js?v=30.12.2026.r3.1050"></script>
+<script src="/assets/precision-sync.js?v=30.12.2026.r3.1050"></script>
+<script src="/playout-group-math.js?v=30.12.2026.r3.1050"></script>
+<script src="/assets/showsync.js?v=30.12.2026.r3.1050"></script>
+<script src="/assets/pong-fondos.js?v=30.12.2026.r3.1050"></script>
+<script src="xpl-runtime.js?v=30.12.2026.r3.1050"></script>
 <script>
-  window.ADMIRA_VERSION='v.30.12.2026.r2.10:37';
+  window.ADMIRA_VERSION='v.30.12.2026.r3.10:50';
   const __adtvParams = new URLSearchParams(location.search);
   const __adtvClean = __adtvParams.get('chrome') === '0' || __adtvParams.get('clean') === '1' || __adtvParams.get('embed') === 'mupi';
   if (__adtvClean) document.documentElement.classList.add('clean');
@@ -581,7 +582,7 @@
   <aside id="chan"></aside>
 </div>
 
-<script src="/assets/seamless-video.js?v=30.12.2026.r2.1037"></script>
+<script src="/assets/seamless-video.js?v=30.12.2026.r3.1050"></script>
 <script src="/shared/park-player-info.js"></script>
 <script>
 (function(){
@@ -596,8 +597,8 @@
 })();
 </script>
 <script src="/assets/import-priorities.js"></script>
-<script src="/assets/stock-variants.js?v=30.12.2026.r2.1037"></script>
-<script src="/assets/player-pairing.js?v=30.12.2026.r2.1037"></script>
+<script src="/assets/stock-variants.js?v=30.12.2026.r3.1050"></script>
+<script src="/assets/player-pairing.js?v=30.12.2026.r3.1050"></script>
 <script src="/assets/terminator-catalog.js"></script>
 <script>
 // Stock desde api.admira.store (Cloudflare, mismo infra que admira.tv) en vez del R2
@@ -6754,6 +6755,11 @@ async function executeQueuedCommand(c){
     if(typeof want!=='boolean') return 'failed';
     ss.set(want); flashCli(want?'⏱ show-sync ON':'⏱ show-sync OFF'); return 'executed';
   }
+  // MODO FONDO NORTE / FONDO SUR · Pong 1984 sincronizado entre 01V y 05V + gemelos (30-dic-2026).
+  if(window.ADM_PONG_FONDOS){
+    const pf=window.ADM_PONG_FONDOS.handleCommand(raw);
+    if(pf){ flashCli(window.ADM_PONG_FONDOS.active?('🏓 Pong '+window.ADM_PONG_FONDOS.side.toUpperCase()):'🏓 Pong OFF'); return pf; }
+  }
   if(['standby','blackout','apagar','stop','parar','off'].includes(cmd)){
     standbyOn(true); flashCli('⏻ standby (apagada)'); return 'executed';
   }
@@ -6876,6 +6882,15 @@ const ADM_SHOWSYNC=(function(){
     const start=()=>{ if(ov.initial(location.search)) ov.set(true); };
     if(document.body) start(); else document.addEventListener('DOMContentLoaded',start,{once:true});
     window.ADM_SHOWSYNC=ov; return ov;
+  }catch(_){ return null; }
+})();
+const ADM_PONG_FONDOS=(function(){
+  if(!window.AdmiraPongFondos) return null;
+  try{
+    const ctrl=AdmiraPongFondos.createController({ screen: scr.screen||scr.circuit||'', clock: _precisionClock||null });
+    const start=()=>{ ctrl.boot(location.search); };
+    if(document.body) start(); else document.addEventListener('DOMContentLoaded',start,{once:true});
+    window.ADM_PONG_FONDOS=ctrl; return ctrl;
   }catch(_){ return null; }
 })();
 
@@ -7361,7 +7376,7 @@ window.AdmiraPlayerContextMenu=AdmiraPlayerContextMenu;
 // directo persistente (sobrevive recarga) o por URL ?direct=
 const _dr=qs.get('direct')||LS('adtv_direct',''); if(_dr) enterDirect(_dr);
 </script>
-  <script src="/assets/admira-version-watch.js?v=30.12.2026.r2.1037" defer></script>
+  <script src="/assets/admira-version-watch.js?v=30.12.2026.r3.1050" defer></script>
 <script>
 // PUNTOS DE ESTADO (24-nov-2026): amarillo = consulta de la lista; verde = descarga en curso (_dl con piezas).
 (function(){
