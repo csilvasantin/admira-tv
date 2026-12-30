@@ -157,6 +157,13 @@
     return null;
   }
 
+  function adCandidate(items, breakStart) {
+    const candidates = (items || []).filter(it => it && it.url)
+      .slice().sort((a, b) => String(a.id).localeCompare(String(b.id), 'en') || String(a.url).localeCompare(String(b.url), 'en'));
+    if (!candidates.length) return null;
+    return candidates[Math.floor(Number(breakStart) / DT_MS) % candidates.length];
+  }
+
   // Pong interactivo (Carlos, 30-dic-2026 12:01): registro autoritativo de Cloudflare (DO pong-control).
   // Eventos {tick, paddle:'norte'|'sur', kind:'claim'|'input'|'release', y} de la partida actual.
   // Todas las pantallas aplican los mismos eventos en el mismo tick y siguen sincronizadas.
@@ -604,7 +611,7 @@
         adRole = role;
         if (role === 'loser') {
           if (host) host.style.visibility = 'hidden';
-          try { window.dispatchEvent(new CustomEvent('admira-pong-ad', { detail: { phase: 'start', winner: st.breakWinner, until: st.breakEnd } })); } catch (_) {}
+          try { window.dispatchEvent(new CustomEvent('admira-pong-ad', { detail: { phase: 'start', winner: st.breakWinner, start: st.breakStart, until: st.breakEnd } })); } catch (_) {}
         } else if (host) host.style.visibility = 'visible';
       }
       return role;
@@ -878,43 +885,34 @@
     function startTwinMirror() {
       const phys = mirrorSourceFor(screen);
       if (!phys || typeof fetch !== 'function') return;
+      let busy = false;
       const poll = async () => {
+        if (busy) return;
+        busy = true;
         try {
-          const url = CMD_HOSTS[0] + '?id=' + encodeURIComponent(phys) + '&since=' + mirrorSince + '&t=' + Date.now();
-          const r = await fetch(url, { cache: 'no-store' });
+          const r = await fetch('/api/pong-twin?ids=' + encodeURIComponent(phys) + '&t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' });
           if (!r.ok) return;
           const d = await r.json();
-          const list = Array.isArray(d && d.cmds) ? d.cmds : (Array.isArray(d && d.commands) ? d.commands : []);
-          let maxCid = mirrorSince;
+          if (!d.ok || !Array.isArray(d.queues)) return;
+          const queue = d.queues.find(q => q && q.id === phys);
+          if (!queue || !Array.isArray(queue.commands)) return;
+          const list = queue.commands.slice().sort((a, b) => Number(a.cid) - Number(b.cid));
+          let latest = null;
           for (const item of list) {
-            const cid = Number(item && (item.cid || item.id)) || 0;
-            if (cid > maxCid) maxCid = cid;
+            const cid = Number(item.cid) || 0;
+            if (mirrorInitialized && cid <= mirrorSince) continue;
+            mirrorSince = Math.max(mirrorSince, cid);
+            if (item.screen && item.screen !== phys) continue;
+            const parsed = parseCommand(item.cmd, phys);
+            if (parsed) latest = parsed;
           }
-          if (!mirrorInitialized) {
-            mirrorInitialized = true;
-            // En el arranque, miramos la última orden de fondos del historial reciente
-            for (let i = list.length - 1; i >= 0; i--) {
-              const p = parseCommand(list[i] && list[i].cmd, screen);
-              if (p) {
-                if (p.action === 'start') start(p.side, false);
-                else if (p.action === 'stop') stop(false);
-                break;
-              }
-            }
-            mirrorSince = maxCid;
-            return;
+          mirrorInitialized = true;
+          if (latest) {
+            if (latest.action === 'start') start(latest.side, true);
+            else stop(true);
           }
-          for (const item of list) {
-            const cid = Number(item && (item.cid || item.id)) || 0;
-            if (cid <= mirrorSince) continue;
-            const p = parseCommand(item && item.cmd, screen);
-            if (p) {
-              if (p.action === 'start') start(p.side, true);
-              else if (p.action === 'stop') stop(true);
-            }
-          }
-          mirrorSince = maxCid;
-        } catch (_) {}
+        } catch (_) {
+        } finally { busy = false; }
       };
       poll();
       mirrorTimer = setInterval(poll, 1500);
@@ -1028,6 +1026,7 @@
       start, stop, handleCommand, boot,
       get active() { return !!side; },
       get side() { return side; },
+      nowMs,
       stateAt: (ms) => engine.stateAt(ms == null ? nowMs() : ms),
       clockStatus: () => (clock ? clock.status() : { ready: false }),
       destroy: () => { stop(false); clearInterval(mirrorTimer); if (destroyPhilips) destroyPhilips(); },
@@ -1036,6 +1035,6 @@
 
   return {
     COURT_W, COURT_H, HALF_W, DT_MS, MATCH_MS, TEXTS,
-    detectLang, parseCommand, displaySide, mirrorSourceFor, latestPhilips07, createEngine, createController, formatMadridMs,
+    detectLang, parseCommand, displaySide, mirrorSourceFor, adCandidate, latestPhilips07, createEngine, createController, formatMadridMs,
   };
 });

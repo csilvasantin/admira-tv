@@ -127,7 +127,7 @@
 <script src="/playout-group-math.js?v=30.12.2026.r30.1458"></script>
 <script src="/assets/showsync.js?v=30.12.2026.r30.1458"></script>
 <script src="/assets/qrcode-generator.js"></script>
-<script src="/assets/pong-fondos.js?v=30.12.2026.r30.1458"></script>
+<script src="/assets/pong-fondos.js?v=8622"></script>
 <script>
 /* Telemetría ligera Pong (30-dic-2026): informa versión cargada, previo, motor y última orden de Pong por id de pantalla.
    Solo para las pantallas del Pong de Callao. ES5, sin datos personales. */
@@ -7475,7 +7475,7 @@ const ADM_PONG_FONDOS=(function(){
   if(!SCREENS[sc]) return;
   const bad=new Set();
   let layer=null, media=null, warm=null, warmKey='', cursor=0, saved=null, active=false, token=0, tries=0;
-  let lastGood=null, blackSince=0, shownAt=0, watch=null;
+  let lastGood=null, blackSince=0, shownAt=0, watch=null, adStartedAt=0;
   const LOG=[]; window.__pongAdLog=LOG;
   function log(m){ try{ LOG.push(new Date().toLocaleTimeString('es-ES')+' '+m); if(LOG.length>60) LOG.shift(); }catch(_){} }
   function kindOf(it){ try{ return KIND[it&&it.type]||'image'; }catch(_){ return 'video'; } }
@@ -7508,6 +7508,10 @@ const ADM_PONG_FONDOS=(function(){
       for(let i=0;i<d.length;i+=4){ const l=(d[i]+d[i+1]+d[i+2])/3; s+=l; if(l>28) b++; }
       return {mean:s/n, bright:b/n};
     }catch(_){ return null; } // sin CORS: no se puede medir, se da por buena si hay frames
+  }
+  function isBlack(el){
+    const L=luminance(el);
+    return !!L && L.mean<7 && L.bright<0.015;
   }
   function makeVideo(src){
     const v=document.createElement('video');
@@ -7544,7 +7548,7 @@ const ADM_PONG_FONDOS=(function(){
     const x=c.getContext('2d');
     x.fillStyle='#04140c'; x.fillRect(0,0,1080,1920);
     x.fillStyle='#7fe28d'; x.textAlign='center'; x.font='bold 120px "Courier New", monospace';
-    x.fillText('ADMIRA',540,900); x.font='bold 64px "Courier New", monospace'; x.fillText('PUBLICIDAD',540,1020);
+    x.fillText('ADMIRA',540,900); x.font='bold 64px "Courier New", monospace'; x.fillText(window.AdmiraPongFondos.detectLang()==='en'?'ADVERTISEMENT':'PUBLICIDAD',540,1020);
     c.setAttribute('data-fallback','1');
     layer.appendChild(c); if(!keep) media=c; log('cartela de respaldo');
   }
@@ -7559,14 +7563,31 @@ const ADM_PONG_FONDOS=(function(){
     // 14:50: no se borra lo anterior hasta que la pieza nueva tenga imagen: nunca negro al empezar.
     const prevKids=[...layer.children];
     layer.appendChild(el); media=el;
-    const dropPrev=()=>{ prevKids.forEach(k=>{ if(k!==el && k.parentNode===layer) layer.removeChild(k); }); };
+    const dropPrev=()=>{ prevKids.forEach(k=>{ if(k!==el && !k.hasAttribute('data-fallback') && k.parentNode===layer) layer.removeChild(k); }); };
     const readyNow=(k==='video')?(el.readyState>=2&&el.videoWidth>0):(el.complete&&el.naturalWidth>0);
-    if(readyNow){ el.style.opacity='1'; dropPrev(); }
+    if(readyNow && !isBlack(el)){ el.style.opacity='1'; dropPrev(); }
     else {
       if(!prevKids.length){ fallbackCard(true); layer.appendChild(el); }
-      const onReady=()=>{ if(media!==el) return; el.style.opacity='1'; dropPrev(); const fc=layer.querySelector('canvas[data-fallback]'); if(fc&&fc!==el) fc.remove(); };
+      const onReady=()=>{ if(media!==el || isBlack(el)) return; el.style.opacity='1'; dropPrev();  };
       el.addEventListener(k==='video'?'loadeddata':'load', onReady, {once:true});
       if(k==='video') el.addEventListener('playing', onReady, {once:true});
+    }
+    if(k==='video') {
+      const align=()=>{
+        if(media!==el || !Number.isFinite(el.duration) || el.duration<=0) return;
+        const clock=window.ADM_PONG_FONDOS;
+        const now=clock && clock.nowMs ? clock.nowMs() : Date.now();
+        const target=(Math.max(0,now-adStartedAt)/1000)%el.duration;
+        if(Math.abs(el.currentTime-target)>0.25) el.currentTime=target;
+      };
+      el._align=align;
+      const frame=()=>{
+        if(my!==token || !active) return;
+        el.style.opacity=isBlack(el)?'0':'1';
+        if(el.requestVideoFrameCallback) el.requestVideoFrameCallback(frame);
+      };
+      if(el.requestVideoFrameCallback) el.requestVideoFrameCallback(frame);
+      if(el.readyState>=1) align(); else el.addEventListener('loadedmetadata',align,{once:true});
     }
     shownAt=Date.now(); blackSince=0;
     el._item=it; el._fallback=!!isFallback;
@@ -7583,6 +7604,7 @@ const ADM_PONG_FONDOS=(function(){
   function fail(why){
     if(!active) return;
     const it=media&&media._item;
+    fallbackCard(true);
     if(it) bad.add(String(it.id));
     log('falla '+(it&&it.id)+' '+why);
     tries++;
@@ -7598,11 +7620,12 @@ const ADM_PONG_FONDOS=(function(){
       if(el.error){ fail('error'); return; }
       const ready=el.readyState>=2 && el.videoWidth>0;
       if(!ready){ if(age>2500) fail('sin-carga'); return; }
-      if(el.style.opacity!=='1') el.style.opacity='1';
+      if(el.style.opacity!=='1' && !isBlack(el)) el.style.opacity='1';
+      if(el._align) el._align();
       if(el.paused){ try{ el.play().catch(()=>{}); }catch(_){} }
     } else if(el.tagName==='IMG'){
       if(!el.complete || !el.naturalWidth){ if(age>2500) fail('sin-carga-img'); return; }
-      if(el.style.opacity!=='1') el.style.opacity='1';
+      if(el.style.opacity!=='1' && !isBlack(el)) el.style.opacity='1';
     }
     if(age<1200) return;
     const L=luminance(el);
@@ -7611,15 +7634,15 @@ const ADM_PONG_FONDOS=(function(){
       else if(Date.now()-blackSince>1800 && !(el._fallback)) fail('negro');
     } else { blackSince=0; if(it && L) lastGood=it; else if(it && !L && !lastGood) lastGood=it; }
   }
-  function start(){
+  function start(detail){
     if(active) return;
-    active=true; tries=0;
+    active=true; tries=0; adStartedAt=Number(detail.start)||Date.now();
     try{ if(saved===null) saved=cur; }catch(_){}
     ensureLayer(); layer.style.display='block';
     // 14:58: la cartela de respaldo se pinta ya, antes de resolver la fuente del anuncio (evita el negro inicial).
     if(!layer.children.length) fallbackCard(true);
-    const from=(typeof cur==='number'?cur:0)+1;
-    const p=pick(Math.max(cursor, from)) || pick(from);
+    const chosen=window.AdmiraPongFondos.adCandidate(list().filter(it=>it && it.url && ['video','image'].includes(kindOf(it))), detail.start);
+    const p=chosen ? {i:list().indexOf(chosen),it:chosen} : null;
     if(p) show(p,false);
     else if(lastGood) show({i:0,it:lastGood},true);
     else fallbackCard();
@@ -7637,7 +7660,7 @@ const ADM_PONG_FONDOS=(function(){
   }
   window.addEventListener('admira-pong-ad', function(ev){
     const d=(ev&&ev.detail)||{};
-    try{ if(d.phase==='start') start(); else if(d.phase==='resume') resume(); }catch(e){ log('err '+e); }
+    try{ if(d.phase==='start') start(d); else if(d.phase==='resume') resume(); }catch(e){ log('err '+e); }
   });
   // Precarga del proximo anuncio mientras el Pong esta en pantalla.
   setInterval(()=>{ try{ const c=window.ADM_PONG_FONDOS; if(c&&c.active&&!active) preloadNext(); }catch(_){} }, 5000);
