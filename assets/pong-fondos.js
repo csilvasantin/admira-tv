@@ -552,7 +552,7 @@
       ctx.font = 'bold 22px "Courier New", Consolas, monospace';
       ctx.textAlign = 'center';
       const clockX = controlState && controlState.tokens ? (HALF_W - 82 - 16) / 2 : HALF_W / 2;
-      ctx.fillText(formatMadridMs(ms), clockX, BOTTOM_Y + 80);
+      ctx.fillText(formatMadridMs(ms), clockX, BOTTOM_Y + 62);
 
       ctx.font = '11px "Courier New", Consolas, monospace';
       ctx.globalAlpha = 0.85;
@@ -561,7 +561,7 @@
       ctx.fillText(
         T.clock + ' · T' + st.tick + ' · ' + unc + (rtt ? ' · ' + rtt : '') + ' · ' + (screen || ''),
         HALF_W / 2,
-        BOTTOM_Y + 30
+        BOTTOM_Y + 88
       );
       // QR en la base, encima del reloj de sincro y debajo del campo (nunca tapa el juego).
       drawQr(lang, shownPaddle, humanNow);
