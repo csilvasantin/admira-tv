@@ -2,156 +2,20 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Pong interactivo · admira.tv</title>
-<style>
-  :root { --g:#7fe28d; --bg:#030806; --amber:#ffb000; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--g); font-family:"Courier New", Consolas, monospace; overflow:hidden; }
-  body { display:flex; flex-direction:column; padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom); }
-  header { display:flex; justify-content:space-between; align-items:center; padding:10px 2px; font-weight:bold; }
-  h1 { font-size:18px; margin:0; letter-spacing:1px; }
-  #lang { background:none; border:1px solid var(--g); color:var(--g); font:inherit; padding:4px 8px; }
-  #estado { text-align:center; font-size:15px; min-height:44px; padding:4px; }
-  #tiempo { font-size:34px; font-weight:bold; text-align:center; }
-  main { flex:1; display:flex; gap:10px; min-height:0; padding-bottom:10px; }
-  #pista { flex:1; position:relative; border:3px solid var(--g); touch-action:none; background:repeating-linear-gradient(#030806 0 10px, #06120a 10px 12px); }
-  #pala { position:absolute; left:50%; width:26px; height:18%; margin-left:-13px; background:var(--g); box-shadow:0 0 14px var(--g); transform:translateY(-50%); }
-  body.activo #pala, body.activo #pista { border-color:var(--amber); }
-  body.activo #pala { background:var(--amber); box-shadow:0 0 16px var(--amber); }
-  #botones { width:96px; display:flex; flex-direction:column; gap:10px; }
-  #botones button { flex:1; font:bold 30px "Courier New", monospace; background:#06120a; color:var(--g); border:2px solid var(--g); }
-  #accion { width:100%; margin-bottom:12px; padding:14px; font:bold 20px "Courier New", monospace; background:var(--g); color:#030806; border:0; }
-  #accion[disabled] { opacity:.45; }
-  body.activo #accion { background:#222; color:var(--amber); border:2px solid var(--amber); }
-</style>
+<link rel="stylesheet" href="./controller.css">
 </head>
 <body>
-<header><h1 id="titulo">PONG · CONTROL DE PALA</h1><button id="lang">EN</button></header>
-<div id="estado"></div>
-<div id="tiempo"></div>
+<header><h1 id="titulo">PONG · CONTROL DE PALA</h1><button id="fullscreen" type="button"></button><button id="lang" type="button">EN</button></header>
+<div id="layout"></div><div id="estado" role="status" aria-live="polite"></div>
+<div id="tiempo" role="timer"></div><div id="anuncio" role="status" aria-live="polite"></div><canvas id="preview" width="1080" height="540"></canvas>
 <main>
-  <div id="pista"><div id="pala"></div></div>
+  <div id="pista" role="slider" aria-orientation="vertical" tabindex="0" aria-valuemin="0" aria-valuemax="100"><div id="pala"></div></div>
   <div id="botones"><button id="arriba" aria-label="subir">▲</button><button id="abajo" aria-label="bajar">▼</button></div>
 </main>
-<button id="accion"></button>
-<script>
-(function () {
-  var API = '/pong-control/api/';
-  var q = new URLSearchParams(location.search);
-  var paddle = q.get('p') === 'sur' ? 'sur' : (q.get('p') === 'norte' ? 'norte' : '');
-  var token = q.get('t') || '';
-  var lang = q.get('lang') || (localStorage.getItem('pongctl_lang') || ((navigator.language || 'es').slice(0, 2) === 'en' ? 'en' : 'es'));
-  var T = {
-    es: { titulo: 'PONG · CONTROL DE PALA', norte: 'Pala izquierda · Fondo Norte · 05V Fnac', sur: 'Pala derecha · Fondo Sur · 01V Palacio',
-      listo: 'Pulsa JUGAR para llevar esta pala durante 1 minuto.', jugar: '▶ JUGAR', soltar: '■ SOLTAR (vuelve la IA)',
-      activo: '¡Tuya! Arrastra sobre la pista o usa ▲ ▼', ocupada: 'Otro móvil ya lleva esta pala. Prueba cuando termine.',
-      caducado: 'Este QR ya caducó. Escanea el QR que aparece ahora en la pantalla.', fin: 'Se acabó el minuto: la pala vuelve a la IA. Escanea el QR nuevo para volver a jugar.',
-      error: 'Sin conexión con la pantalla. Reintentando…', falta: 'Falta la pala. Escanea el QR de una de las pantallas.', otra: 'EN' },
-    en: { titulo: 'PONG · PADDLE CONTROL', norte: 'Left paddle · North backdrop · 05V Fnac', sur: 'Right paddle · South backdrop · 01V Palacio',
-      listo: 'Tap PLAY to drive this paddle for 1 minute.', jugar: '▶ PLAY', soltar: '■ RELEASE (back to AI)',
-      activo: 'Yours! Drag on the track or use ▲ ▼', ocupada: 'Another phone already drives this paddle. Try again when it ends.',
-      caducado: 'This QR has expired. Scan the QR now shown on the screen.', fin: 'The minute is over: the paddle is back to AI. Scan the new QR to play again.',
-      error: 'No connection to the screen. Retrying…', falta: 'Missing paddle. Scan the QR on one of the screens.', otra: 'ES' }
-  };
-  var session = null, until = 0, offset = 0, y = 0.5, lastSent = 0, pending = false, msg = '';
-  var $ = function (id) { return document.getElementById(id); };
-  function t(k) { return T[lang][k]; }
-  function render() {
-    document.documentElement.lang = lang;
-    $('titulo').textContent = t('titulo');
-    $('lang').textContent = t('otra');
-    $('accion').textContent = session ? t('soltar') : t('jugar');
-    $('accion').disabled = !paddle;
-    var base = paddle ? t(paddle) : t('falta');
-    $('estado').textContent = base + ' · ' + (msg || (session ? t('activo') : t('listo')));
-    document.body.classList.toggle('activo', !!session);
-    $('pala').style.top = (6 + y * 88) + '%';
-  }
-  // 30-dic: el minuto se pausa durante la pausa de anuncio/cartela; el servidor devuelve el «until» efectivo.
-  var paused = false, remBase = null, remAt = 0;
-  function applyClock(d) {
-    if (!d || !d.ok) return;
-    if (d.now) offset = d.now - Date.now();
-    if (d.until) until = d.until;
-    paused = !!d.paused;
-    if (typeof d.remainingMs === 'number') { remBase = d.remainingMs; remAt = d.now || Date.now(); }
-  }
-  function pollClock() {
-    if (!session) return;
-    fetch(API + 'state', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!session || !d || !d.ok) return;
-      var c = d.control && d.control[paddle];
-      if (d.now) offset = d.now - Date.now();
-      if (!c) return;
-      until = c.until; paused = !!c.paused;
-      if (typeof c.remainingMs === 'number') { remBase = c.remainingMs; remAt = d.now; }
-    }).catch(function () {});
-  }
-  setInterval(pollClock, 1000);
-  function tick() {
-    if (!session) { $('tiempo').textContent = ''; return; }
-    var left = Math.max(0, until - (Date.now() + offset));
-    if (paused && remBase !== null) left = remBase;
-    $('tiempo').textContent = Math.ceil(left / 1000) + ' s';
-    if (left <= 0) { session = null; msg = t('fin'); render(); }
-  }
-  setInterval(tick, 200);
-  function post(op, body) {
-    return fetch(API + op, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' })
-      .then(function (r) { return r.json().then(function (d) { d.status = r.status; return d; }); });
-  }
-  $('accion').onclick = function () {
-    if (session) {
-      var s = session; session = null; msg = '';
-      post('release', { paddle: paddle, session: s }).catch(function () {});
-      render(); return;
-    }
-    post('claim', { paddle: paddle, token: token }).then(function (d) {
-      if (d.ok) { session = d.session; until = d.until; offset = d.now - Date.now(); applyClock(d); msg = ''; send(true); }
-      else if (d.error === 'ocupada') msg = t('ocupada');
-      else if (d.error === 'token') msg = t('caducado');
-      else msg = t('error');
-      render();
-    }).catch(function () { msg = t('error'); render(); });
-  };
-  function send(force) {
-    if (!session || pending) return;
-    var now = Date.now();
-    if (!force && now - lastSent < 60) return;
-    lastSent = now; pending = true;
-    var s = session;
-    post('input', { paddle: paddle, session: s, y: y }).then(function (d) {
-      pending = false;
-      if (d.ok && session === s) applyClock(d);
-      if (!d.ok && d.error === 'sin_control' && session === s) { session = null; msg = t('fin'); render(); }
-    }).catch(function () { pending = false; });
-  }
-  function setY(v) { y = Math.max(0, Math.min(1, v)); render(); send(false); }
-  var pista = $('pista'), dragging = false;
-  function fromEvent(e) {
-    var r = pista.getBoundingClientRect();
-    setY(((e.clientY - r.top) / r.height - 0.06) / 0.88);
-  }
-  pista.addEventListener('pointerdown', function (e) { dragging = true; pista.setPointerCapture(e.pointerId); fromEvent(e); });
-  pista.addEventListener('pointermove', function (e) { if (dragging) fromEvent(e); });
-  pista.addEventListener('pointerup', function () { dragging = false; send(true); });
-  pista.addEventListener('pointercancel', function () { dragging = false; });
-  var hold = null;
-  function startHold(dir) { stopHold(); hold = setInterval(function () { setY(y + dir * 0.035); }, 50); }
-  function stopHold() { if (hold) clearInterval(hold); hold = null; send(true); }
-  [['arriba', -1], ['abajo', 1]].forEach(function (p) {
-    var b = $(p[0]);
-    b.addEventListener('pointerdown', function (e) { e.preventDefault(); setY(y + p[1] * 0.05); startHold(p[1]); });
-    b.addEventListener('pointerup', stopHold);
-    b.addEventListener('pointerleave', stopHold);
-    b.addEventListener('pointercancel', stopHold);
-  });
-  $('lang').onclick = function () { lang = lang === 'es' ? 'en' : 'es'; try { localStorage.setItem('pongctl_lang', lang); } catch (_) {} render(); };
-  window.__pongctl = { estado: function () { return { paddle: paddle, activo: !!session, until: until, y: y }; } };
-  render();
-})();
-</script>
+<p id="ayuda"></p><button id="accion"></button>
+<script src="./controller.js"></script>
 </body>
 </html>

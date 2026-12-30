@@ -1,0 +1,26 @@
+name: Pong Fold controller
+on:
+  pull_request:
+    paths:
+      - 'pong-control/**'
+      - 'pong-fold*'
+      - 'functions/_panel-gate.js'
+      - '.github/workflows/pong-fold.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pong-fold:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Motor and authenticated controller
+        run: node --test pong-fold.test.mjs pong-interactivo.test.mjs pong-fondos.test.mjs pong-completo.test.mjs pong-lados.test.mjs panel-gate.test.mjs
+      - name: Browser fixture
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pong-fold" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/pong-fold/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/pong-fold/node_modules" node --test pong-fold.browser.cjs
