@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admirito Creativo · Tinta electrónica SY11-ab · admira.tv</title>
+<style>
+  :root { --bg:#0d1017; --card:#161b26; --fg:#f2f5fa; --muted:#97a3b8; --accent:#ffd60a; --red:#ff3b30; --border:rgba(255,255,255,.12); }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); min-height:100dvh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .wrap { display:grid; grid-template-columns:minmax(280px,360px) minmax(280px,420px); gap:24px; max-width:840px; width:100%; align-items:start; }
+  @media (max-width:720px){ .wrap { grid-template-columns:1fr; } }
+  .frame { background:#111; border:10px solid #222836; border-radius:28px; padding:10px; box-shadow:0 24px 60px rgba(0,0,0,.55); }
+  .frame img { display:block; width:100%; height:auto; border-radius:14px; background:#fff; image-rendering:pixelated; }
+  .panel { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:20px; }
+  h1 { margin:0 0 6px; font-size:22px; }
+  h1 span { color:var(--accent); }
+  .sub { margin:0 0 16px; color:var(--muted); font-size:14px; line-height:1.45; }
+  .meta { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .pill { font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; background:rgba(255,214,10,.14); color:var(--accent); border:1px solid rgba(255,214,10,.3); }
+  .pill.red { background:rgba(255,59,48,.16); color:#ff7b74; border-color:rgba(255,59,48,.35); }
+  .idea-title { font-size:18px; font-weight:700; margin:0 0 8px; }
+  .idea-text { font-size:14.5px; line-height:1.5; color:#dce4f2; margin:0 0 14px; }
+  .impact { font-size:13px; color:var(--accent); background:rgba(255,214,10,.08); border-left:3px solid var(--accent); padding:8px 10px; border-radius:6px; margin-bottom:16px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  button, a.btn { font:inherit; font-size:13.5px; font-weight:600; padding:9px 14px; border-radius:999px; cursor:pointer; text-decoration:none; border:1px solid var(--border); color:var(--fg); background:rgba(255,255,255,.06); }
+  button.primary { background:var(--accent); color:#111; border-color:var(--accent); }
+  .foot { margin-top:14px; font-size:12.5px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="frame">
+    <img id="eink" src="/api/admirito-eink/image" width="480" height="800" alt="Idea creativa de Admirito en tinta electrónica 480x800">
+  </div>
+  <div class="panel">
+    <h1><span>Admirito</span> · Creativo</h1>
+    <p class="sub">Genera una idea creativa nueva cada minuto en formato tinta electrónica 480×800 (4 colores BWRY) para el powerbank SY11-ab conectado a admira.tv.</p>
+    <div class="meta">
+      <span class="pill" id="m-num">Cargando…</span>
+      <span class="pill red" id="m-cat">—</span>
+      <span class="pill" id="m-src">—</span>
+    </div>
+    <p class="idea-title" id="t-title">Cargando idea de Admirito…</p>
+    <p class="idea-text" id="t-idea"></p>
+    <div class="impact" id="t-impact"></div>
+    <div class="row">
+      <button class="primary" id="btn-next">Nueva idea ahora</button>
+      <a class="btn" href="/api/admirito-eink/image" target="_blank" rel="noopener">Abrir PNG 480×800</a>
+      <a class="btn" href="https://www.ainimation.studio/digital-twins/eink-sy11-ab/" target="_blank" rel="noopener">Gemelo 3D SY11</a>
+    </div>
+    <p class="foot" id="t-foot">Siguiente cambio automático en <strong id="t-cd">60</strong> s.</p>
+  </div>
+</div>
+<script>
+let lastId = '';
+async function load(force = false) {
+  try {
+    const r = await fetch('/api/admirito-eink/current' + (force ? '?force=1' : ''), { cache: 'no-store' });
+    const d = await r.json();
+    if (!d || !d.ok) return;
+    document.getElementById('m-num').textContent = '#' + String(d.numero || 1).padStart(3, '0') + ' · ' + d.horaMadrid + ' ' + (d.zonaMadrid || 'CET');
+    document.getElementById('m-cat').textContent = d.categoria;
+    document.getElementById('m-src').textContent = d.fuente === 'grok' ? 'Grok (' + d.modelo + ')' : 'Banco Admirito';
+    document.getElementById('t-title').textContent = d.titulo;
+    document.getElementById('t-idea').textContent = d.idea;
+    document.getElementById('t-impact').textContent = 'En pantalla: ' + d.impacto;
+    if (d.id !== lastId) {
+      lastId = d.id;
+      document.getElementById('eink').src = d.imageUrl + '&t=' + Date.now();
+    }
+  } catch (e) {}
+}
+document.getElementById('btn-next').addEventListener('click', () => load(true));
+load(false);
+setInterval(() => {
+  const s = 60 - (Math.floor(Date.now() / 1000) % 60);
+  document.getElementById('t-cd').textContent = String(s);
+  if (s === 60 || s === 59) load(false);
+}, 1000);
+</script>
+</body>
+</html>
