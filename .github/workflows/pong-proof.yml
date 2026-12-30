@@ -1,0 +1,20 @@
+name: Pong proof-of-play
+on:
+  pull_request:
+    paths:
+      - 'assets/pong-proof.js'
+      - 'assets/pong-fondos.js'
+      - 'canal.html'
+      - 'pong-proof.test.mjs'
+      - '.github/workflows/pong-proof.yml'
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test pong-proof.test.mjs pong-fondos.test.mjs pong-lados.test.mjs pong-completo.test.mjs

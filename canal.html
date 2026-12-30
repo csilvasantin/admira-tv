@@ -127,6 +127,7 @@
 <script src="/playout-group-math.js?v=30.12.2026.r30.1458"></script>
 <script src="/assets/showsync.js?v=30.12.2026.r30.1458"></script>
 <script src="/assets/qrcode-generator.js"></script>
+<script src="/assets/pong-proof.js?v=8623"></script>
 <script src="/assets/pong-fondos.js?v=30.12.2026.r30.1458"></script>
 <script>
 /* Telemetría ligera Pong (30-dic-2026): informa versión cargada, previo, motor y última orden de Pong por id de pantalla.
@@ -7473,6 +7474,8 @@ const ADM_PONG_FONDOS=(function(){
   const SCREENS={'admiranext01-b':1,'admiranext05-b':1,'virtual-admiranext01-vertical':1,'virtual-admiranext05-vertical':1};
   const sc=String((scr&&(scr.screen||scr.circuit))||qs.get('screen')||'').toLowerCase();
   if(!SCREENS[sc]) return;
+  const proof=window.AdmiraPongProof&&window.AdmiraPongProof.create(window,sc);
+  let point=null;
   const bad=new Set();
   let layer=null, media=null, warm=null, warmKey='', cursor=0, saved=null, active=false, token=0, tries=0;
   let lastGood=null, blackSince=0, shownAt=0, watch=null;
@@ -7551,6 +7554,7 @@ const ADM_PONG_FONDOS=(function(){
   async function show(cand, isFallback){
     const my=++token;
     ensureLayer();
+    const proofPoint=point;
     const it=cand.it, key=String(it.id)+'|'+it.url, k=kindOf(it);
     let el=null;
     if(warm && warm._key===key){ el=warm; warm=null; warmKey=''; try{ el.remove(); }catch(_){} el.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0'; }
@@ -7570,6 +7574,7 @@ const ADM_PONG_FONDOS=(function(){
     }
     shownAt=Date.now(); blackSince=0;
     el._item=it; el._fallback=!!isFallback;
+    el._proofPoint=proofPoint; el._proofSince=0; el._proofFrames=0; el._proofTime=null;
     log('anuncio '+String(it.id)+' '+(it.title||'').slice(0,40));
     if(k==='video'){
       el.onerror=()=>{ if(my===token) fail('error'); };
@@ -7610,9 +7615,27 @@ const ADM_PONG_FONDOS=(function(){
       if(!blackSince) blackSince=Date.now();
       else if(Date.now()-blackSince>1800 && !(el._fallback)) fail('negro');
     } else { blackSince=0; if(it && L) lastGood=it; else if(it && !L && !lastGood) lastGood=it; }
+    // Count only a video that progressed while actually visible for >= 1 second.
+    // loadeddata, selection, autoplay denial and the canvas card are insufficient.
+    const visible=el.tagName==='VIDEO' && !el.paused && el.currentTime>0 &&
+      el.style.opacity==='1' && document.visibilityState==='visible' &&
+      !layer.querySelector('canvas[data-fallback]') &&
+      (!L || L.mean>=7 || L.bright>=0.015);
+    if(!visible){ el._proofSince=0; el._proofFrames=0; el._proofTime=null; }
+    else if(!el._proofRecorded){
+      if(!el._proofSince) el._proofSince=Date.now();
+      if(el._proofTime!==null && Math.abs(el.currentTime-el._proofTime)>0.02) el._proofFrames++;
+      el._proofTime=el.currentTime;
+      const visibleMs=Date.now()-el._proofSince;
+      if(proof && visibleMs>=1000 && el._proofFrames>=2){
+        el._proofRecorded=proof.record(el._proofPoint,it,{media:'video',fallback:false,visibleMs,frames:el._proofFrames});
+      }
+    }
   }
-  function start(){
-    if(active) return;
+  function start(detail){
+    if(active && point && point.pointId===detail.pointId) return;
+    if(active) resume();
+    point={pointId:detail.pointId,winner:detail.winner,scoreNorth:detail.scoreNorth,scoreSouth:detail.scoreSouth};
     active=true; tries=0;
     try{ if(saved===null) saved=cur; }catch(_){}
     ensureLayer(); layer.style.display='block';
@@ -7637,7 +7660,7 @@ const ADM_PONG_FONDOS=(function(){
   }
   window.addEventListener('admira-pong-ad', function(ev){
     const d=(ev&&ev.detail)||{};
-    try{ if(d.phase==='start') start(); else if(d.phase==='resume') resume(); }catch(e){ log('err '+e); }
+    try{ if(d.phase==='start') start(d); else if(d.phase==='resume') resume(); }catch(e){ log('err '+e); }
   });
   // Precarga del proximo anuncio mientras el Pong esta en pantalla.
   setInterval(()=>{ try{ const c=window.ADM_PONG_FONDOS; if(c&&c.active&&!active) preloadNext(); }catch(_){} }, 5000);

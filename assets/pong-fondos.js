@@ -604,7 +604,7 @@
         adRole = role;
         if (role === 'loser') {
           if (host) host.style.visibility = 'hidden';
-          try { window.dispatchEvent(new CustomEvent('admira-pong-ad', { detail: { phase: 'start', winner: st.breakWinner, until: st.breakEnd } })); } catch (_) {}
+          try { window.dispatchEvent(new CustomEvent('admira-pong-ad', { detail: { phase: 'start', pointId: String(Math.round(st.breakStart)), winner: st.breakWinner, scoreNorth: st.scoreNorte, scoreSouth: st.scoreSur, until: st.breakEnd } })); } catch (_) {}
         } else if (host) host.style.visibility = 'visible';
       }
       return role;
