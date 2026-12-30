@@ -48,7 +48,9 @@ export async function onRequestGet({ request }) {
     out[s] = hit ? await hit.json() : null;
   }
   // terminator-philips es la misma Philips 07 que p7-mupi (alias): si no informa por su cuenta, refleja p7-mupi.
-  const tp = out['terminator-philips'], pm = out['p7-mupi'];
+  const tp = out['terminator-philips'];
+  let pm = out['p7-mupi'];
+  if (pm === undefined) { const h = await caches.default.match(key('p7-mupi')); pm = h ? await h.json() : null; }
   if ((!want || want === 'terminator-philips') && pm && (!tp || !tp.version)) {
     out['terminator-philips'] = { ...pm, screen: 'terminator-philips', aliasOf: 'p7-mupi' };
   }
