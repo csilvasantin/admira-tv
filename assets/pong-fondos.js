@@ -128,8 +128,42 @@
     return null;
   }
 
+  // Pong interactivo (Carlos, 30-dic-2026 12:01): registro autoritativo de Cloudflare (DO pong-control).
+  // Eventos {tick, paddle:'norte'|'sur', kind:'claim'|'input'|'release', y} de la partida actual.
+  // Todas las pantallas aplican los mismos eventos en el mismo tick y siguen sincronizadas.
+  const HUMAN_MAX_STEP = 16;
   function createEngine() {
     let cache = null;
+    let timeline = [];
+    let timelineKey = '';
+
+    function setTimeline(events) {
+      const list = (Array.isArray(events) ? events : []).filter((e) => e && (e.paddle === 'norte' || e.paddle === 'sur'))
+        .map((e) => ({ tick: Number(e.tick) || 0, paddle: e.paddle, kind: String(e.kind || ''), y: e.y == null ? null : Number(e.y), at: Number(e.at) || 0 }))
+        .sort((a, b) => a.tick - b.tick || a.at - b.at);
+      const key = JSON.stringify(list);
+      if (key === timelineKey) return false;
+      timelineKey = key;
+      timeline = list;
+      cache = null;
+      return true;
+    }
+
+    function humanAt(tick, paddle) {
+      let active = null;
+      for (const e of timeline) {
+        if (e.tick > tick) break;
+        if (e.paddle !== paddle) continue;
+        if (e.kind === 'claim') active = { y: null };
+        else if (e.kind === 'release') active = null;
+        else if (e.kind === 'input' && active) active = { y: e.y };
+      }
+      return active;
+    }
+
+    function humanActive(tick, paddle) {
+      return !!humanAt(tick, paddle);
+    }
 
     function initState(epoch) {
       const rng = mulberry32(Math.floor(epoch / MATCH_MS) ^ 0x1984);
@@ -195,14 +229,21 @@
       // IA estilo Mac 1984: sigue la bola sólo cuando viene hacia su campo, con tope de velocidad.
       // Cuando el peloteo supera 6 golpes, el error crece un poco para que haya goles reales.
       const fatigue = st.rally > 6 ? 1.45 : 1.0;
-      const targetNorte = st.vx < 0 ? (st.by + BALL_SIZE / 2 + st.norteErr * fatigue) : centerY;
-      const targetSur = st.vx > 0 ? (st.by + BALL_SIZE / 2 + st.surErr * fatigue) : centerY;
+      let targetNorte = st.vx < 0 ? (st.by + BALL_SIZE / 2 + st.norteErr * fatigue) : centerY;
+      let targetSur = st.vx > 0 ? (st.by + BALL_SIZE / 2 + st.surErr * fatigue) : centerY;
+
+      const hN = humanAt(st.tick, 'norte');
+      const hS = humanAt(st.tick, 'sur');
+      if (hN && hN.y != null) targetNorte = minP + clamp(hN.y, 0, 1) * (maxP - minP) + PADDLE_H / 2;
+      if (hS && hS.y != null) targetSur = minP + clamp(hS.y, 0, 1) * (maxP - minP) + PADDLE_H / 2;
+      const stepN = hN ? HUMAN_MAX_STEP : AI_MAX_STEP;
+      const stepS = hS ? HUMAN_MAX_STEP : AI_MAX_STEP;
 
       const dN = targetNorte - (st.pNorte + PADDLE_H / 2);
-      st.pNorte = clamp(st.pNorte + clamp(dN, -AI_MAX_STEP, AI_MAX_STEP), minP, maxP);
+      st.pNorte = clamp(st.pNorte + clamp(dN, -stepN, stepN), minP, maxP);
 
       const dS = targetSur - (st.pSur + PADDLE_H / 2);
-      st.pSur = clamp(st.pSur + clamp(dS, -AI_MAX_STEP, AI_MAX_STEP), minP, maxP);
+      st.pSur = clamp(st.pSur + clamp(dS, -stepS, stepS), minP, maxP);
 
       if (st.pauseTicks > 0) {
         st.pauseTicks--;
@@ -281,7 +322,7 @@
       return snap;
     }
 
-    return { stateAt, COURT_W, COURT_H, HALF_W, DT_MS, MATCH_MS };
+    return { stateAt, setTimeline, humanActive, COURT_W, COURT_H, HALF_W, DT_MS, MATCH_MS };
   }
 
   function formatMadridMs(ms) {
@@ -314,6 +355,8 @@
     let mirrorTimer = null;
     let mirrorSince = 0;
     let topTimer = null;
+    let controlTimer = null;
+    let controlState = null;
     let mirrorInitialized = false;
 
     const clock = opts.clock || (typeof root !== 'undefined' && root.AdmiraPrecisionSync
@@ -363,6 +406,25 @@
     }
 
     // Mientras el Pong esta activo, su capa es el ultimo hijo de <body>: gana a cualquier overlay posterior con el mismo z-index.
+    // Sondeo del estado autoritativo del Pong interactivo (tokens QR + registro de entradas humanas).
+    function startControlPoll() {
+      if (controlTimer || typeof fetch !== 'function') return;
+      const poll = async () => {
+        if (!side) return;
+        try {
+          const r = await fetch('https://admira.tv/pong-control/api/state', { cache: 'no-store' });
+          if (!r.ok) return;
+          const d = await r.json();
+          if (d && d.ok) {
+            controlState = d;
+            engine.setTimeline(d.events || []);
+          }
+        } catch (_) {}
+      };
+      poll();
+      controlTimer = setInterval(poll, 250);
+    }
+
     function keepOnTop() {
       if (!host || !side) return;
       try {
@@ -412,11 +474,24 @@
         ctx.fillRect(netX, y, 6, 16);
       }
 
-      // Pala de este lado
+      // Pala de este lado. En modo interactivo (alguien la lleva desde el movil) cambia a ambar.
+      const shownPaddle = isNorte ? 'norte' : 'sur';
+      const humanNow = engine.humanActive ? engine.humanActive(st.tick, shownPaddle) : false;
+      if (humanNow) {
+        ctx.fillStyle = '#ffb000';
+        ctx.shadowColor = 'rgba(255, 190, 60, 0.9)';
+      }
       if (isNorte) {
         ctx.fillRect(PADDLE_MARGIN, st.pNorte, PADDLE_W, PADDLE_H);
       } else {
         ctx.fillRect(HALF_W - PADDLE_MARGIN - PADDLE_W, st.pSur, PADDLE_W, PADDLE_H);
+      }
+      if (humanNow) {
+        ctx.font = 'bold 18px "Courier New", Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(lang === 'en' ? 'INTERACTIVE' : 'INTERACTIVO', HALF_W / 2, BORDER_Y + 14);
+        ctx.fillStyle = '#7fe28d';
+        ctx.shadowColor = 'rgba(120, 255, 160, 0.72)';
       }
 
       // Pelota (si está en esta mitad o cruzando la costura)
@@ -474,22 +549,66 @@
       // Barra inferior de reloj de precisión (sincro-con-precisi-n)
       const cStatus = clock ? clock.status() : { ready: false, rttMs: null, uncertaintyMs: null };
       ctx.shadowBlur = 6;
-      ctx.font = 'bold 26px "Courier New", Consolas, monospace';
+      ctx.font = 'bold 22px "Courier New", Consolas, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(formatMadridMs(ms), HALF_W / 2, BOTTOM_Y + 14);
+      const clockX = controlState && controlState.tokens ? (HALF_W - 82 - 16) / 2 : HALF_W / 2;
+      ctx.fillText(formatMadridMs(ms), clockX, BOTTOM_Y + 80);
 
-      ctx.font = '14px "Courier New", Consolas, monospace';
+      ctx.font = '11px "Courier New", Consolas, monospace';
       ctx.globalAlpha = 0.85;
       const unc = Number.isFinite(cStatus.uncertaintyMs) ? '±' + Math.round(cStatus.uncertaintyMs) + 'ms' : 'local';
       const rtt = Number.isFinite(cStatus.rttMs) ? 'RTT ' + Math.round(cStatus.rttMs) + 'ms' : '';
       ctx.fillText(
         T.clock + ' · T' + st.tick + ' · ' + unc + (rtt ? ' · ' + rtt : '') + ' · ' + (screen || ''),
         HALF_W / 2,
-        BOTTOM_Y + 52
+        BOTTOM_Y + 30
       );
+      // QR en la base, encima del reloj de sincro y debajo del campo (nunca tapa el juego).
+      drawQr(lang, shownPaddle, humanNow);
+
       ctx.restore();
 
       rafId = requestAnimationFrame(drawFrame);
+    }
+
+    let qrCache = { text: '', qr: null };
+    function drawQr(lang, paddle, humanNow) {
+      const token = controlState && controlState.tokens ? controlState.tokens[paddle] : '';
+      if (!token || typeof root.qrcode !== 'function') return;
+      const text = 'https://admira.tv/pong-control/?p=' + paddle + '&t=' + encodeURIComponent(token) + (lang === 'en' ? '&lang=en' : '');
+      if (qrCache.text !== text) {
+        try {
+          const q = root.qrcode(0, 'M');
+          q.addData(text);
+          q.make();
+          qrCache = { text: text, qr: q };
+        } catch (_) { return; }
+      }
+      const q = qrCache.qr;
+      if (!q) return;
+      const n = q.getModuleCount();
+      const size = 66;
+      const cell = size / (n + 2);
+      const x0 = HALF_W - size - 16;
+      const y0 = BOTTOM_Y + 8;
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#e8ffe8';
+      ctx.fillRect(x0, y0, size, size);
+      ctx.fillStyle = '#030806';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        if (q.isDark(r, c)) ctx.fillRect(x0 + (c + 1) * cell, y0 + (r + 1) * cell, cell + 0.3, cell + 0.3);
+      }
+      ctx.restore();
+      ctx.fillStyle = humanNow ? '#ffb000' : '#7fe28d';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 16px "Courier New", Consolas, monospace';
+      const tx = x0 - 12;
+      const lines = humanNow
+        ? (lang === 'en' ? ['PADDLE IN', 'INTERACTIVE', 'MODE'] : ['PALA EN MODO', 'INTERACTIVO'])
+        : (lang === 'en' ? ['SCAN AND', 'PLAY THIS', 'PADDLE 1 MIN'] : ['ESCANEA Y', 'JUEGA ESTA', 'PALA 1 MIN']);
+      lines.forEach((ln, i) => ctx.fillText(ln, tx, y0 + size / 2 + (i - (lines.length - 1) / 2) * 20));
     }
 
     function start(targetSide, persist) {
@@ -504,6 +623,7 @@
       syncClockNow();
       clearInterval(clockRefreshTimer);
       clockRefreshTimer = setInterval(syncClockNow, 30000);
+      startControlPoll();
       if (!rafId && typeof requestAnimationFrame === 'function') {
         rafId = requestAnimationFrame(drawFrame);
       }
@@ -519,6 +639,8 @@
       rafId = null;
       clearInterval(clockRefreshTimer);
       clockRefreshTimer = null;
+      clearInterval(controlTimer);
+      controlTimer = null;
       unmountCanvas();
       return true;
     }
