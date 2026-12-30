@@ -13,7 +13,7 @@ from eink_encode import encode
 
 HOME = os.path.expanduser('~/.admira-eink'); JOBS = os.path.join(HOME, 'jobs'); STATE = os.path.join(HOME, 'state.json'); LOG = os.path.join(HOME, 'bridge.log')
 SCREEN = os.environ.get('ADMIRA_EINK_SCREEN', 'eink-sy11-ab'); MAC = os.environ.get('ADMIRA_EINK_MAC', 'FFFFFF10B4B6')
-VERSION = 'eink-bridge v.23.11.2026.r13 (MacStudio)'
+VERSION = 'eink-bridge v.30.12.2026.r15 (MacStudio)'
 GALLEON_STATUS = os.path.expanduser('~/.admira-galleon/status.json'); MACHINE = 'MacStudio'
 CMD_HOSTS = ['https://api.admira.store/locations/cmd', 'https://brain.digitalavatar.ai/locations/cmd']
 NOW_API = 'https://api.admira.store/signage/now'; STOCK = 'https://api.admira.store/stock/list?limit=300'; INDICE = 'https://stock.admira.store/stock/index.json'
@@ -22,6 +22,11 @@ PLAYLIST_API = 'https://admira.tv/api/playlist?screen=iphone-pro-max'
 PLAYOUT_API = 'https://admira.tv/api/playout?screen=iphone-pro-max'
 MIRROR_GROUP = 'iphone-galleon'
 MIRROR_PLAYLIST = 'iphone-pro-max'
+FUENTE_PANTALLA = os.environ.get('ADMIRA_EINK_FUENTE', 'fold-carlos-pruebas')  # r14 13-dic-2026: la tinta sigue al Fold; con ADMIRA_EINK_FUENTE='' vuelve al espejo iPhone-Galleon (r13)
+FUENTE_ROTULO = 'EN EL FOLD'
+ADMIRITO_API = os.environ.get('ADMIRA_EINK_ADMIRITO_API', 'https://admira.tv/api/admirito-eink/current')
+ADMIRITO_MIN_INTERVAL = int(os.environ.get('ADMIRA_EINK_ADMIRITO_INTERVAL', '60'))
+_admirito_last_try = 0
 POSTER = 'https://stock.admira.store/stock/%s/poster.jpg'
 PALETTE = ['black', 'white', 'red', 'yellow']
 cmd_host = 0
@@ -233,10 +238,28 @@ def poster_de(pid, pieza=None):
     if pid: return POSTER % pid
     return None
 
+def pieza_de_pantalla(screen):
+    """r14: pieza que late un player concreto (el Fold) en /signage/now: id, titulo, duracion. Sin latido reciente (<170 s) no se pinta."""
+    d = now_de(screen) or {}
+    item = d.get('item') or {}
+    pid = str(item.get('id') or '')
+    if not pid: return None, 'sin pieza en antena en %s' % screen
+    ts = item.get('ts') or 0
+    if not ts or time.time() * 1000 - ts > 170000: return None, '%s no late (ultimo latido hace >170 s)' % screen
+    _, vertical = previo_de(pid)
+    pieza = vertical or por_id(pid) or {'id': pid, 'title': item.get('title') or '', 'type': item.get('type') or 'video'}
+    rotulo = FUENTE_ROTULO
+    try:
+        dur = int(round(float(item.get('dur') or 0)))
+        if dur > 0: rotulo += ' \u00b7 %d:%02d' % (dur // 60, dur % 60)
+    except Exception: pass
+    return {'id': pid, 'title': str(item.get('title') or pieza.get('title') or ''), 'src': poster_de(pid, pieza), 'pieza': pieza, 'origen': screen, 'index': None, 'total': None, 'mode': 'fold', 'rotulo': rotulo}, None
+
 def pieza_reloj_espejo():
     """Pieza que debe pintar la tinta: el elemento en antena de la playlist del iPhone, anclado al espejo.
     Preferimos el latido de iphone-pro-max (el player nativo ya va al reloj del servidor). Si no late, el del
     Galleon en el mismo grupo. El poster se toma del Stock. No usamos una playlist incompleta para calcular el ciclo."""
+    if FUENTE_PANTALLA: return pieza_de_pantalla(FUENTE_PANTALLA)
     pared = wall_espejo()
     if pared.get('mode') and pared['mode'] != 'sync':
         return None, 'pared en modo %s (no sync)' % pared['mode']
@@ -269,6 +292,11 @@ def por_id(pid):
         if str(q.get('id')) == str(pid): return q
     return None
 
+def _norm_titulo(t):
+    t = re.sub(r'(^|\s)#\S+', ' ', str(t or ''))
+    t = re.split(r'\s+\u00b7\s+(?:Adaptaci\u00f3n|Locuci\u00f3n|16:9|9:16|subt\u00edtulos)', t)[0]
+    return ' '.join(t.split()).lower()
+
 def sigue_espejo():
     """Repinta la SY11 solo cuando cambia el elemento en antena del espejo iPhone·Galleon (reloj de servidor).
     No se refresca cada pocos segundos de la misma pieza: la tinta es lenta (~80 s el envío) y se desgasta."""
@@ -276,18 +304,22 @@ def sigue_espejo():
         return
     actual, motivo = pieza_reloj_espejo()
     if not actual:
-        if motivo: log('espejo: ' + motivo)
+        if motivo and motivo != state.get('_ultimoMotivo'): log('espejo: ' + motivo)
+        state['_ultimoMotivo'] = motivo
         return
     if actual['id'] == state.get('followId') and state.get('last', {}).get('status') == 'ok':
         return
+    if actual.get('mode') == 'fold' and state.get('last', {}).get('status') == 'ok' and state.get('actual') and _norm_titulo(actual['title']) == _norm_titulo(state['actual'].get('title')):
+        state['followId'] = actual['id']; save(); return  # misma cartela (solo cambia la variante 16:9/subtitulos): no se repinta la tinta
     src = actual.get('src')
     if not src:
         log('espejo: «%s» sin póster; no repinto' % actual['id']); return
     pl = ''
     if actual.get('index') and actual.get('total'):
         pl = ' (%s/%s)' % (actual['index'], actual['total'])
+    state['_ultimoMotivo'] = None
     log('espejo %s%s: «%s»' % (actual['origen'], pl, actual['title'][:60]))
-    rotulo = 'EN EL IPHONE'
+    rotulo = actual.get('rotulo') or 'EN EL IPHONE'
     previo = os.path.join(HOME, 'previo-iphone.png')
     try:
         compone_previo(actual['pieza'], src, previo, rotulo)
@@ -304,6 +336,44 @@ def sigue_espejo():
         save()
     else:
         log('espejo: reintento en 30 s'); time.sleep(30)
+    beat()
+
+def sigue_admirito():
+    """r15 (30-dic-2026): modo Admirito creativo — pide cada minuto una idea nueva renderizada a 480×800 BWRY
+    en admira.tv/api/admirito-eink/current y la envía por BLE a la SY11-ab."""
+    global _admirito_last_try
+    if state.get('follow') != 'admirito' or state['paused']:
+        return
+    now = time.time()
+    if now - _admirito_last_try < 15:
+        return
+    _admirito_last_try = now
+    try:
+        d = http(ADMIRITO_API + '?_=' + str(int(now)), timeout=18) or {}
+    except Exception as e:
+        log('admirito: error api ' + str(e)[:160])
+        return
+    aid = str(d.get('id') or '')
+    src = str(d.get('imageUrl') or '')
+    if not aid or not src:
+        return
+    if aid == state.get('followId') and state.get('last', {}).get('status') == 'ok':
+        return
+    last_start = float(state.get('_admiritoSentAt') or 0)
+    if last_start and now - last_start < ADMIRITO_MIN_INTERVAL:
+        return
+    num = d.get('numero')
+    titulo = 'Admirito #%s · %s' % (num, d.get('titulo') or 'Idea creativa') if num else str(d.get('titulo') or 'Admirito creativo')
+    log('admirito %s: «%s» (%s)' % (aid, titulo[:65], d.get('fuente') or ''))
+    state['_admiritoSentAt'] = time.time()
+    ok = enviar_imagen(src, titulo[:50], 'contain')
+    if ok:
+        state['followId'] = aid
+        state['actual'] = {'num': None, 'id': aid, 'title': titulo, 'type': 'image', 'src': src, 'modo': 'contain'}
+        save()
+    else:
+        log('admirito: reintento en 20 s')
+        time.sleep(20)
     beat()
 
 def sigue_galleon():
@@ -386,6 +456,7 @@ def ejecuta(c):
     if state['paused']: return 'failed'
     if cmd in ('follow', 'seguir', 'follow-iphone', 'seguir-iphone', 'follow-espejo', 'seguir-espejo'): state['follow'] = MIRROR_GROUP; state['followId'] = None; save(); return 'executed'
     if cmd in ('follow-galleon', 'seguir-corsair'): state['follow'] = 'corsair-galleon-100'; state['known'] = None; state['showOnAir'] = True; save(); return 'executed'
+    if cmd in ('admirito', 'follow-admirito', 'seguir-admirito'): state['follow'] = 'admirito'; state['followId'] = None; state['_admiritoSentAt'] = 0; save(); return 'executed'
     if cmd in ('follow-off', 'no-seguir'): state['follow'] = None; save(); return 'executed'
     m = re.match(r'^(?:content-|play|loop)(\d{1,6})(?:-(auto|cover|contain))?$', cmd)
     if m: state['follow'] = None; save(); return fija(int(m.group(1)), m.group(2) or 'auto')
@@ -478,6 +549,9 @@ if __name__ == '__main__':
         if state.get('follow') in (MIRROR_GROUP, MIRROR_PLAYLIST, 'iphone', True):
             try: sigue_espejo()
             except Exception as e: log('espejo: error ' + str(e)[:160])
+        if state.get('follow') == 'admirito':
+            try: sigue_admirito()
+            except Exception as e: log('admirito: error ' + str(e)[:160])
         try: sigue_galleon()
         except Exception as e: log('Corsair: error ' + str(e)[:160]); state['known'] = sorted(set(state.get('known') or []) | set(piezas_galleon() or []) | set(piezas_eink())); state['showOnAir'] = False; save()
         if time.time() - last_beat > 60: beat(); last_beat = time.time()
