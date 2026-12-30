@@ -4,6 +4,9 @@
     "Sello de versión con novedades al pasar el ratón",
     "Marca NUEVO cuando hay una versión que aún no has visto"
   ],
+  "v.30.12.2026.r1.10:15": [
+    "Planeta: sonido independiente y persistente por pantalla, silenciado por defecto"
+  ],
   "v.24.12.2026.r3.10:46": [
     "En antena ahora: acceso compatible con navegadores que conservan el login anterior en caché."
   ],
