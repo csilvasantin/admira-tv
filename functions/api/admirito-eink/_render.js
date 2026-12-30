@@ -178,10 +178,10 @@ class Canvas {
       const joined = lines.join(' ');
       if (joined.length < words.join(' ').length) {
         let last = lines[maxLines - 1];
-        while (last.length > 4 && this.measureText(last + '…', fontName) > maxWidth) {
+        while (last.length > 4 && this.measureText(last + '...', fontName) > maxWidth) {
           last = last.slice(0, -1).trimEnd();
         }
-        lines[maxLines - 1] = last + '…';
+        lines[maxLines - 1] = last + '...';
       }
     }
     return lines;
