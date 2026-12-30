@@ -13,7 +13,7 @@
     document.documentElement.lang=lang;$('lang').value=lang;
     for(const k of ['title','refresh','note','privacy','login']) $(k).textContent=t()[k];
     $('demo').textContent=t()[simulated?'live':'demo'];
-    const selected=$('mode').value||'pong-completo';$('mode').hidden=!simulated;$('mode').replaceChildren();
+    const selected=simulated&&data?.screens?.['p7-mupi']?.mode||'pong-completo';$('mode').hidden=!simulated;$('mode').replaceChildren();
     for(const mode of ['playlist','previo','pong-completo','cartela','anuncio']){const o=document.createElement('option');o.value=mode;o.textContent=t().modes[mode];$('mode').appendChild(o);}$('mode').value=selected;
     $('head').replaceChildren();
     const head=document.createElement('tr');t().heads.forEach(h=>{const el=document.createElement('th');el.textContent=h;head.appendChild(el);});$('head').appendChild(head);
