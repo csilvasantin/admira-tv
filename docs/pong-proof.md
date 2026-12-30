@@ -6,7 +6,8 @@ Win95 › Inicio › Documentos › Demos › Pong Callao · Impresiones / Impre
 La simulación solo modifica memoria del navegador; nunca escribe impresiones.
 
 EN: Prepared delivery, **not deployed**. Private report at `/pong-proof/`, with
-an ES/EN local sample mode at `?demo=1`. The Win95 Demos entry opens this route.
+an ES/EN local sample mode at `?demo=1`. Win95 embeds a same-origin sample; the private Studio report opens in a separate tab
+so its login does not depend on third-party cookies.
 Sample buttons never send receipts to production.
 
 ## Registro / Receipt
@@ -68,7 +69,7 @@ The own paths are listed in `marca.json` so Pixeria sync preserves the report.
 The one-line API middleware exception is also preserved with Studio's existing
 own middleware. No other Pixeria source is changed.
 
-Local verification: 30 targeted tests pass across the three repositories; TV and
+Local verification: 31 targeted tests pass across the three repositories; TV and
 Studio Functions compile. Browser checks use actual silent generated video: one
 receipt on visible progress, zero for failed/black video. A separate inherited
 Win95 documentos-demos source-regex test also fails on unchanged origin/main.
