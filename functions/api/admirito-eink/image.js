@@ -1,4 +1,4 @@
-// GET /api/admirito-eink/image — PNG 480x800 de 4 colores BWRY para tinta electrónica SY11-ab.
+// GET /api/admirito-eink/image — PNG 480x800 BWRY para la SY11-ab. ?pantalla=samsung → 1200x1600 (EM13DX), escala 2× centrada.
 import { getIdeaByIdOrMinute } from './_lib.js';
 import { renderIdeaPng } from './_render.js';
 
@@ -20,7 +20,8 @@ export async function onRequestGet({ request, env }) {
   const force = url.searchParams.get('force') === '1';
 
   const idea = await getIdeaByIdOrMinute(env, { id, minute, force, origin: url.origin });
-  const png = await renderIdeaPng(idea);
+  const pantalla = url.searchParams.get('pantalla') === 'samsung' ? 'samsung' : '';
+  const png = await renderIdeaPng(idea, { pantalla });
 
   const pinned = Boolean(id) && !force;
   return new Response(png, {

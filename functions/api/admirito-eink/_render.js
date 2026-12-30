@@ -336,7 +336,29 @@ async function encodeIndexedPng(px, w = WIDTH, h = HEIGHT) {
   return out;
 }
 
-export async function renderIdeaPng(idea) {
+export const SAMSUNG_WIDTH = 1200;
+export const SAMSUNG_HEIGHT = 1600;
+
+// Escala entera 2× del cartel 480×800 y lo centra en la Samsung EM13DX 1200×1600 (bandas blancas de 120 px).
+export function escalaSamsung(px, srcW = WIDTH, srcH = HEIGHT, factor = 2) {
+  const dw = SAMSUNG_WIDTH, dh = SAMSUNG_HEIGHT;
+  const out = new Uint8Array(dw * dh);
+  out.fill(WHITE);
+  const sw = srcW * factor, sh = srcH * factor;
+  const ox = Math.floor((dw - sw) / 2), oy = Math.floor((dh - sh) / 2);
+  for (let y = 0; y < sh; y++) {
+    const sy = Math.floor(y / factor);
+    for (let x = 0; x < sw; x++) {
+      const sx = Math.floor(x / factor);
+      const dx = ox + x, dy = oy + y;
+      if (dx < 0 || dy < 0 || dx >= dw || dy >= dh) continue;
+      out[dy * dw + dx] = px[sy * srcW + sx];
+    }
+  }
+  return out;
+}
+
+export async function renderIdeaPng(idea, opts = {}) {
   const cv = new Canvas(WIDTH, HEIGHT, WHITE);
 
   // Marco editorial exterior
@@ -457,5 +479,8 @@ export async function renderIdeaPng(idea) {
   const firmaW = cv.measureText(firma, 'meta');
   cv.drawText(firma, WIDTH - 24 - firmaW, 752, 'meta', BLACK);
 
+  if (opts && opts.pantalla === 'samsung') {
+    return encodeIndexedPng(escalaSamsung(cv.px), SAMSUNG_WIDTH, SAMSUNG_HEIGHT);
+  }
   return encodeIndexedPng(cv.px, WIDTH, HEIGHT);
 }
