@@ -28,6 +28,11 @@ try {
  if(await page.locator('#admPongAdLayer img').evaluate(el=>el.style.opacity)!=='0')throw Error('black exposed');
  if(!await page.locator('canvas[data-fallback]').isVisible())throw Error('no fallback');
  console.log('PASS: pieza negra no tapa la cartela');
+ await page.evaluate(()=>{window.dispatchEvent(new CustomEvent('admira-pong-ad',{detail:{phase:'resume'}}));playlist=[];window.releaseAd=null;window.dispatchEvent(new CustomEvent('admira-pong-ad',{detail:{phase:'start',start:Date.now()}}));});
+ await page.waitForSelector('canvas[data-fallback]');
+ await page.evaluate(()=>{playlist=[{id:'late',type:'image',url:'late'}];});
+ await page.waitForFunction(()=>typeof window.releaseAd==='function');
+ console.log('PASS: catálogo tardío recupera el anuncio durante el descanso');
 } finally { await browser.close(); }
 });
 

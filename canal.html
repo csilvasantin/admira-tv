@@ -7475,7 +7475,7 @@ const ADM_PONG_FONDOS=(function(){
   if(!SCREENS[sc]) return;
   const bad=new Set();
   let layer=null, media=null, warm=null, warmKey='', cursor=0, saved=null, active=false, token=0, tries=0;
-  let lastGood=null, blackSince=0, shownAt=0, watch=null, adStartedAt=0;
+  let lastGood=null, blackSince=0, shownAt=0, watch=null, adStartedAt=0, awaitingCatalogue=false;
   const LOG=[]; window.__pongAdLog=LOG;
   function log(m){ try{ LOG.push(new Date().toLocaleTimeString('es-ES')+' '+m); if(LOG.length>60) LOG.shift(); }catch(_){} }
   function kindOf(it){ try{ return KIND[it&&it.type]||'image'; }catch(_){ return 'video'; } }
@@ -7615,7 +7615,13 @@ const ADM_PONG_FONDOS=(function(){
   function check(){
     if(!active||!media) return;
     const el=media, it=el._item, age=Date.now()-shownAt;
-    if(el.tagName==='CANVAS') return;
+    if(el.tagName==='CANVAS') {
+      if(awaitingCatalogue){
+        const chosen=window.AdmiraPongFondos.adCandidate(list().filter(it=>it && it.url && ['video','image'].includes(kindOf(it))),adStartedAt);
+        if(chosen){ awaitingCatalogue=false; show({i:list().indexOf(chosen),it:chosen},false); }
+      }
+      return;
+    }
     if(el.tagName==='VIDEO'){
       if(el.error){ fail('error'); return; }
       const ready=el.readyState>=2 && el.videoWidth>0;
@@ -7642,6 +7648,7 @@ const ADM_PONG_FONDOS=(function(){
     // 14:58: la cartela de respaldo se pinta ya, antes de resolver la fuente del anuncio (evita el negro inicial).
     if(!layer.children.length) fallbackCard(true);
     const chosen=window.AdmiraPongFondos.adCandidate(list().filter(it=>it && it.url && ['video','image'].includes(kindOf(it))), detail.start);
+    awaitingCatalogue=!chosen;
     const p=chosen ? {i:list().indexOf(chosen),it:chosen} : null;
     if(p) show(p,false);
     else if(lastGood) show({i:0,it:lastGood},true);
@@ -7650,7 +7657,7 @@ const ADM_PONG_FONDOS=(function(){
   }
   function resume(){
     if(!active && saved===null) return;
-    active=false; token++;
+    active=false; awaitingCatalogue=false; token++;
     clearInterval(watch); watch=null;
     if(layer){ layer.style.display='none'; clearLayer(); }
     try{
