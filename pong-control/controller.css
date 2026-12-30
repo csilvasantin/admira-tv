@@ -1,0 +1,50 @@
+
+  :root { --g:#7fe28d; --bg:#030806; --amber:#ffb000; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--g); font-family:"Courier New", Consolas, monospace; overflow:hidden; }
+  body { display:flex; flex-direction:column; padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom); }
+  header { display:flex; justify-content:space-between; align-items:center; padding:10px 2px; font-weight:bold; }
+  h1 { font-size:18px; margin:0; letter-spacing:1px; }
+  #lang { background:none; border:1px solid var(--g); color:var(--g); font:inherit; padding:4px 8px; }
+  #estado { text-align:center; font-size:15px; min-height:44px; padding:4px; }
+  #tiempo { font-size:34px; font-weight:bold; text-align:center; }
+  main { flex:1; display:flex; gap:10px; min-height:0; padding-bottom:10px; }
+  #pista { flex:1; position:relative; border:3px solid var(--g); touch-action:none; background:repeating-linear-gradient(#030806 0 10px, #06120a 10px 12px); }
+  #pala { position:absolute; left:50%; width:26px; height:18%; margin-left:-13px; background:var(--g); box-shadow:0 0 14px var(--g); transform:translateY(-50%); }
+  body.activo #pala, body.activo #pista { border-color:var(--amber); }
+  body.activo #pala { background:var(--amber); box-shadow:0 0 16px var(--amber); }
+  #botones { width:96px; display:flex; flex-direction:column; gap:10px; }
+  #botones button { flex:1; font:bold 30px "Courier New", monospace; background:#06120a; color:var(--g); border:2px solid var(--g); }
+  #accion { width:100%; margin-bottom:12px; padding:14px; font:bold 20px "Courier New", monospace; background:var(--g); color:#030806; border:0; }
+  #accion[disabled] { opacity:.45; }
+  body.activo #accion { background:#222; color:var(--amber); border:2px solid var(--amber); }
+
+  body { min-height:100svh; height:100dvh; padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left)); }
+  header { gap:8px; flex-wrap:wrap; }
+  h1 { font-size:clamp(14px,3vw,20px); flex:1; }
+  header button { min-width:48px; min-height:44px; background:#06120a; color:var(--g); border:1px solid var(--g); font:inherit; }
+  #layout { font-size:12px; text-align:center; }
+  #ayuda { font-size:12px; text-align:center; margin:4px 0 8px; }
+  #estado { font-size:clamp(12px,2.7vw,15px); }
+  #pista { min-width:80px; border-radius:12px; }
+  #botones { width:clamp(96px,28vw,180px); }
+  #botones button { min-height:64px; touch-action:none; border-radius:12px; }
+  button:focus-visible, #pista:focus-visible { outline:3px solid white; outline-offset:2px; }
+  #accion { min-height:52px; border-radius:8px; }
+  #anuncio { min-height:1.3em; font-weight:bold; text-align:center; color:var(--amber); }
+  #preview { display:none; width:100%; max-height:140px; object-fit:contain; background:#030806; }
+  body.demo #preview { display:block; }
+  body.pausa #pista, body.pausa #botones { opacity:.45; }
+  #botones button:disabled { opacity:.45; }
+  @media(min-width:600px) and (min-height:500px) {
+    body { max-width:1100px; margin:auto; }
+    main { gap:24px; padding:10px 24px 16px; }
+    #botones { width:32%; }
+    #botones button { font-size:50px; }
+    #tiempo { font-size:48px; }
+  }
+  @media(max-height:500px) {
+    header { padding:2px; } #estado { min-height:0; } #tiempo { font-size:22px; }
+    #ayuda { margin:2px; } #accion { min-height:44px; padding:6px; margin-bottom:4px; }
+    body.demo #preview { max-height:70px; }
+  }

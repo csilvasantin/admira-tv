@@ -69,3 +69,10 @@
   Cache-Control: no-store, private
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
+
+# Pong Fold: private controller, current QR/NFC links must never be cached.
+/pong-control/*
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Content-Security-Policy: frame-ancestors 'self' https://www.admira.live https://admira.live
