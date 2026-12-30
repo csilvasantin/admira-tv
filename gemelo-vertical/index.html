@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>Gemelo digital virtual · vertical AdmiraNeXT · admira.tv</title></head>
+<body style="background:#000">
+<script>
+(function(){
+  var q = new URLSearchParams(location.search);
+  var screen = q.get('screen') || '';
+  var tag = (q.get('etiqueta') || '').toLowerCase().replace(/[^a-z0-9_,+-]/g,'');
+  if (!/^virtual-[a-z0-9-]{3,48}$/.test(screen)) { document.body.textContent = 'Falta la pantalla virtual · Missing virtual screen'; return; }
+  try {
+    if (tag) { localStorage.setItem('adtv_live_tag:' + screen, tag); localStorage.setItem('adtv_live_tag:' + screen + ':at', String(Date.now())); }
+  } catch (e) {}
+  location.replace('/canal.html?embed=mupi&screen=' + encodeURIComponent(screen));
+})();
+</script>
+</body></html>
