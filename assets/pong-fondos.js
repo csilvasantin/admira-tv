@@ -337,16 +337,48 @@
     // Reloj de juego con pausas por punto (13:14, Carlos): tras cada gol la partida se congela AD_BREAK_MS
     // de reloj común. Todas las pantallas calculan las mismas pausas y siguen alineadas al volver.
     let wall = null;
+    // 31-dic 12:55 (Carlos): la vuelta a la partida ya no es un numero fijo (12 s): dura lo que dura el contenido
+    // patrocinado que se ve en la pantalla espejo, y nunca se corta. Registro compartido (DO pong-control):
+    //   {start, end}        -> fin real (el anuncio termino; se programa con margen para que llegue a todas)
+    //   {start, holdUntil}  -> el anuncio sigue; si deja de latir (medio roto/atascado) la pausa acaba en holdUntil
+    //   sin registro        -> tope de seguridad BREAK_SAFETY_MS desde el punto (solo si nadie informa)
+    let breakPlan = new Map();
+    let breakPlanKey = '';
+    const BREAK_SAFETY_MS = 20000;
+    function setBreaks(list) {
+      const rows = (Array.isArray(list) ? list : []).filter((b) => b && Number.isFinite(Number(b.start)))
+        .map((b) => ({ start: Number(b.start), end: Number(b.end) || 0, holdUntil: Number(b.holdUntil) || 0, plannedEnd: Number(b.plannedEnd) || 0, remainMs: Number.isFinite(Number(b.remainMs)) && b.remainMs != null ? Number(b.remainMs) : null, remainAt: Number(b.remainAt) || 0, ad: b.ad ? String(b.ad) : '' }))
+        .sort((a, b) => a.start - b.start);
+      const key = JSON.stringify(rows);
+      if (key === breakPlanKey) return false;
+      breakPlanKey = key;
+      breakPlan = new Map(rows.map((b) => [b.start, b]));
+      wall = null;
+      cache = null;
+      return true;
+    }
+    // Devuelve el instante de fin de la pausa, o 0 si sigue abierta.
+    function breakEndFor(start, now) {
+      const rec = breakPlan.get(start);
+      if (rec && rec.end) return rec.end;
+      if (rec && rec.holdUntil) return now < rec.holdUntil ? 0 : rec.holdUntil;
+      return now < start + BREAK_SAFETY_MS ? 0 : start + BREAK_SAFETY_MS;
+    }
     function resetWall(epoch) {
-      wall = { epoch, cursor: epoch, breakStart: 0, breakEnd: 0, winner: null, breaks: [] };
+      wall = { epoch, cursor: epoch, breakStart: 0, breakEnd: 0, inBreak: false, winner: null, breaks: [] };
     }
     function advanceWall(now) {
       const epoch = Math.floor(now / MATCH_MS) * MATCH_MS;
       if (!wall || wall.epoch !== epoch || now < wall.cursor) resetWall(epoch);
       let guard = 0;
       while (guard++ < 400000) {
-        if (wall.breakEnd) {
-          if (now < wall.breakEnd) return;
+        if (wall.inBreak) {
+          const bend = breakEndFor(wall.breakStart, now);
+          if (!bend || now < bend) { wall.breakEnd = bend || 0; return; }
+          wall.breakEnd = bend;
+          const brec = wall.breaks[wall.breaks.length - 1];
+          if (brec && brec.start === wall.breakStart) { const rr = breakPlan.get(wall.breakStart); brec.end = bend; brec.safety = !(rr && rr.end); }
+          wall.inBreak = false;
           wall.cursor = wall.breakEnd;
           wall.breakEnd = 0;
           wall.breakStart = 0;
@@ -361,9 +393,10 @@
         const after = cache.scoreNorte + cache.scoreSur;
         if (after > before) {
           wall.breakStart = wall.cursor;
-          wall.breakEnd = wall.cursor + AD_BREAK_MS;
+          wall.inBreak = true;
+          wall.breakEnd = 0;
           wall.winner = cache.lastGoal;
-          wall.breaks.push({ start: wall.breakStart, end: wall.breakEnd, winner: wall.winner, scoreNorte: cache.scoreNorte, scoreSur: cache.scoreSur });
+          wall.breaks.push({ start: wall.breakStart, end: 0, winner: wall.winner, scoreNorte: cache.scoreNorte, scoreSur: cache.scoreSur });
           if (wall.breaks.length > 400) wall.breaks.shift();
         }
       }
@@ -379,7 +412,7 @@
         resetWall(epoch);
       }
       advanceWall(now);
-      const inBreak = !!(wall.breakEnd && now < wall.breakEnd);
+      const inBreak = !!wall.inBreak;
       const alpha = inBreak ? 0 : (now - wall.cursor) / DT_MS;
       const snap = clonePublic(cache);
       if (!inBreak && snap.pauseTicks === 0 && alpha > 0) {
@@ -390,12 +423,19 @@
       snap.breakWinner = inBreak ? wall.winner : null;
       snap.breakStart = inBreak ? wall.breakStart : 0;
       snap.breakEnd = inBreak ? wall.breakEnd : 0;
+      if (inBreak) {
+        const rec = breakPlan.get(wall.breakStart);
+        snap.breakPlannedEnd = rec ? (rec.end || rec.plannedEnd || 0) : 0;
+        snap.breakRemainMs = rec && rec.remainMs != null && rec.remainAt ? Math.max(0, rec.remainMs - Math.max(0, now - rec.remainAt)) : null;
+        snap.breakAd = rec ? rec.ad : '';
+        snap.breakKnown = !!(rec && (rec.end || rec.holdUntil || rec.plannedEnd || rec.remainAt));
+      } else { snap.breakPlannedEnd = 0; snap.breakRemainMs = null; }
       snap.wallTick = Math.floor((now - epoch) / DT_MS);
       snap.breaks = wall.breaks;
       return snap;
     }
 
-    return { stateAt, setTimeline, humanActive, COURT_W, COURT_H, HALF_W, DT_MS, MATCH_MS, AD_BREAK_MS };
+    return { stateAt, setTimeline, setBreaks, humanActive, COURT_W, COURT_H, HALF_W, DT_MS, MATCH_MS, AD_BREAK_MS };
   }
 
   function formatMadridMs(ms) {
@@ -492,6 +532,7 @@
           if (d && d.ok) {
             controlState = d;
             engine.setTimeline(d.events || []);
+            if (engine.setBreaks) engine.setBreaks(d.breaks || []);
           }
         } catch (_) {}
       };
@@ -604,7 +645,7 @@
         adRole = role;
         if (role === 'loser') {
           if (host) host.style.visibility = 'hidden';
-          try { window.dispatchEvent(new CustomEvent('admira-pong-ad', { detail: { phase: 'start', winner: st.breakWinner, until: st.breakEnd } })); } catch (_) {}
+          try { window.dispatchEvent(new CustomEvent('admira-pong-ad', { detail: { phase: 'start', winner: st.breakWinner, until: st.breakEnd, start: st.breakStart, role } })); } catch (_) {}
         } else if (host) host.style.visibility = 'visible';
       }
       return role;
@@ -613,7 +654,13 @@
       const en = lang === 'en';
       const winner = st.breakWinner;
       const brand = brandOf(winner);
-      const left = Math.max(0, Math.ceil((st.breakEnd - nowMs()) / 1000));
+      // 31-dic 12:55: la cuenta atras refleja lo que le queda al contenido patrocinado (restante real informado
+      // por la pantalla espejo, o el fin programado). Si aun no se sabe, no se inventa un numero.
+      let left = null;
+      if (st.breakRemainMs != null) left = Math.max(0, Math.ceil(st.breakRemainMs / 1000));
+      else if (st.breakEnd) left = Math.max(0, Math.ceil((st.breakEnd - nowMs()) / 1000));
+      else if (st.breakPlannedEnd) left = Math.max(0, Math.ceil((st.breakPlannedEnd - nowMs()) / 1000));
+      const known = left != null;
       const W = canvas.width, H = canvas.height;
       ctx.save();
       ctx.fillStyle = 'rgba(3, 8, 6, 0.82)';
@@ -635,8 +682,8 @@
       ctx.font = 'bold ' + (full ? 30 : 22) + 'px "Courier New", Consolas, monospace';
       const loserBrand = brandOf(winner === 'norte' ? 'sur' : 'norte');
       const line = full
-        ? (en ? 'AD ON ' + loserBrand + ' · BACK IN ' + left + ' s' : 'PUBLICIDAD EN ' + loserBrand + ' · VUELTA EN ' + left + ' s')
-        : (en ? 'BACK TO THE MATCH IN ' + left + ' s' : 'VOLVEMOS A LA PARTIDA EN ' + left + ' s');
+        ? (known ? (en ? 'AD ON ' + loserBrand + ' · BACK IN ' + left + ' s' : 'PUBLICIDAD EN ' + loserBrand + ' · VUELTA EN ' + left + ' s') : (en ? 'AD ON ' + loserBrand + ' · BACK AFTER THE AD' : 'PUBLICIDAD EN ' + loserBrand + ' · VOLVEMOS AL ACABAR'))
+        : (known ? (en ? 'BACK TO THE MATCH IN ' + left + ' s' : 'VOLVEMOS A LA PARTIDA EN ' + left + ' s') : (en ? 'BACK TO THE MATCH AFTER THE AD' : 'VOLVEMOS A LA PARTIDA AL ACABAR EL ANUNCIO'));
       ctx.fillText(line, W / 2, y + bh * 0.76);
       ctx.restore();
     }

@@ -122,12 +122,12 @@
 <!-- Motor condicional XPL (catálogo de hechos/acciones + engine). Copia vendorizada
      del canónico xpaceos/admira-xp/scripts/xpl-runtime.js — el adapter XPLCanal (abajo,
      en el script principal) lo usa para que las reglas conduzcan el contenido real. -->
-<script src="/assets/mba-auto-sync.js?v=31.12.2026.r31.1203"></script>
-<script src="/assets/precision-sync.js?v=31.12.2026.r31.1203"></script>
-<script src="/playout-group-math.js?v=31.12.2026.r31.1203"></script>
-<script src="/assets/showsync.js?v=31.12.2026.r31.1203"></script>
+<script src="/assets/mba-auto-sync.js?v=31.12.2026.r33.1259"></script>
+<script src="/assets/precision-sync.js?v=31.12.2026.r33.1259"></script>
+<script src="/playout-group-math.js?v=31.12.2026.r33.1259"></script>
+<script src="/assets/showsync.js?v=31.12.2026.r33.1259"></script>
 <script src="/assets/qrcode-generator.js"></script>
-<script src="/assets/pong-fondos.js?v=31.12.2026.r31.1203"></script>
+<script src="/assets/pong-fondos.js?v=31.12.2026.r33.1259"></script>
 <script>
 /* Telemetría ligera Pong (30-dic-2026): informa versión cargada, previo, motor y última orden de Pong por id de pantalla.
    Solo para las pantallas del Pong de Callao. ES5, sin datos personales. */
@@ -163,9 +163,9 @@
   }catch(_){}
 })();
 </script>
-<script src="xpl-runtime.js?v=31.12.2026.r31.1203"></script>
+<script src="xpl-runtime.js?v=31.12.2026.r33.1259"></script>
 <script>
-  window.ADMIRA_VERSION='v.31.12.2026.r31.12:03';
+  window.ADMIRA_VERSION='v.31.12.2026.r33.12:59';
   const __adtvParams = new URLSearchParams(location.search);
   const __adtvClean = __adtvParams.get('chrome') === '0' || __adtvParams.get('clean') === '1' || __adtvParams.get('embed') === 'mupi';
   if (__adtvClean) document.documentElement.classList.add('clean');
@@ -618,7 +618,7 @@
   <aside id="chan"></aside>
 </div>
 
-<script src="/assets/seamless-video.js?v=31.12.2026.r31.1203"></script>
+<script src="/assets/seamless-video.js?v=31.12.2026.r33.1259"></script>
 <script src="/shared/park-player-info.js"></script>
 <script>
 (function(){
@@ -633,8 +633,8 @@
 })();
 </script>
 <script src="/assets/import-priorities.js"></script>
-<script src="/assets/stock-variants.js?v=31.12.2026.r31.1203"></script>
-<script src="/assets/player-pairing.js?v=31.12.2026.r31.1203"></script>
+<script src="/assets/stock-variants.js?v=31.12.2026.r33.1259"></script>
+<script src="/assets/player-pairing.js?v=31.12.2026.r33.1259"></script>
 <script src="/assets/terminator-catalog.js"></script>
 <script>
 // Stock desde api.admira.store (Cloudflare, mismo infra que admira.tv) en vez del R2
@@ -7512,7 +7512,7 @@ const ADM_PONG_FONDOS=(function(){
   function makeVideo(src){
     const v=document.createElement('video');
     try{ v.crossOrigin='anonymous'; }catch(_){}
-    v.muted=true; v.defaultMuted=true; v.playsInline=true; v.autoplay=true; v.preload='auto'; v.loop=true;
+    v.muted=true; v.defaultMuted=true; v.playsInline=true; v.autoplay=true; v.preload='auto'; v.loop=false;
     v.setAttribute('playsinline',''); v.setAttribute('muted','');
     v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0';
     v.src=src;
@@ -7570,6 +7570,13 @@ const ADM_PONG_FONDOS=(function(){
     }
     shownAt=Date.now(); blackSince=0;
     el._item=it; el._fallback=!!isFallback;
+    el._shownAt=Date.now();
+    el._durMs=(k==='video')?0:declaredMs(it);
+    if(k==='video'){
+      el.loop=false;
+      el.onended=()=>{ if(my===token&&media===el&&active) finishBreak('end','video ended'); };
+    }
+    if(brk){ brk.lastT=null; brk.progAt=Date.now(); }
     log('anuncio '+String(it.id)+' '+(it.title||'').slice(0,40));
     if(k==='video'){
       el.onerror=()=>{ if(my===token) fail('error'); };
@@ -7589,6 +7596,7 @@ const ADM_PONG_FONDOS=(function(){
     if(tries<=6){ const p=pick(cursor); if(p){ show(p,false); return; } }
     if(lastGood && (!it || String(lastGood.id)!==String(it.id))){ show({i:cursor, it:lastGood}, true); tries=99; return; }
     fallbackCard();
+    if(media){ media._shownAt=Date.now(); media._durMs=12000; }
   }
   function check(){
     if(!active||!media) return;
@@ -7611,18 +7619,78 @@ const ADM_PONG_FONDOS=(function(){
       else if(Date.now()-blackSince>1800 && !(el._fallback)) fail('negro');
     } else { blackSince=0; if(it && L) lastGood=it; else if(it && !L && !lastGood) lastGood=it; }
   }
+  // 31-dic 12:55 (Carlos): «el volvemos a la partida ... depende de la duración del contenido y tenemos que
+  // esperar a que finalice, no podemos cortar un contenido». La pantalla espejo (perdedora) informa al registro
+  // compartido pong-control: latido mientras el contenido sigue, restante real, y «end» cuando termina entero.
+  // Todas las pantallas (ganadora, Philips 07, gemelos) leen ese registro y vuelven a la vez.
+  const BREAK_API='https://admira.tv/pong-control/api/break';
+  let brk=null, locked=null, lastCand=null;
+  function postBreak(phase, extra){
+    if(!brk||!brk.start) return Promise.resolve(null);
+    const body=Object.assign({start:brk.start, phase, screen:sc}, extra||{});
+    return fetch(BREAK_API,{method:'POST',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>null);
+  }
+  function declaredMs(it){
+    try{ const v=Number(it&&(it._previewSec||it.seconds||it.dur)); if(v>0) return Math.max(2,v)*1000; }catch(_){}
+    try{ return Math.max(2,Number(cfg.imgSec)||9)*1000; }catch(_){ return 9000; }
+  }
+  function adState(){
+    // restante real del contenido que se esta viendo
+    const el=media;
+    if(!el) return {remainMs:null, done:false};
+    if(el.tagName==='VIDEO'){
+      if(el.ended) return {remainMs:0, done:true};
+      const d=el.duration;
+      if(Number.isFinite(d)&&d>0) return {remainMs:Math.max(0,(d-el.currentTime)*1000), done:false, durationMs:d*1000};
+      return {remainMs:null, done:false};
+    }
+    const total=el._durMs||12000;
+    const t0=el._shownAt||shownAt;
+    const left=Math.max(0,total-(Date.now()-t0));
+    return {remainMs:left, done:left<=0, durationMs:total};
+  }
+  function finishBreak(phase, why){
+    if(!brk||brk.ended) return;
+    brk.ended=true;
+    log('fin anuncio '+(phase)+' '+(why||''));
+    postBreak(phase,{why:why||'', ad:media&&media._item?String(media._item.id):''});
+  }
+  function breakTick(){
+    if(!active||!brk||brk.ended) return;
+    const el=media;
+    const st=adState();
+    const now=Date.now();
+    // progreso para detectar atascos (solo medios rotos)
+    if(el&&el.tagName==='VIDEO'){
+      if(brk.lastT==null||Math.abs(el.currentTime-brk.lastT)>0.05){ brk.lastT=el.currentTime; brk.progAt=now; }
+      const stalledFor=now-(brk.progAt||now);
+      if(el.error){ /* fail() ya salta a otra pieza */ }
+      else if(stalledFor>10000 && !el.ended){
+        log('seguridad: video atascado '+Math.round(stalledFor/1000)+'s');
+        finishBreak('stall','video atascado '+Math.round(stalledFor/1000)+'s'); return;
+      }
+    }
+    if(st.done){ finishBreak('end','contenido terminado'); return; }
+    if(now-(brk.lastPost||0)>=1000){
+      brk.lastPost=now;
+      const extra={remainMs:st.remainMs==null?undefined:Math.round(st.remainMs), ad:el&&el._item?String(el._item.id):''};
+      if(st.durationMs) extra.durationMs=Math.round(st.durationMs);
+      postBreak('alive',extra);
+    }
+  }
   function start(){
     if(active) return;
     active=true; tries=0;
+    if(locked) lastCand=locked;
+    locked=null;
     try{ if(saved===null) saved=cur; }catch(_){}
     ensureLayer(); layer.style.display='block';
     // 14:58: la cartela de respaldo se pinta ya, antes de resolver la fuente del anuncio (evita el negro inicial).
     if(!layer.children.length) fallbackCard(true);
-    const from=(typeof cur==='number'?cur:0)+1;
-    const p=pick(Math.max(cursor, from)) || pick(from);
+    const p=(lastCand && usable(lastCand.it) && list().some(x=>String(x.id)===String(lastCand.it.id))) ? lastCand : nextAd();
     if(p) show(p,false);
     else if(lastGood) show({i:0,it:lastGood},true);
-    else fallbackCard();
+    else { fallbackCard(); if(media){ media._shownAt=Date.now(); media._durMs=12000; } }
     clearInterval(watch); watch=setInterval(check,400);
   }
   function resume(){
@@ -7637,8 +7705,15 @@ const ADM_PONG_FONDOS=(function(){
   }
   window.addEventListener('admira-pong-ad', function(ev){
     const d=(ev&&ev.detail)||{};
-    try{ if(d.phase==='start') start(); else if(d.phase==='resume') resume(); }catch(e){ log('err '+e); }
+    try{
+      if(d.phase==='start'){ brk={start:Number(d.start)||0, ended:false, lastPost:0}; start(); postBreak('alive',{}); }
+      else if(d.phase==='resume'){
+        if(brk && !brk.ended && active){ const st=adState(); log('vuelta con anuncio '+(st.done?'terminado':'AUN EN CURSO restante '+Math.round(st.remainMs||0))); }
+        brk=null; resume();
+      }
+    }catch(e){ log('err '+e); }
   });
+  setInterval(()=>{ try{ breakTick(); }catch(e){ log('tick '+e); } }, 250);
   // Precarga del proximo anuncio mientras el Pong esta en pantalla.
   setInterval(()=>{ try{ const c=window.ADM_PONG_FONDOS; if(c&&c.active&&!active) preloadNext(); }catch(_){} }, 5000);
 
@@ -7655,8 +7730,11 @@ const ADM_PONG_FONDOS=(function(){
     return 'es';
   }
   function nextAd(){
+    // El previo solo cambia tras un punto: se fija la pieza al empezar a mostrarla y se mantiene hasta el anuncio.
+    if(locked && usable(locked.it) && list().some(x=>String(x.id)===String(locked.it.id))) return locked;
     const from=(typeof cur==='number'?cur:0)+1;
-    return pick(Math.max(cursor, from)) || pick(from);
+    locked=pick(Math.max(cursor, from)) || pick(from);
+    return locked;
   }
   // Dentro de la capa del Pong (mismo z-index maximo; keepOnTop la pone la ultima): el mosaico va encima del lienzo.
   function pongHost(){ return document.getElementById('admPongFondos'); }
@@ -8194,7 +8272,7 @@ window.AdmiraPlayerContextMenu=AdmiraPlayerContextMenu;
 // directo persistente (sobrevive recarga) o por URL ?direct=
 const _dr=qs.get('direct')||LS('adtv_direct',''); if(_dr) enterDirect(_dr);
 </script>
-  <script src="/assets/admira-version-watch.js?v=31.12.2026.r31.1203" defer></script>
+  <script src="/assets/admira-version-watch.js?v=31.12.2026.r33.1259" defer></script>
 <script>
 // PUNTOS DE ESTADO (24-nov-2026): amarillo = consulta de la lista; verde = descarga en curso (_dl con piezas).
 (function(){
