@@ -3,8 +3,7 @@
  * La portada ya no tiene ⌘ Experto: en su hueco va la píldora #ykLangToggle, del mismo
  * tamaño. «ENG» pasa la portada a inglés y entonces dice «ESP» para volver al español.
  *
- * Qué idioma: ?lang=en|es en la URL → la preferencia guardada (admtv-lang, la misma clave
- * que las páginas de solución, p. ej. /radioanalytics/) → español.
+ * Qué idioma: ?lang=en|es → ruta /en/ → nv-lang (o admtv-lang heredada) → inglés.
  * Qué cambia:
  *   - <html lang>. Con lang="en", el CSS de la portada deja sólo la mitad inglesa de los
  *     pares ES/EN que pinta tools/gen-apps-grid.py (ese HTML generado no se toca).
@@ -28,17 +27,18 @@
   var CLAVE = 'nv-lang';            // #8073: idioma único de admira.tv (antes admtv-lang)
   var ANTIGUA = 'admtv-lang';
 
-  // ?lang=en|es → admtv-lang → español. No toca el DOM (la prueba la llama suelta).
-  function resolver(search, guardado) {
+  // La URL explícita manda sobre una preferencia anterior del navegador.
+  function resolver(search, guardado, pathname) {
     var q = '';
     try { q = String(new URLSearchParams(String(search || '')).get('lang') || '').toLowerCase(); } catch (_) { q = ''; }
     if (q === 'en' || q === 'es') return q;
+    if (/^\/en\/?$/.test(String(pathname || ''))) return 'en';
     return guardado === 'en' || guardado === 'es' ? guardado : 'en';   // #8073: inglés por defecto
   }
   function deLaUrl() {
     var q = '';
     try { q = String(new URLSearchParams(G.location.search).get('lang') || '').toLowerCase(); } catch (_) { q = ''; }
-    return q === 'en' || q === 'es';
+    return q === 'en' || q === 'es' || /^\/en\/?$/.test(String(G.location.pathname || ''));
   }
   function leer() { try { return G.localStorage.getItem(CLAVE) || G.localStorage.getItem(ANTIGUA); } catch (_) { return null; } }
   function guardar(l) { try { G.localStorage.setItem(CLAVE, l); } catch (_) { /* sin almacenamiento */ } }
@@ -124,12 +124,12 @@
     b.setAttribute('aria-label', p.label);
     b.setAttribute('title', p.title);
   }
-  // Si la URL ya trae ?lang, se deja dicha la elección (recargar no la deshace). Si no lo
-  // trae, no se añade: la preferencia ya va en admtv-lang.
+  // En /en/ el cambio explícito también queda en ?lang para sobrevivir a una recarga.
+  // En la raíz sin ?lang basta con la preferencia nv-lang.
   function anotarUrl(l) {
     try {
       var u = new URL(G.location.href);
-      if (!u.searchParams.has('lang') || u.searchParams.get('lang') === l) return;
+      if ((!u.searchParams.has('lang') && !/^\/en\/?$/.test(u.pathname)) || u.searchParams.get('lang') === l) return;
       u.searchParams.set('lang', l);
       G.history.replaceState(G.history.state, '', u.pathname + u.search + u.hash);
     } catch (_) { /* sin history: se queda la URL */ }
@@ -158,8 +158,8 @@
   function alternar() { return aplicar(actual === 'en' ? 'es' : 'en', {guardar: true, url: true}); }
 
   function iniciar() {
-    // La elección que llega en la URL se guarda: el resto del sitio (admtv-lang) la sigue.
-    aplicar(resolver(G.location && G.location.search, leer()), {guardar: deLaUrl()});
+    // La elección que llega en la URL se guarda: el resto del sitio la sigue.
+    aplicar(resolver(G.location && G.location.search, leer(), G.location && G.location.pathname), {guardar: deLaUrl()});
     var b = doc.getElementById('ykLangToggle');
     if (b) b.addEventListener('click', alternar);
     // El armazón monta después (también defer): sus rótulos se traducen al estar listo.

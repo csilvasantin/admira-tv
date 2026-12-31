@@ -71,11 +71,11 @@
 
   function bindPdf(button) {
     var card = button.closest(".app-card");
-    var src = button.getAttribute("data-app-pdf");
     var feedback = mediaStatusOf(card);
     button.addEventListener("click", async function () {
       button.disabled = true;
       var en = enIngles();
+      var src = (en && button.getAttribute("data-app-pdf-en")) || button.getAttribute("data-app-pdf");
       button.textContent = en ? "Checking…" : "Comprobando…";
       if (feedback) feedback.textContent = en ? "Checking the PDF is available." : "Comprobando disponibilidad del PDF.";
       var available = await probePublicMedia(src, fetch, 8000);

@@ -146,22 +146,24 @@ test('Cartelería Digital conserva descripción, vídeo, PDF y enlace del catál
   assert.ok(cartel.texto.includes('Abrir los circuitos →'));
 });
 
-test('sin medio publicado, Vídeo y PDF aparecen como «pronto»: presentes, aria-disabled y sin acción', () => {
+test('sin vídeo publicado sólo ese botón sigue en «pronto»; el dosier ES/EN ya se descarga', () => {
   for (const c of tarjetasHtml.filter((x) => !REUTILIZADAS.includes(x.slug) && !demos[x.slug])) {
     const pronto = [...c.cuerpo.matchAll(/<button[^>]*class="app-action app-pronto"[^>]*>([^<]*)<\/button>/g)];
-    assert.equal(pronto.length, 2, `${c.slug}: dos botones «pronto»`);
-    assert.deepEqual(pronto.map((m) => m[1]), ['▶ Vídeo · pronto', '↓ PDF · pronto'], c.slug);
+    assert.equal(pronto.length, 1, `${c.slug}: sólo falta el vídeo`);
+    assert.deepEqual(pronto.map((m) => m[1]), ['▶ Vídeo · pronto'], c.slug);
     for (const [b] of pronto) {
       assert.match(b, /aria-disabled="true"/);
-      assert.match(b, /aria-label="(Vídeo|PDF) de [^"]+: próximamente"/);
+      assert.match(b, /aria-label="Vídeo de [^"]+: próximamente"/);
       assert.doesNotMatch(b, /data-app-(video|pdf)/, 'public-apps.js no le engancha nada');
     }
-    assert.doesNotMatch(c.cuerpo, /data-app-(video|pdf)=/, `${c.slug}: sin medio real`);
+    assert.doesNotMatch(c.cuerpo, /data-app-video=/, `${c.slug}: no se inventa el vídeo`);
+    assert.match(c.cuerpo, new RegExp(`data-app-pdf="/apps/pdf/${c.slug}\\.pdf"`));
+    assert.match(c.cuerpo, new RegExp(`data-app-pdf-en="/apps/pdf/${c.slug}-en\\.pdf"`));
   }
   assert.match(home, /\.app-action\.app-pronto\{[^}]*cursor:not-allowed/);
 });
 
-test('el vídeo de demo sólo sale del Stock etiquetado, y el PDF que no existe sigue en «pronto»', () => {
+test('el vídeo de demo conserva su pieza real del Stock y el PDF ES/EN está publicado', () => {
   const stock = /^https:\/\/stock\.admira\.store\/stock\/[0-9]+-[a-z0-9]+\/asset\.mp4\?v=[0-9]+$/;
   assert.deepEqual(Object.keys(demos).sort(), ['admira-biz', 'admira-store', 'admira-studio']);
   for (const [slug, video] of Object.entries(demos)) {
@@ -169,7 +171,9 @@ test('el vídeo de demo sólo sale del Stock etiquetado, y el PDF que no existe 
     if (video.src_en) assert.match(video.src_en, stock, slug);
     const c = tarjetasHtml.find((x) => x.slug === slug);
     assert.match(c.cuerpo, new RegExp(`data-app-video="${video.src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`), slug);
-    assert.match(c.cuerpo, /↓ PDF · pronto/, `${slug}: no hay dosier real`);
+    assert.match(c.cuerpo, new RegExp(`data-app-pdf="/apps/pdf/${slug}\\.pdf"`), slug);
+    assert.match(c.cuerpo, new RegExp(`data-app-pdf-en="/apps/pdf/${slug}-en\\.pdf"`), slug);
+    assert.doesNotMatch(c.cuerpo, /↓ PDF · pronto/, slug);
     assert.doesNotMatch(c.cuerpo, /▶ Vídeo · pronto/, slug);
   }
   assert.match(tarjetasHtml.find((x) => x.slug === 'admira-biz').cuerpo, /data-app-video-en="https:\/\/stock\.admira\.store\/stock\/1792604795452-61e27p\/asset\.mp4\?v=25469907"/);
