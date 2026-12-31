@@ -122,12 +122,12 @@
 <!-- Motor condicional XPL (catálogo de hechos/acciones + engine). Copia vendorizada
      del canónico xpaceos/admira-xp/scripts/xpl-runtime.js — el adapter XPLCanal (abajo,
      en el script principal) lo usa para que las reglas conduzcan el contenido real. -->
-<script src="/assets/mba-auto-sync.js?v=30.12.2026.r30.1458"></script>
-<script src="/assets/precision-sync.js?v=30.12.2026.r30.1458"></script>
-<script src="/playout-group-math.js?v=30.12.2026.r30.1458"></script>
-<script src="/assets/showsync.js?v=30.12.2026.r30.1458"></script>
+<script src="/assets/mba-auto-sync.js?v=31.12.2026.r31.1203"></script>
+<script src="/assets/precision-sync.js?v=31.12.2026.r31.1203"></script>
+<script src="/playout-group-math.js?v=31.12.2026.r31.1203"></script>
+<script src="/assets/showsync.js?v=31.12.2026.r31.1203"></script>
 <script src="/assets/qrcode-generator.js"></script>
-<script src="/assets/pong-fondos.js?v=30.12.2026.r30.1458"></script>
+<script src="/assets/pong-fondos.js?v=31.12.2026.r31.1203"></script>
 <script>
 /* Telemetría ligera Pong (30-dic-2026): informa versión cargada, previo, motor y última orden de Pong por id de pantalla.
    Solo para las pantallas del Pong de Callao. ES5, sin datos personales. */
@@ -163,9 +163,9 @@
   }catch(_){}
 })();
 </script>
-<script src="xpl-runtime.js?v=30.12.2026.r30.1458"></script>
+<script src="xpl-runtime.js?v=31.12.2026.r31.1203"></script>
 <script>
-  window.ADMIRA_VERSION='v.30.12.2026.r30.14:58';
+  window.ADMIRA_VERSION='v.31.12.2026.r31.12:03';
   const __adtvParams = new URLSearchParams(location.search);
   const __adtvClean = __adtvParams.get('chrome') === '0' || __adtvParams.get('clean') === '1' || __adtvParams.get('embed') === 'mupi';
   if (__adtvClean) document.documentElement.classList.add('clean');
@@ -618,7 +618,7 @@
   <aside id="chan"></aside>
 </div>
 
-<script src="/assets/seamless-video.js?v=30.12.2026.r30.1458"></script>
+<script src="/assets/seamless-video.js?v=31.12.2026.r31.1203"></script>
 <script src="/shared/park-player-info.js"></script>
 <script>
 (function(){
@@ -633,8 +633,8 @@
 })();
 </script>
 <script src="/assets/import-priorities.js"></script>
-<script src="/assets/stock-variants.js?v=30.12.2026.r30.1458"></script>
-<script src="/assets/player-pairing.js?v=30.12.2026.r30.1458"></script>
+<script src="/assets/stock-variants.js?v=31.12.2026.r31.1203"></script>
+<script src="/assets/player-pairing.js?v=31.12.2026.r31.1203"></script>
 <script src="/assets/terminator-catalog.js"></script>
 <script>
 // Stock desde api.admira.store (Cloudflare, mismo infra que admira.tv) en vez del R2
@@ -7641,6 +7641,75 @@ const ADM_PONG_FONDOS=(function(){
   });
   // Precarga del proximo anuncio mientras el Pong esta en pantalla.
   setInterval(()=>{ try{ const c=window.ADM_PONG_FONDOS; if(c&&c.active&&!active) preloadNext(); }catch(_){} }, 5000);
+
+  // 31-dic-2026 11:41 (Carlos): «sponsorizado abajo con un previo del anuncio que aparecerá cuando alguien
+  // consiga un punto, justo al otro lado del código QR y del mismo tamaño». Mosaico «Patrocinado / Sponsored»
+  // abajo a la izquierda (el QR va abajo a la derecha), 66x66 en el lienzo 540x960 del Pong, con la vista previa
+  // de la MISMA pieza que elegirá la capa de anuncios (mismo pick/cursor/playlist). Tras cada punto pasa a la siguiente.
+  // Independiente del juego: cualquier juego que use la capa de anuncios por punto la aprovecha.
+  let tile=null, tileMedia=null, tileKey='', tileLabel=null;
+  function tileLang(){
+    try{ const q=String(qs.get('lang')||qs.get('idioma')||'').toLowerCase(); if(q.startsWith('en')) return 'en'; if(q.startsWith('es')) return 'es'; }catch(_){}
+    try{ const v=String(localStorage.getItem('admira_lang')||localStorage.getItem('adtv_lang')||'').toLowerCase(); if(v.startsWith('en')) return 'en'; if(v.startsWith('es')) return 'es'; }catch(_){}
+    try{ if(/^en\b/i.test(navigator.language||'')) return 'en'; }catch(_){}
+    return 'es';
+  }
+  function nextAd(){
+    const from=(typeof cur==='number'?cur:0)+1;
+    return pick(Math.max(cursor, from)) || pick(from);
+  }
+  // Dentro de la capa del Pong (mismo z-index maximo; keepOnTop la pone la ultima): el mosaico va encima del lienzo.
+  function pongHost(){ return document.getElementById('admPongFondos'); }
+  function ensureTile(){
+    if(tile) return tile;
+    tile=document.createElement('div');
+    tile.id='admPongSponsor';
+    tile.setAttribute('aria-hidden','true');
+    // Lienzo del Pong vertical: 540x960. QR: 66x66 en x=HALF_W-66-16, y=BOTTOM_Y+8 (BOTTOM_Y=864). Espejo: x=16.
+    tile.style.cssText='position:fixed;left:'+(16/540*100)+'%;top:'+(872/960*100)+'%;width:'+(66/540*100)+'%;height:'+(66/960*100)+'%;z-index:2147483647;display:none;overflow:hidden;pointer-events:none;background:#030806;border:1px solid #7fe28d;box-sizing:border-box';
+    const box=document.createElement('div');
+    box.style.cssText='position:absolute;inset:0;overflow:hidden';
+    tile.appendChild(box); tile._box=box;
+    tileLabel=document.createElement('div');
+    tileLabel.style.cssText='position:absolute;left:0;right:0;bottom:0;background:rgba(3,8,6,.78);color:#7fe28d;font:bold 1.05vw "Courier New",monospace;text-align:center;letter-spacing:.04em;line-height:1.3;padding:1px 0';
+    tile.appendChild(tileLabel);
+    const host=pongHost();
+    (host||document.body||document.documentElement).appendChild(tile);
+    return tile;
+  }
+  async function paintTile(cand){
+    const key=String(cand.it.id)+'|'+cand.it.url;
+    if(tileKey===key && tileMedia) return;
+    const src=await srcOf(cand.it);
+    if(!tile || tile._want!==key) return;
+    const k=kindOf(cand.it);
+    let el;
+    if(k==='video'){ el=makeVideo(src); el.loop=true; el.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000'; const pp=el.play(); if(pp&&pp.catch) pp.catch(()=>{}); }
+    else { el=makeImage(src); el.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000'; }
+    if(tileMedia){ try{ if(tileMedia.tagName==='VIDEO'){ tileMedia.removeAttribute('src'); tileMedia.load(); } tileMedia.remove(); }catch(_){} }
+    tile._box.appendChild(el); tileMedia=el; tileKey=key;
+    tile.setAttribute('data-ad', String(cand.it.id));
+    tile.setAttribute('data-title', String(cand.it.title||'').slice(0,80));
+  }
+  function refreshTile(){
+    try{
+      const c=window.ADM_PONG_FONDOS;
+      const on=!!(c&&c.active&&!active);
+      if(!on){ if(tile) tile.style.display='none'; return; }
+      ensureTile();
+      tileLabel.textContent = tileLang()==='en' ? 'SPONSORED' : 'PATROCINADO';
+      tile.style.display='block';
+      const host=pongHost();
+      if(host && tile.parentNode!==host){ tile.style.position='absolute'; host.appendChild(tile); }
+      else if(!host && tile.parentNode!==document.body){ tile.style.position='fixed'; document.body.appendChild(tile); }
+      const cand=nextAd();
+      if(!cand){ tile.removeAttribute('data-ad'); return; }
+      tile._want=String(cand.it.id)+'|'+cand.it.url;
+      paintTile(cand);
+      window.__pongSponsor={ id:String(cand.it.id), title:String(cand.it.title||''), cursor:cursor, at:Date.now() };
+    }catch(_){}
+  }
+  setInterval(refreshTile, 700);
 })();
 
 // ── MANDO REMOTO POR PANTALLA (adcelerate/mando): cola de control por SCREEN.
@@ -8125,7 +8194,7 @@ window.AdmiraPlayerContextMenu=AdmiraPlayerContextMenu;
 // directo persistente (sobrevive recarga) o por URL ?direct=
 const _dr=qs.get('direct')||LS('adtv_direct',''); if(_dr) enterDirect(_dr);
 </script>
-  <script src="/assets/admira-version-watch.js?v=30.12.2026.r30.1458" defer></script>
+  <script src="/assets/admira-version-watch.js?v=31.12.2026.r31.1203" defer></script>
 <script>
 // PUNTOS DE ESTADO (24-nov-2026): amarillo = consulta de la lista; verde = descarga en curso (_dl con piezas).
 (function(){
