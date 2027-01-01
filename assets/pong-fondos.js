@@ -162,6 +162,7 @@
   // Todas las pantallas aplican los mismos eventos en el mismo tick y siguen sincronizadas.
   const HUMAN_MAX_STEP = 16;
   function createEngine() {
+    let scheduledEpoch = null;
     let cache = null;
     let timeline = [];
     let timelineKey = '';
@@ -368,7 +369,7 @@
       wall = { epoch, cursor: epoch, breakStart: 0, breakEnd: 0, inBreak: false, winner: null, breaks: [] };
     }
     function advanceWall(now) {
-      const epoch = Math.floor(now / MATCH_MS) * MATCH_MS;
+      const epoch = scheduledEpoch == null ? Math.floor(now / MATCH_MS) * MATCH_MS : scheduledEpoch;
       if (!wall || wall.epoch !== epoch || now < wall.cursor) resetWall(epoch);
       let guard = 0;
       while (guard++ < 400000) {
@@ -405,7 +406,7 @@
     function stateAt(serverNowMs) {
       const now = Number(serverNowMs);
       if (!Number.isFinite(now) || now <= 0) return clonePublic(initState(0));
-      const epoch = Math.floor(now / MATCH_MS) * MATCH_MS;
+      const epoch = scheduledEpoch == null ? Math.floor(now / MATCH_MS) * MATCH_MS : scheduledEpoch;
       if (!cache || cache.epoch !== epoch) cache = initState(epoch);
       if (!wall || wall.epoch !== epoch || now < wall.cursor) {
         cache = initState(epoch);
@@ -435,7 +436,7 @@
       return snap;
     }
 
-    return { stateAt, setTimeline, setBreaks, humanActive, COURT_W, COURT_H, HALF_W, DT_MS, MATCH_MS, AD_BREAK_MS };
+    return { setEpoch:(epoch)=>{scheduledEpoch=epoch;cache=null;wall=null;setTimeline([]);}, stateAt, setTimeline, setBreaks, humanActive, COURT_W, COURT_H, HALF_W, DT_MS, MATCH_MS, AD_BREAK_MS };
   }
 
   function formatMadridMs(ms) {
@@ -459,6 +460,9 @@
     const storageKey = STORAGE_PREFIX + (screen || 'unbound');
     const engine = createEngine();
     const isTwin = /^virtual-/i.test(screen);
+    let scheduleRunner = null, scheduleTimer = null, schedulePoll = null, scheduleDestroyed = false;
+    let mirrorFence = 0;
+    try { mirrorFence = Number(localStorage.getItem(storageKey + ':schedule-fence')) || 0; } catch (_) {}
     let side = null; // 'norte' | 'sur' | null
     let rafId = null;
     let host = null;
@@ -524,12 +528,12 @@
     function startControlPoll() {
       if (controlTimer || typeof fetch !== 'function') return;
       const poll = async () => {
-        if (!side) return;
+        if (!side || scheduleRunner && scheduleRunner.active) return;
         try {
           const r = await fetch('https://admira.tv/pong-control/api/state', { cache: 'no-store' });
           if (!r.ok) return;
           const d = await r.json();
-          if (d && d.ok) {
+          if (d && d.ok && !(scheduleRunner && scheduleRunner.active)) {
             controlState = d;
             engine.setTimeline(d.events || []);
             if (engine.setBreaks) engine.setBreaks(d.breaks || []);
@@ -689,6 +693,8 @@
     }
 
     function drawFrame() {
+      if (scheduleRunner) scheduleRunner.tick();
+      if (!side) return;
       if (!side || !ctx) { rafId = null; return; }
       const ms = nowMs();
       const st = engine.stateAt(ms);
@@ -825,7 +831,7 @@
         BOTTOM_Y + 88
       );
       // QR en la base, encima del reloj de sincro y debajo del campo (nunca tapa el juego).
-      drawQr(lang, shownPaddle, humanNow);
+      if (!(scheduleRunner && scheduleRunner.active)) drawQr(lang, shownPaddle, humanNow);
 
       ctx.restore();
 
@@ -913,6 +919,7 @@
     function handleCommand(raw) {
       const parsed = parseCommand(raw, screen);
       if (!parsed) return null;
+      if (scheduleRunner) scheduleRunner.cancel();
       localChangeAt = Date.now();
       localChangeAction = parsed.action;
       if (parsed.action === 'start') { start(parsed.side, true); return 'executed'; }
@@ -943,6 +950,7 @@
             for (let i = list.length - 1; i >= 0; i--) {
               const p = parseCommand(list[i] && list[i].cmd, screen);
               if (p) {
+                if (scheduleRunner && scheduleRunner.active || Number(list[i].ts || list[i].cid || 0) <= mirrorFence) break;
                 if (p.action === 'start') start(p.side, false);
                 else if (p.action === 'stop') stop(false);
                 break;
@@ -955,7 +963,7 @@
             const cid = Number(item && (item.cid || item.id)) || 0;
             if (cid <= mirrorSince) continue;
             const p = parseCommand(item && item.cmd, screen);
-            if (p) {
+            if (p && !(scheduleRunner && scheduleRunner.active) && (Number(item.ts || item.cid || 0) > mirrorFence)) {
               if (p.action === 'start') start(p.side, true);
               else if (p.action === 'stop') stop(true);
             }
@@ -1038,6 +1046,7 @@
             // Se conserva como leida solo si la orden local es posterior o igual.
             return;
           }
+          if (scheduleRunner && scheduleRunner.active || latest.ts <= mirrorFence) return;
           if (latest.action === 'start') {
             if (side !== 'completo') start('completo', true);
           } else if (side) stop(true);
@@ -1047,6 +1056,49 @@
       poll();
       philipsTimer = setInterval(poll, 1500);
       destroyPhilips = () => { destroyed = true; clearInterval(philipsTimer); };
+    }
+
+    function startSchedule() {
+      const api = opts.hourly || (typeof globalThis !== 'undefined' && globalThis.AdmiraPongHourly);
+      if (!api || !api.sideFor(screen) || opts.schedule === false) return;
+      scheduleDestroyed = false;
+      scheduleRunner = api.createRunner({screen, now:nowMs,
+        start:(target, slot) => {
+          // Persist only the command fence, never the active Pong mode: a reload
+          // after the window must not replay yesterday's manual start.
+          mirrorFence = Math.max(mirrorFence, slot.start);
+          try { localStorage.setItem(storageKey + ':schedule-fence', String(mirrorFence)); } catch (_) {}
+          engine.setEpoch(slot.start);
+          start(target, false);
+          if (opts.onSchedule) opts.onSchedule('start', slot);
+        },
+        stop:(slot) => {
+          mirrorFence = Date.now();
+          try { localStorage.setItem(storageKey + ':schedule-fence', String(mirrorFence)); } catch (_) {}
+          stop(true);
+          engine.setEpoch(null);
+          if (opts.onSchedule) opts.onSchedule('end', slot);
+        }});
+      let busy = false;
+      const poll = async () => {
+        if (busy || scheduleDestroyed) return;
+        busy = true;
+        const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timeout = ctl ? setTimeout(()=>ctl.abort(),5000) : null;
+        try {
+          const r = await fetch('/api/pong-schedule?screen='+encodeURIComponent(screen),
+            {cache:'no-store', credentials:'same-origin', ...(ctl ? {signal:ctl.signal} : {})});
+          if (scheduleDestroyed) return;
+          if (r.status===401 || r.status===403) { scheduleRunner.update(api.DEFAULT); return; }
+          if (!r.ok) return;
+          const d = await r.json();
+          if (!scheduleDestroyed && d.ok) scheduleRunner.update(d.schedule);
+        } catch (_) {} finally {busy=false;if(timeout)clearTimeout(timeout);}
+      };
+      poll(); schedulePoll=setInterval(poll,15000);
+      // Independent expiry survives failed configuration polls. Visibility and draw
+      // also tick it when a browser resumes after throttling/sleep.
+      scheduleTimer=setInterval(()=>scheduleRunner.tick(),100);
     }
 
     function boot(search) {
@@ -1067,6 +1119,7 @@
           if (saved === 'norte' || saved === 'sur' || saved === 'completo') start(saved, false);
         } catch (_) {}
       }
+      startSchedule();
       startTwinMirror();
       if (!urlSide) startPhilips07Mirror();
     }
@@ -1077,7 +1130,7 @@
       get side() { return side; },
       stateAt: (ms) => engine.stateAt(ms == null ? nowMs() : ms),
       clockStatus: () => (clock ? clock.status() : { ready: false }),
-      destroy: () => { stop(false); clearInterval(mirrorTimer); if (destroyPhilips) destroyPhilips(); },
+      destroy: () => { scheduleDestroyed=true; clearInterval(scheduleTimer); clearInterval(schedulePoll); if(scheduleRunner)scheduleRunner.destroy(); stop(false); clearInterval(mirrorTimer); if (destroyPhilips) destroyPhilips(); },
     };
   }
 
