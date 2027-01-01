@@ -4,6 +4,10 @@
     "Sello de versión con novedades al pasar el ratón",
     "Marca NUEVO cuando hay una versión que aún no has visto"
   ],
+  "v.01.01.2027.r39.11:56": [
+    "Gemelos verticales 01V y 05V detrás del inicio de sesión (#8622)",
+    "Los gemelos leen las órdenes mediante una conexión autenticada"
+  ],
   "v.01.01.2027.r38.11:45": [
     "Pong Callao: partida horaria automática de 3 minutos dentro de la playlist, configurable (#8604)",
     "Cola en la nube del Stream Deck guardada en el repositorio, con su despliegue y vuelta atrás (#8611)"
