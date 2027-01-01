@@ -934,11 +934,15 @@
       if (!phys || typeof fetch !== 'function') return;
       const poll = async () => {
         try {
-          const url = CMD_HOSTS[0] + '?id=' + encodeURIComponent(phys) + '&since=' + mirrorSince + '&t=' + Date.now();
-          const r = await fetch(url, { cache: 'no-store' });
+          // Solo los gemelos leen aquí (startTwinMirror sale antes si la pantalla es física).
+          const url = '/api/pong-twin?ids=' + encodeURIComponent(phys) + '&t=' + Date.now();
+          const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
           if (!r.ok) return;
           const d = await r.json();
-          const list = Array.isArray(d && d.cmds) ? d.cmds : (Array.isArray(d && d.commands) ? d.commands : []);
+          if (!d || !d.ok || !Array.isArray(d.queues)) return;
+          const queue = d.queues.find((q) => q && q.id === phys);
+          if (!queue || !Array.isArray(queue.commands)) return;
+          const list = queue.commands.filter((c) => c && (!c.screen || String(c.screen).toLowerCase() === phys));
           let maxCid = mirrorSince;
           for (const item of list) {
             const cid = Number(item && (item.cid || item.id)) || 0;

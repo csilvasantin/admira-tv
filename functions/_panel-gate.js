@@ -16,6 +16,7 @@ const PANELES = new Set([
 // Árbol completo (página + .mjs/.css): el analizador Xtore no puede ir sin login.
 const PREFIJOS_PANEL = Object.freeze([
   "videoanalytics/xtore",
+  "gemelo-vertical",
   // Todas las demos detrás del login (Carlos, 29-12-2026: «hay que proteger todas las demos» · «si todas las demos
   // detrás del login y fuera de sitemaps»): gemelo y recorridos de ADcelerate, simulador del kiosko, gemelo de
   // Callao, demo de marca y proyecto, gemelo Galleon, XpaceOS en admira.tv y AdmiraXperience, con sus ficheros.
@@ -77,7 +78,15 @@ new MutationObserver(function () {
 /** Response 401 si la petición es a un panel sin sesión; null si debe seguir. */
 export async function guardaPanel(request, env, live) {
   if (!["GET", "HEAD"].includes(request.method)) return null;
-  const panel = panelDe(new URL(request.url).pathname);
+  const url = new URL(request.url);
+  // #8622: solo los gemelos verticales privados del canal. Las pantallas reales no cambian.
+  let canalPath = url.pathname.toLowerCase();
+  try { canalPath = decodeURIComponent(canalPath); } catch (_) {}
+  const isCanal = /^\/canal(?:\.html|\/index\.html)?\/*$/.test(canalPath);
+  const twin = isCanal && url.searchParams.getAll("screen").some(
+    (v) => /^virtual-admiranext0[15]-vertical$/i.test(v.trim())
+  );
+  const panel = twin ? "gemelo-vertical" : panelDe(url.pathname);
   if (!panel) return null;
   if (await sesionViva(request, env, live)) return null;
   // El dispositivo analizador Xtore (24/7, sin persona) solo abre el árbol del analizador.
