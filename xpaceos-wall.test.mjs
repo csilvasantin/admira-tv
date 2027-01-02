@@ -6,7 +6,8 @@ import {
   detectarPantalla,
   buscarZona,
   piezaActualEnReloj,
-  calcularGeometriaCapa
+  calcularGeometriaCapa,
+  esperaConsulta
 } from './assets/xpaceos-wall-client.mjs';
 
 function fakeDb() {
@@ -165,4 +166,25 @@ test('los 5 players de teléfonos cargan xpaceos-wall-client.mjs', () => {
     const content = readFileSync(new URL('./' + f, import.meta.url), 'utf8');
     assert.match(content, /xpaceos-wall-client.mjs/, f);
   }
+});
+
+test('xpaceos-wall-client: sin ?screen= usa la pantalla guardada del canal (app del iPhone Duo)', () => {
+  const antes = globalThis.localStorage;
+  try {
+    globalThis.localStorage = { getItem: (k) => (k === 'adtv_screen' ? 'iPhone-Duo' : null) };
+    assert.equal(detectarPantalla({ querySelector: () => null }, { search: '' }), 'iphone-duo');
+    assert.equal(detectarPantalla({ querySelector: () => null }, { search: '?screen=samsung-fold' }), 'samsung-fold');
+    globalThis.localStorage = { getItem: () => '<malo>' };
+    assert.equal(detectarPantalla({ querySelector: () => null }, { search: '' }), '');
+  } finally {
+    if (antes === undefined) delete globalThis.localStorage; else globalThis.localStorage = antes;
+  }
+});
+
+test('xpaceos-wall-client: sin red espera cada vez más, hasta 30 s', () => {
+  assert.equal(esperaConsulta(0), 1800);
+  assert.equal(esperaConsulta(1), 3600);
+  assert.equal(esperaConsulta(4), 28800);
+  assert.equal(esperaConsulta(5), 30000);
+  assert.equal(esperaConsulta(40), 30000);
 });

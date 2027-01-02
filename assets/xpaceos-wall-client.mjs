@@ -26,7 +26,19 @@ export function detectarPantalla(doc = globalThis.document, loc = globalThis.loc
     const attr = doc?.querySelector?.('[data-screen]')?.getAttribute?.('data-screen');
     if (attr && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(attr.trim())) return attr.trim().toLowerCase();
   } catch {}
+  // El canal guarda su pantalla en adtv_screen cuando la dirección no la trae (?screen=).
+  // Así el canal que muestra la app del iPhone Duo sigue el muro aunque se abra sin ?screen=.
+  try {
+    const guardada = globalThis.localStorage?.getItem?.('adtv_screen');
+    if (guardada && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(String(guardada).trim())) return String(guardada).trim().toLowerCase();
+  } catch {}
   return '';
+}
+
+/** Espera hasta la siguiente consulta: ~1,8 s si va bien; se duplica por cada fallo seguido, hasta 30 s. */
+export function esperaConsulta(fallosSeguidos, intervaloMs = 1800) {
+  if (!(fallosSeguidos > 0)) return intervaloMs;
+  return Math.min(intervaloMs * 2 ** Math.min(fallosSeguidos, 10), 30000);
 }
 
 /** Busca la zona de una pantalla dentro del mapa de zonas de XpaceOS (con alias). */
@@ -249,7 +261,7 @@ export function iniciarReceptorXpaceOS(opciones = {}) {
     } catch {
       if (++fallos >= 5) { estado = null; limpiarCapa(); }
     }
-    pollTimer = win.setTimeout(consultar, opciones.intervalMs || 1800);
+    pollTimer = win.setTimeout(consultar, esperaConsulta(fallos, opciones.intervalMs || 1800));
   }
 
   tickTimer = win.setInterval(pintarCuadro, 250);
